@@ -15,5 +15,6 @@ func (e *Error) Error() string {
 	if e.Message == "" {
 		return fmt.Sprintf("application HTTP %d", e.Code)
 	}
+
 	return fmt.Sprintf("application HTTP %d: %s", e.Code, e.Message)
 }

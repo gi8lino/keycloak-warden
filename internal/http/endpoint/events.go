@@ -26,6 +26,7 @@ func Events(processor EventProcessor, logger *slog.Logger, metrics EventMetrics)
 		var envelope events.Envelope
 		decoder := json.NewDecoder(r.Body)
 		decoder.DisallowUnknownFields()
+
 		if err := decoder.Decode(&envelope); err != nil {
 			logger.Warn("security event rejected",
 				"event", "security_event_rejected",
@@ -79,6 +80,7 @@ func Events(processor EventProcessor, logger *slog.Logger, metrics EventMetrics)
 		for _, incident := range result.Incidents {
 			metrics.RecordIncident(incident.Rule)
 		}
+
 		logEventOutcome(logger, envelope, result)
 
 		w.WriteHeader(http.StatusNoContent)

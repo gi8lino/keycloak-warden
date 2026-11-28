@@ -37,8 +37,10 @@ func normalizeUser(p Envelope) (Envelope, error) {
 	if err != nil {
 		return Envelope{}, err
 	}
+
 	user.IP = address
 	p.User = &user
+
 	return p, nil
 }
 
@@ -55,10 +57,13 @@ func normalizeAdmin(p Envelope) (Envelope, error) {
 		if err != nil {
 			return Envelope{}, err
 		}
+
 		actor.IP = address
 		admin.Actor = &actor
 	}
+
 	p.Admin = &admin
+
 	return p, nil
 }
 
@@ -67,10 +72,12 @@ func canonicalAddress(value string) (string, error) {
 	if value == "" {
 		return "", nil
 	}
+
 	ip, err := ipaddress.ParseUnicast(value)
 	if err != nil {
 		return "", ErrInvalidEvent
 	}
+
 	return ip.String(), nil
 }
 
@@ -79,7 +86,10 @@ func validEnvelope(p Envelope) bool {
 	if p.Source != SourceKeycloak || p.Version != SchemaVersion {
 		return false
 	}
-	return strings.TrimSpace(p.ID) != "" && len(p.ID) <= 128 && !p.Timestamp.IsZero()
+
+	return strings.TrimSpace(p.ID) != "" &&
+		len(p.ID) <= 128 &&
+		!p.Timestamp.IsZero()
 }
 
 // validUser checks the native type and bounded user metadata.
@@ -87,7 +97,9 @@ func validUser(p UserEvent) bool {
 	if !ValidUserType(p.Type) {
 		return false
 	}
-	return validIdentity(p.RealmID, p.UserID, p.ClientID) && len(p.Error) <= 512
+
+	return validIdentity(p.RealmID, p.UserID, p.ClientID) &&
+		len(p.Error) <= 512
 }
 
 // validAdmin checks the target realm, operation, resource and actor metadata.
@@ -95,9 +107,11 @@ func validAdmin(p AdminEvent) bool {
 	if strings.TrimSpace(p.RealmID) == "" || strings.TrimSpace(p.ResourceType) == "" {
 		return false
 	}
+
 	if !ValidOperation(p.OperationType) || !validAdminLengths(p) {
 		return false
 	}
+
 	return p.Actor == nil || validIdentity(p.Actor.RealmID, p.Actor.UserID, p.Actor.ClientID)
 }
 
@@ -106,7 +120,9 @@ func validAdminLengths(p AdminEvent) bool {
 	if len(p.RealmID) > 256 || len(p.ResourceType) > 128 {
 		return false
 	}
-	return len(p.ResourcePath) <= 2048 && len(p.Error) <= 512
+
+	return len(p.ResourcePath) <= 2048 &&
+		len(p.Error) <= 512
 }
 
 // validIdentity bounds realm-scoped identity metadata.
@@ -119,6 +135,7 @@ func ValidIdentifier(value string) bool {
 	if value == "" || len(value) > 128 {
 		return false
 	}
+
 	if value[0] < 'A' || value[0] > 'Z' {
 		return false
 	}
@@ -130,6 +147,7 @@ func ValidIdentifier(value string) bool {
 			return false
 		}
 	}
+
 	return true
 }
 

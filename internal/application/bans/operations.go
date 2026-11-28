@@ -29,11 +29,13 @@ func ApplyManualBan(
 	err := store.TransactDecision(ctx, func(tx MutationTransaction) error {
 		var err error
 		record, err = applyManualBan(ctx, tx, ip, until, reason, now, targets)
+
 		return err
 	})
 	if err != nil {
 		return model.Record{}, err
 	}
+
 	return record, nil
 }
 
@@ -59,6 +61,7 @@ func applyManualBan(
 	if err != nil {
 		return model.Record{}, err
 	}
+
 	return tx.Record(ctx, decision.ID, now)
 }
 
@@ -74,11 +77,13 @@ func ReleaseAllSources(
 	err := store.TransactDecision(ctx, func(tx MutationTransaction) error {
 		var err error
 		record, err = releaseAllSources(ctx, tx, id, now, targets)
+
 		return err
 	})
 	if err != nil {
 		return model.Record{}, err
 	}
+
 	return record, nil
 }
 
@@ -130,6 +135,7 @@ func ExpireSources(
 	err := store.TransactDecision(ctx, func(tx MutationTransaction) error {
 		var err error
 		released, err = expireSources(ctx, tx, now, targets)
+
 		return err
 	})
 	if err != nil {
@@ -164,6 +170,7 @@ func expireSources(
 		if err != nil {
 			return nil, err
 		}
+
 		if changed && decision.State == model.DecisionUnbanned {
 			released = append(released, decision)
 		}
@@ -199,5 +206,6 @@ func ApplyAutomaticBan(ctx context.Context, tx Transaction, ip string, until, no
 	if err := ExtendSource(ctx, tx, ip, model.Source{Kind: model.SourceAutomatic, ExpiresAt: until}); err != nil {
 		return model.Decision{}, false, err
 	}
+
 	return ReconcileDecisionWithCause(ctx, tx, ip, now, targets, model.ChangeAutomatic)
 }

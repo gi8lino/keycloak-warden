@@ -63,12 +63,14 @@ func (c *Client) ListDecisionHistory(ctx context.Context, filter RevisionFilter)
 		if err != nil {
 			return model.RevisionPage{}, errors.New("invalid IP address")
 		}
+
 		query.Set("ip", ip.Unmap().String())
 	}
 
 	if filter.State != "" {
 		query.Set("state", string(filter.State))
 	}
+
 	if filter.ThroughSequence > 0 {
 		query.Set("through-sequence", strconv.FormatInt(filter.ThroughSequence, 10))
 	}
@@ -113,5 +115,6 @@ func (c *Client) ListDeliveries(ctx context.Context, filter DeliveryFilter) (mod
 
 	var result model.DeliveryOverviewPage
 	err := c.do(ctx, http.MethodGet, "/deliveries?"+query.Encode(), nil, &result)
+
 	return result, err
 }

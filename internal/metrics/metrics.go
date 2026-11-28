@@ -161,6 +161,7 @@ func (r *Registry) Metrics() http.Handler {
 	if !r.enabled {
 		return http.NotFoundHandler()
 	}
+
 	return promhttp.HandlerFor(r.registry, promhttp.HandlerOpts{})
 }
 
@@ -180,6 +181,7 @@ func (r *Registry) InstrumentHTTP(next http.Handler) http.Handler {
 		if status == 0 {
 			status = http.StatusOK
 		}
+
 		method, route := requestLabels(request)
 		r.httpRequests.WithLabelValues(method, route, strconv.Itoa(status)).Inc()
 		r.httpDuration.WithLabelValues(method, route).Observe(time.Since(started).Seconds())
@@ -202,6 +204,7 @@ func (w *statusWriter) WriteHeader(status int) {
 	if status >= http.StatusOK && w.status == 0 {
 		w.status = status
 	}
+
 	w.ResponseWriter.WriteHeader(status)
 }
 
@@ -210,6 +213,7 @@ func (w *statusWriter) Write(data []byte) (int, error) {
 	if w.status == 0 {
 		w.WriteHeader(http.StatusOK)
 	}
+
 	return w.ResponseWriter.Write(data)
 }
 
@@ -217,6 +221,7 @@ func (w *statusWriter) Write(data []byte) (int, error) {
 func requestLabels(request *http.Request) (method, route string) {
 	method = metricMethod(request.Method)
 	route = strings.TrimSpace(request.Pattern)
+
 	if _, path, ok := strings.Cut(route, " "); ok {
 		route = strings.TrimSpace(path)
 	}
@@ -249,14 +254,18 @@ const maxEventLabelSets = 1024
 func (r *Registry) eventLabel(realm, kind, event string) (string, string, string) {
 	r.labelsMu.Lock()
 	defer r.labelsMu.Unlock()
+
 	key := [3]string{realm, kind, event}
+
 	if _, exists := r.eventLabels[key]; exists {
 		return realm, kind, event
 	}
 	if len(r.eventLabels) >= maxEventLabelSets {
 		return "overflow", "overflow", "overflow"
 	}
+
 	r.eventLabels[key] = struct{}{}
+
 	return realm, kind, event
 }
 
@@ -264,12 +273,16 @@ func (r *Registry) eventLabel(realm, kind, event string) (string, string, string
 func (r *Registry) banRealm(realm string) string {
 	r.labelsMu.Lock()
 	defer r.labelsMu.Unlock()
+
 	if _, exists := r.banRealms[realm]; exists {
 		return realm
 	}
+
 	if len(r.banRealms) >= maxEventLabelSets {
 		return "overflow"
 	}
+
 	r.banRealms[realm] = struct{}{}
+
 	return realm
 }

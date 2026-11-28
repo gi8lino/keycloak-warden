@@ -35,12 +35,14 @@ func (w *workflowTx) DecisionByID(context.Context, string) (model.Decision, erro
 func (w *workflowTx) DeleteSources(context.Context, string) error {
 	w.deletedSources = true
 	w.currentSources = nil
+
 	return nil
 }
 
 // AdvanceBanGeneration records that the observation generation was advanced.
 func (w *workflowTx) AdvanceBanGeneration(context.Context, string) error {
 	w.resetFailures = true
+
 	return nil
 }
 
@@ -53,6 +55,7 @@ func (w *workflowTx) ExpiredSourceIPs(context.Context, time.Time) ([]string, err
 func (w *workflowTx) DeleteExpiredSources(context.Context, time.Time) error {
 	w.deletedExpired = true
 	w.currentSources = nil
+
 	return nil
 }
 
@@ -74,6 +77,7 @@ func (w workflowWriter) TransactDecision(_ context.Context, fn func(MutationTran
 	if err := fn(w.tx); err != nil {
 		return err
 	}
+
 	return w.commitErr
 }
 

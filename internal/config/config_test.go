@@ -58,6 +58,7 @@ func TestConfigValidate(t *testing.T) {
 				Ban: 15 * time.Minute,
 			},
 		}}}
+
 		require.ErrorContains(t, cfg.Validate(), "threshold")
 	})
 
@@ -87,6 +88,7 @@ func TestConfigValidate(t *testing.T) {
 				},
 			},
 		}
+
 		require.ErrorContains(t, cfg.Validate(), "Content-Type is reserved")
 	})
 
@@ -129,6 +131,7 @@ func TestTargetsValidate(t *testing.T) {
 				MaxAttempts: &limit,
 			},
 		}
+
 		require.ErrorContains(t, targets.Validate(), "max-attempts")
 	})
 
@@ -154,6 +157,7 @@ func TestTargetsValidate(t *testing.T) {
 
 	rejectHeaderName := func(t *testing.T, name string) {
 		t.Helper()
+
 		targets := Enforcements{
 			Delivery: Delivery{
 				Webhook: map[string]WebhookTarget{
@@ -161,6 +165,7 @@ func TestTargetsValidate(t *testing.T) {
 				},
 			},
 		}
+
 		require.ErrorContains(t, targets.Validate(), "headers")
 	}
 
@@ -222,6 +227,7 @@ func TestTargetsValidate(t *testing.T) {
 				},
 			},
 		}
+
 		require.ErrorContains(t, targets.Validate(), "Content-Type is reserved")
 	})
 
@@ -235,16 +241,19 @@ func TestTargetsValidate(t *testing.T) {
 				},
 			},
 		}
+
 		require.ErrorContains(t, targets.Validate(), "duplicate header name")
 	})
 
 	rejectWebhookName := func(t *testing.T, name string) {
 		t.Helper()
+
 		targets := Enforcements{
 			Delivery: Delivery{
 				Webhook: map[string]WebhookTarget{name: {URL: "https://example.org"}},
 			},
 		}
+
 		require.ErrorContains(t, targets.Validate(), "name")
 	}
 
@@ -278,6 +287,7 @@ func TestTargetsValidate(t *testing.T) {
 		targets := Enforcements{Cloudflare: map[string]CloudflareTarget{
 			"bad name": {ZoneID: strings.Repeat("a", 32), APIToken: "token"},
 		}}
+
 		require.ErrorContains(t, targets.Validate(), "name")
 	})
 
@@ -309,6 +319,7 @@ func TestTargetsValidate(t *testing.T) {
 				Webhook: map[string]WebhookTarget{"ops": {}},
 			},
 		}
+
 		assert.ErrorContains(t, targets.Validate(), "url")
 	})
 
@@ -322,6 +333,7 @@ func TestTargetsValidate(t *testing.T) {
 				},
 			},
 		}
+
 		assert.ErrorContains(t, targets.Validate(), "headers")
 	})
 
@@ -329,6 +341,7 @@ func TestTargetsValidate(t *testing.T) {
 		t.Parallel()
 
 		targets := Enforcements{Cloudflare: map[string]CloudflareTarget{"edge": {APIToken: "token"}}}
+
 		assert.ErrorContains(t, targets.Validate(), "zone-id")
 	})
 
@@ -336,6 +349,7 @@ func TestTargetsValidate(t *testing.T) {
 		t.Parallel()
 
 		targets := Enforcements{Cloudflare: map[string]CloudflareTarget{"edge": {ZoneID: strings.Repeat("a", 32)}}}
+
 		assert.ErrorContains(t, targets.Validate(), "api-token")
 	})
 
@@ -348,6 +362,7 @@ func TestTargetsValidate(t *testing.T) {
 			},
 			Cloudflare: map[string]CloudflareTarget{"aaa": {}},
 		}
+
 		require.ErrorContains(t, targets.Validate(), `target "webhook.alpha": url:`)
 	})
 
@@ -361,6 +376,7 @@ func TestTargetsValidate(t *testing.T) {
 				},
 			},
 		}
+
 		require.ErrorContains(t, targets.Validate(), `headers A-Bad:`)
 	})
 }

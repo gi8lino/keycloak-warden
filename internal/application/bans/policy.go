@@ -11,6 +11,7 @@ func ExtendExpiry(existing, requested time.Time) time.Time {
 	if existing.After(requested) {
 		return existing
 	}
+
 	return requested
 }
 

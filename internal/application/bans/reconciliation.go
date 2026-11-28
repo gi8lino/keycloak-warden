@@ -51,6 +51,7 @@ func ExtendSource(ctx context.Context, tx Transaction, ip string, source model.S
 	if err != nil {
 		return err
 	}
+
 	if exists {
 		source.ExpiresAt = ExtendExpiry(previous.ExpiresAt, source.ExpiresAt)
 	}
@@ -82,12 +83,14 @@ func ReconcileDecisionWithCause(
 	if err != nil {
 		return model.Decision{}, false, err
 	}
+
 	sources, err := tx.Sources(ctx, ip, now)
 	if err != nil {
 		return model.Decision{}, false, err
 	}
 
 	next, changed := Reconcile(previous, sources, now)
+
 	if err := tx.SaveDecision(ctx, previous, next, sources, cause, changed, targets); err != nil {
 		return model.Decision{}, false, err
 	}

@@ -40,6 +40,7 @@ func (s *fakeStore) Prune(_ context.Context, cutoff, incidentCutoff time.Time) e
 	if s.pruneFailure && attempt == 1 {
 		return errors.New("prune failed")
 	}
+
 	return nil
 }
 
@@ -49,6 +50,7 @@ func (s *fakeStore) Optimize(context.Context) error {
 	if s.optimizeFailure && attempt == 1 {
 		return errors.New("optimize failed")
 	}
+
 	return nil
 }
 
@@ -68,6 +70,7 @@ func TestScheduleValidate(t *testing.T) {
 			OptimizeInterval: time.Hour,
 		}
 		err := sched.Validate()
+
 		assert.NoError(t, err)
 	})
 
@@ -79,6 +82,7 @@ func TestScheduleValidate(t *testing.T) {
 			PruneInterval:    0,
 		}
 		err := sched.Validate()
+
 		require.ErrorContains(t, err, "prune-interval")
 		assert.ErrorContains(t, err, MinInterval.String())
 	})
@@ -91,6 +95,7 @@ func TestScheduleValidate(t *testing.T) {
 			OptimizeInterval: time.Millisecond,
 		}
 		err := sched.Validate()
+
 		require.ErrorContains(t, err, "optimize-interval")
 		assert.ErrorContains(t, err, MaxInterval.String())
 	})
@@ -103,6 +108,7 @@ func TestScheduleValidate(t *testing.T) {
 			OptimizeInterval: time.Hour,
 		}
 		err := sched.Validate()
+
 		require.ErrorContains(t, err, "prune-interval")
 	})
 }
@@ -156,16 +162,19 @@ func TestRecurringMaintenance(t *testing.T) {
 		defer runner.Close()
 
 		synctest.Wait()
+
 		assert.Equal(t, int32(1), store.pruneCalls.Load(), "pruning runs immediately")
 		assert.Zero(t, store.optimizeCalls.Load(), "opening SQLite already performs the initial optimization")
 
 		time.Sleep(time.Minute)
 		synctest.Wait()
+
 		assert.Equal(t, int32(2), store.pruneCalls.Load())
 		assert.Zero(t, store.optimizeCalls.Load())
 
 		time.Sleep(time.Minute)
 		synctest.Wait()
+
 		assert.Equal(t, int32(3), store.pruneCalls.Load())
 		assert.Equal(t, int32(1), store.optimizeCalls.Load())
 	})
@@ -187,19 +196,23 @@ func TestMaintenanceRetry(t *testing.T) {
 		defer runner.Close()
 
 		synctest.Wait()
+
 		assert.Equal(t, int32(1), store.pruneCalls.Load())
 
 		time.Sleep(time.Second)
 		synctest.Wait()
+
 		assert.Equal(t, int32(1), store.optimizeCalls.Load())
 
 		time.Sleep(4 * time.Second)
 		synctest.Wait()
+
 		assert.Equal(t, int32(2), store.pruneCalls.Load(), "failed prune retried after five seconds")
 		assert.Equal(t, int32(1), store.optimizeCalls.Load(), "failed optimization is retried independently")
 
 		time.Sleep(time.Second)
 		synctest.Wait()
+
 		assert.Equal(t, int32(2), store.optimizeCalls.Load())
 	})
 }
@@ -214,6 +227,7 @@ func TestMaintenanceClose(t *testing.T) {
 		synctest.Wait()
 		runner.Close()
 		runner.Close()
+
 		assert.Equal(t, int32(1), store.pruneCalls.Load())
 		assert.Zero(t, store.optimizeCalls.Load())
 	})
@@ -240,9 +254,13 @@ func TestPruneRetention(t *testing.T) {
 		err := runner.Trigger(t.Context(), OperationPrune)
 
 		require.NoError(t, err)
+
 		cutoff := time.UnixMilli(store.lastCutoffMillis.Load())
+
 		assert.WithinDuration(t, now.Add(-48*time.Hour), cutoff, time.Second)
+
 		incidentCutoff := time.UnixMilli(store.lastIncidentCutoffMillis.Load())
+
 		assert.WithinDuration(t, now.Add(-30*time.Hour), incidentCutoff, time.Second)
 	})
 }
@@ -369,8 +387,10 @@ func TestManualMaintenance(t *testing.T) {
 
 func TestMaintenanceOutcomeLogs(t *testing.T) {
 	t.Parallel()
+
 	t.Run("manual completion includes trigger operation and duration", func(t *testing.T) {
 		t.Parallel()
+
 		var output bytes.Buffer
 		runner := &Runner{store: &fakeStore{}, logger: slog.New(slog.NewJSONHandler(&output, nil))}
 		require.NoError(t, runner.Trigger(t.Context(), OperationOptimize))
@@ -380,8 +400,10 @@ func TestMaintenanceOutcomeLogs(t *testing.T) {
 		assert.Contains(t, output.String(), `"duration_ms":`)
 		assert.Contains(t, output.String(), `"level":"INFO"`)
 	})
+
 	t.Run("scheduled completion uses the same outcome record", func(t *testing.T) {
 		t.Parallel()
+
 		var output bytes.Buffer
 		runner := &Runner{store: &fakeStore{}, retention: Retention{Observations: time.Hour, Incidents: 30 * 24 * time.Hour}, logger: slog.New(slog.NewJSONHandler(&output, nil))}
 		require.NoError(t, runner.execute(t.Context(), OperationPrune, "scheduled"))
@@ -389,10 +411,13 @@ func TestMaintenanceOutcomeLogs(t *testing.T) {
 		assert.Contains(t, output.String(), `"trigger":"scheduled"`)
 		assert.Contains(t, output.String(), `"operation":"prune"`)
 	})
+
 	t.Run("failure never reports completion", func(t *testing.T) {
 		t.Parallel()
+
 		var output bytes.Buffer
 		runner := &Runner{store: &fakeStore{optimizeFailure: true}, logger: slog.New(slog.NewJSONHandler(&output, nil))}
+
 		require.Error(t, runner.Trigger(t.Context(), OperationOptimize))
 		assert.Contains(t, output.String(), `"event":"database_maintenance_failed"`)
 		assert.Contains(t, output.String(), `"outcome":"failed"`)

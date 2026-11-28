@@ -23,15 +23,19 @@ func RecoverPanics(logger *slog.Logger) httpkitmiddleware.Middleware {
 		},
 		func(w http.ResponseWriter) bool {
 			response, ok := w.(*httpkitresponse.RequestWriter)
+
 			return ok && response.Status != 0
 		},
 	)
+
 	return func(next http.Handler) http.Handler {
 		recovered := recover(next)
+
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if _, tracked := w.(*httpkitresponse.RequestWriter); !tracked {
 				w = httpkitresponse.NewRequestWriter(w, r)
 			}
+
 			recovered.ServeHTTP(w, r)
 		})
 	}

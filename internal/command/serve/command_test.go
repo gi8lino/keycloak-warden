@@ -22,6 +22,7 @@ import (
 // startupLogs executes the registered command against an occupied port and captures all startup logs.
 func startupLogs(t *testing.T, args ...string) string {
 	t.Helper()
+
 	config := `
 rules:
   brute-force:
@@ -40,7 +41,9 @@ enforcements:
       url: http://127.0.0.1:8090/hook
 `
 	output, err := runServeCommand(t, config, args...)
+
 	require.ErrorContains(t, err, "address already in use")
+
 	return output
 }
 
@@ -69,13 +72,16 @@ func runServeCommand(t *testing.T, config string, args ...string) (string, error
 	}
 	runner, err := root.ParseRunner(append(commandArgs, args...))
 	require.NoError(t, err)
+
 	err = runner.Run(t.Context())
+
 	return strings.TrimSpace(output.String()), err
 }
 
 // startupLog returns the first startup record for log-format assertions.
 func startupLog(t *testing.T, args ...string) string {
 	t.Helper()
+
 	return strings.SplitN(startupLogs(t, args...), "\n", 2)[0]
 }
 
@@ -86,6 +92,7 @@ func TestLogFormat(t *testing.T) {
 		t.Parallel()
 
 		line := startupLog(t, "--log-format=text")
+
 		assert.Contains(t, line, "level=INFO")
 		assert.Contains(t, line, `event=app_starting`)
 		assert.False(t, json.Valid([]byte(line)))
@@ -112,12 +119,14 @@ func TestLogFormat(t *testing.T) {
 		root := tinyflags.NewCommand("warden", tinyflags.ContinueOnError)
 		Register(root, appflags.RegisterServer(root), &bytes.Buffer{}, "test")
 		_, err := root.ParseRunner([]string{"serve", "--log-format", "xml"})
+
 		require.Error(t, err)
 	})
 }
 
 func TestLogFormatEnvironment(t *testing.T) {
 	t.Setenv("WARDEN__LOG_FORMAT", "text")
+
 	assert.Contains(t, startupLog(t), "level=INFO")
 }
 
@@ -129,6 +138,7 @@ func TestServeFlagValidation(t *testing.T) {
 		Register(root, appflags.RegisterServer(root), &bytes.Buffer{}, "test")
 
 		_, err := root.ParseRunner(append([]string{"serve"}, args...))
+
 		return err
 	}
 
@@ -332,6 +342,7 @@ func TestServeRejectsBlankSecretEnvironment(t *testing.T) {
 	Register(root, appflags.RegisterServer(root), &bytes.Buffer{}, "test")
 
 	_, err := root.ParseRunner([]string{"serve"})
+
 	require.ErrorContains(t, err, "must not be blank")
 }
 
@@ -344,6 +355,7 @@ func TestServeRejectsBlankManagementListenerEnvironment(t *testing.T) {
 	Register(root, appflags.RegisterServer(root), &bytes.Buffer{}, "test")
 
 	_, err := root.ParseRunner([]string{"serve"})
+
 	require.ErrorContains(t, err, "WARDEN__MANAGEMENT_LISTEN_ADDRESS")
 }
 
@@ -411,6 +423,7 @@ func TestObserveOnlyFlag(t *testing.T) {
 		t.Parallel()
 
 		_, err := runServeCommand(t, observeOnlyConfig)
+
 		require.ErrorContains(t, err, "automatic ban rules require at least one enforcement destination")
 	})
 
@@ -418,6 +431,7 @@ func TestObserveOnlyFlag(t *testing.T) {
 		t.Parallel()
 
 		logs, err := runServeCommand(t, observeOnlyConfig, "--observe-only")
+
 		require.ErrorContains(t, err, "address already in use")
 		assert.Contains(t, logs, `"observe_only":true`)
 	})
@@ -431,6 +445,7 @@ func TestObserveOnlyFlag(t *testing.T) {
       url: file:/nonexistent/warden-observe-only-url
 `
 		_, err := runServeCommand(t, cfg, "--observe-only")
+
 		require.ErrorContains(t, err, "address already in use")
 	})
 
@@ -443,6 +458,7 @@ func TestObserveOnlyFlag(t *testing.T) {
       url: ""
 `
 		_, err := runServeCommand(t, cfg, "--observe-only")
+
 		require.ErrorContains(t, err, "url: value must not be blank")
 	})
 }
@@ -452,10 +468,12 @@ func TestObserveOnlyEnvironment(t *testing.T) {
 	t.Setenv("WARDEN__OBSERVE_ONLY", "true")
 
 	logs, err := runServeCommand(t, observeOnlyConfig)
+
 	require.ErrorContains(t, err, "address already in use")
 	assert.Contains(t, logs, `"observe_only":true`)
 
 	_, err = runServeCommand(t, observeOnlyConfig, "--observe-only=false")
+
 	require.ErrorContains(t, err, "automatic ban rules require at least one enforcement destination")
 }
 
@@ -466,6 +484,7 @@ func TestRetryDelayConfiguration(t *testing.T) {
 		t.Parallel()
 
 		line := startupLog(t)
+
 		assert.Contains(t, line, `"retry_initial_delay":"10s"`)
 		assert.Contains(t, line, `"retry_max_delay":"5m0s"`)
 		assert.Contains(t, line, `"notification_retry_initial_delay":"10s"`)
@@ -482,6 +501,7 @@ notifications:
   retry-max-delay: 1m
 `
 		logs, err := runServeCommand(t, cfg, "--observe-only")
+
 		require.ErrorContains(t, err, "address already in use")
 		assert.Contains(t, logs, `"retry_initial_delay":"2s"`)
 		assert.Contains(t, logs, `"retry_max_delay":"30s"`)
@@ -497,6 +517,7 @@ notifications:
   retry-max-delay: 10s
 `
 		_, err := runServeCommand(t, cfg, "--observe-only")
+
 		require.ErrorContains(t, err, "must not be less than retry-initial-delay")
 	})
 
@@ -507,6 +528,7 @@ notifications:
   retry-initial-delay: 500us
 `
 		_, err := runServeCommand(t, cfg, "--observe-only")
+
 		require.ErrorContains(t, err, "positive whole number of milliseconds")
 	})
 }

@@ -59,6 +59,7 @@ func (o Options) Validate() error {
 	if err := maintenance.ValidateIncidentRetention(o.IncidentRetention); err != nil {
 		return err
 	}
+
 	return nil
 }
 
@@ -72,6 +73,7 @@ func Run(parent context.Context, options Options) (err error) {
 	if err != nil {
 		return err
 	}
+
 	policy := bans.Policy{
 		Protection:  protection,
 		ObserveOnly: options.ObserveOnly,

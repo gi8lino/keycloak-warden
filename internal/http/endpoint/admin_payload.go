@@ -23,12 +23,14 @@ func decodeAdminPayload(w http.ResponseWriter, r *http.Request, target any, inva
 	}
 
 	controller := http.NewResponseController(w)
+
 	if err := controller.SetReadDeadline(time.Now().Add(5 * time.Second)); err == nil {
 		defer func() { _ = controller.SetReadDeadline(time.Time{}) }()
 	}
 
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAdminBodyBytes))
 	decoder.DisallowUnknownFields()
+
 	if err := decoder.Decode(target); err != nil {
 		writeAdminDecodeError(w, err, invalidMessage, largeMessage)
 		return false
@@ -48,5 +50,6 @@ func writeAdminDecodeError(w http.ResponseWriter, err error, invalidMessage, lar
 		httpresponse.Problem(w, http.StatusRequestEntityTooLarge, largeMessage)
 		return
 	}
+
 	httpresponse.Problem(w, http.StatusBadRequest, invalidMessage)
 }

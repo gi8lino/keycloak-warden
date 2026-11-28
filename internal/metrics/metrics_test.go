@@ -21,6 +21,7 @@ func TestNewRegistry(t *testing.T) {
 
 		registry := NewRegistry(false, "test")
 		require.NotNil(t, registry)
+
 		response := httptest.NewRecorder()
 		registry.Metrics().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 
@@ -52,6 +53,7 @@ func TestRecordProcessedEvent(t *testing.T) {
 		registry.RecordProcessedEvent("personal", events.KindUser, "LOGIN", false)
 
 		output := scrape(t, registry)
+
 		assert.Contains(t, output, `warden_snitch_events_total{event_kind="user",event_type="LOGIN_ERROR",realm="hq"} 2`)
 		assert.Contains(t, output, `warden_snitch_events_total{event_kind="user",event_type="LOGIN_ERROR",realm="personal"} 1`)
 		assert.Contains(t, output, `warden_snitch_events_total{event_kind="user",event_type="LOGIN",realm="personal"} 1`)
@@ -66,6 +68,7 @@ func TestRecordProcessedEvent(t *testing.T) {
 		registry.RecordProcessedEvent("hq", events.KindAdmin, "", false)
 
 		output := scrape(t, registry)
+
 		assert.Contains(t, output, `warden_snitch_events_total{event_kind="admin",event_type="",realm="hq"} 1`)
 		assert.NotContains(t, output, `warden_automatic_ban_decisions_total{trigger_realm="hq"}`)
 	})
@@ -78,6 +81,7 @@ func TestRecordProcessedEvent(t *testing.T) {
 		registry.RecordProcessedEvent("  ", events.KindUser, events.TypeLoginError, false)
 
 		output := scrape(t, registry)
+
 		assert.Contains(t, output, `warden_snitch_events_total{event_kind="user",event_type="LOGIN_ERROR",realm="unknown"} 2`)
 		assert.Contains(t, output, `warden_automatic_ban_decisions_total{trigger_realm="unknown"} 1`)
 	})
@@ -108,9 +112,11 @@ func TestInstrumentHTTP(t *testing.T) {
 
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/bans/private-id", nil))
+
 		require.Equal(t, http.StatusNoContent, response.Code)
 
 		output := scrape(t, registry)
+
 		assert.Contains(t, output, `warden_http_requests_total{code="204",method="GET",route="/bans/{id}"} 1`)
 		assert.Contains(t, output, `warden_http_request_duration_seconds_count{method="GET",route="/bans/{id}"} 1`)
 		assert.NotContains(t, output, "private-id")
@@ -125,9 +131,11 @@ func TestInstrumentHTTP(t *testing.T) {
 		}))
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/private/client-address", nil))
+
 		require.Equal(t, http.StatusForbidden, response.Code)
 
 		output := scrape(t, registry)
+
 		assert.Contains(t, output, `warden_http_requests_total{code="403",method="GET",route="unmatched"} 1`)
 		assert.NotContains(t, output, "client-address")
 	})
@@ -141,6 +149,7 @@ func TestInstrumentHTTP(t *testing.T) {
 		}))
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/test", nil))
+
 		assert.Equal(t, http.StatusNoContent, response.Code)
 	})
 }
@@ -151,11 +160,15 @@ func scrape(t *testing.T, registry *Registry) string {
 
 	response := httptest.NewRecorder()
 	registry.Metrics().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+
 	require.Equal(t, http.StatusOK, response.Code)
+
 	result := response.Result()
 	defer result.Body.Close() //nolint:errcheck
+
 	body, err := io.ReadAll(result.Body)
 	require.NoError(t, err)
+
 	return strings.TrimSpace(string(body))
 }
 
@@ -170,6 +183,7 @@ func TestMethodLabelCardinality(t *testing.T) {
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("CUSTOM-A", "/", nil))
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("CUSTOM-B", "/", nil))
 		text := scrape(t, registry)
+
 		assert.Contains(t, text, `warden_http_requests_total{code="404",method="OTHER",route="unmatched"} 2`)
 		assert.NotContains(t, text, "CUSTOM-A")
 		assert.NotContains(t, text, "CUSTOM-B")

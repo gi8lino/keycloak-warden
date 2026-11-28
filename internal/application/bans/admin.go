@@ -72,6 +72,7 @@ func NewAdminService(store Store, targets []string, policy Policy) (*AdminServic
 	if store == nil {
 		return nil, errors.New("ban store is required")
 	}
+
 	return &AdminService{
 		store:   store,
 		targets: slices.Clone(targets),
@@ -89,12 +90,15 @@ func (s *AdminService) BanManual(ctx context.Context, request ManualBanRequest, 
 	if s.policy.Protection.Contains(netip.MustParseAddr(ip)) {
 		return model.Record{}, ErrProtected
 	}
+
 	if s.policy.ObserveOnly {
 		return model.Record{}, ErrObserveOnly
 	}
+
 	if len(s.targets) == 0 {
 		return model.Record{}, ErrNoDestinations
 	}
+
 	return ApplyManualBan(ctx, s.store, ip, now.Add(request.Duration), reason, now, s.targets)
 }
 
@@ -161,9 +165,11 @@ func (s *AdminService) GetDecisionPage(
 	if strings.TrimSpace(id) == "" {
 		return model.Record{}, fmt.Errorf("%w: decision ID is required", ErrInvalid)
 	}
+
 	bounds, err := NewHistoryPage(page, throughRevision)
 	if err != nil {
 		return model.Record{}, err
 	}
+
 	return s.store.GetDecisionPage(ctx, id, now, bounds)
 }

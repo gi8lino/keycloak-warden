@@ -9,6 +9,7 @@ import (
 
 func TestConnectionReplacementPreservesPragmas(t *testing.T) {
 	t.Parallel()
+
 	store, err := Open(filepath.Join(t.TempDir(), "warden.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })

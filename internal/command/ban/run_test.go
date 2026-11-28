@@ -31,6 +31,7 @@ func TestRun(t *testing.T) {
 			assert.Equal(t, http.MethodPost, r.Method)
 			assert.Equal(t, "/bans", r.URL.Path)
 			assert.Equal(t, "Bearer admin-secret", r.Header.Get("Authorization"))
+
 			var request struct {
 				// IP is the reported client address, which may be absent in an event.
 				IP string `json:"ipAddress"`
@@ -43,15 +44,18 @@ func TestRun(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
+
 			receivedMu.Lock()
 			received = append(received, request.IP)
 			receivedMu.Unlock()
 
 			assert.Equal(t, "1h0m0s", request.Duration)
 			assert.Equal(t, "incident response", request.Reason)
+
 			_, _ = w.Write([]byte(`{"decision":{"id":"stable-id"},"sources":[],"deliveries":[]}`))
 		}))
 		defer server.Close()
+
 		var buf bytes.Buffer
 		err := run(
 			t.Context(),
@@ -64,8 +68,11 @@ func TestRun(t *testing.T) {
 		)
 
 		require.NoError(t, err)
+
 		receivedMu.Lock()
+
 		assert.Equal(t, []string{"203.0.113.10", "203.0.113.20"}, received)
+
 		receivedMu.Unlock()
 
 		var result output.Batch
@@ -94,17 +101,21 @@ func TestRun(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
+
 			receivedMu.Lock()
 			received = append(received, request.IP)
 			receivedMu.Unlock()
+
 			if request.IP == "203.0.113.20" {
 				w.WriteHeader(http.StatusBadRequest)
 				_, _ = w.Write([]byte("rejected by test API"))
 				return
 			}
+
 			_, _ = w.Write([]byte(`{"decision":{"id":"stable-id"},"sources":[],"deliveries":[]}`))
 		}))
 		defer server.Close()
+
 		var buf bytes.Buffer
 		err := run(
 			t.Context(),
@@ -118,8 +129,11 @@ func TestRun(t *testing.T) {
 
 		require.ErrorContains(t, err, "failed 203.0.113.20")
 		assert.True(t, strings.Contains(err.Error(), "rejected by test API"))
+
 		receivedMu.Lock()
+
 		assert.Equal(t, []string{"203.0.113.10", "203.0.113.20", "203.0.113.30"}, received)
+
 		receivedMu.Unlock()
 
 		var result output.Batch
@@ -138,6 +152,7 @@ func TestRun(t *testing.T) {
 // yamlFormat provides an output format pointer for command tests.
 func yamlFormat() *string {
 	format := output.FormatYAML
+
 	return &format
 }
 
@@ -146,44 +161,55 @@ func TestRunFailures(t *testing.T) {
 
 	t.Run("missing token fails before encoding", func(t *testing.T) {
 		t.Parallel()
+
 		encoded := false
 		err := run(t.Context(), "http://127.0.0.1:8080", "", []string{"203.0.113.10"}, time.Hour, "reason", func(any) error {
 			encoded = true
+
 			return nil
 		})
+
 		require.ErrorContains(t, err, "admin-token")
 		assert.False(t, encoded)
 	})
 
 	t.Run("encoding failure is returned after successful API call", func(t *testing.T) {
 		t.Parallel()
+
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte(`{"decision":{"id":"one"}}`))
 		}))
 		defer server.Close()
+
 		encodeErr := errors.New("output unavailable")
 		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, time.Hour, "reason", func(value any) error {
 			batch, ok := value.(output.Batch)
 			require.True(t, ok)
 			assert.Equal(t, 1, batch.Succeeded)
+
 			return encodeErr
 		})
+
 		require.ErrorIs(t, err, encodeErr)
 	})
 
 	t.Run("joins request and encoding failures", func(t *testing.T) {
 		t.Parallel()
+
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusBadGateway)
 		}))
 		defer server.Close()
+
 		encodeErr := errors.New("output unavailable")
 		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, time.Hour, "reason", func(value any) error {
 			batch, ok := value.(output.Batch)
 			require.True(t, ok)
 			assert.Equal(t, 1, batch.Failed)
+
 			return encodeErr
 		})
+
 		require.ErrorIs(t, err, encodeErr)
 		assert.ErrorContains(t, err, "failed 203.0.113.10")
 		assert.ErrorContains(t, err, "502")
@@ -191,13 +217,16 @@ func TestRunFailures(t *testing.T) {
 
 	t.Run("cancellation still reports a partial empty batch", func(t *testing.T) {
 		t.Parallel()
+
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		var batch output.Batch
 		err := run(ctx, "http://127.0.0.1:8080", "admin", []string{"203.0.113.10"}, time.Hour, "reason", func(value any) error {
 			batch = value.(output.Batch)
+
 			return nil
 		})
+
 		require.ErrorIs(t, err, context.Canceled)
 		assert.Equal(t, output.OperationBan, batch.Operation)
 		assert.Empty(t, batch.Results)

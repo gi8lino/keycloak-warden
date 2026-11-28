@@ -34,6 +34,7 @@ type healthProbe struct {
 // Ping records the readiness probe and returns the configured error.
 func (p *healthProbe) Ping(context.Context) error {
 	p.called++
+
 	return p.pingErr
 }
 
@@ -52,20 +53,24 @@ func TestReady(t *testing.T) {
 
 	t.Run("missing worker", func(t *testing.T) {
 		t.Parallel()
+
 		p := &healthProbe{}
 		w := httptest.NewRecorder()
 		endpoint.Ready(p, nil)(w, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
 		assert.Equal(t, http.StatusServiceUnavailable, w.Code)
 		assert.Zero(t, p.called)
 	})
 
 	t.Run("stopped worker", func(t *testing.T) {
 		t.Parallel()
+
 		p := &healthProbe{}
 		done := make(chan struct{})
 		close(done)
 		w := httptest.NewRecorder()
 		endpoint.Ready(p, done)(w, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
 		assert.Equal(t, http.StatusServiceUnavailable, w.Code)
 		assert.Zero(t, p.called)
 	})
@@ -78,6 +83,7 @@ func TestReady(t *testing.T) {
 		close(done)
 		w := httptest.NewRecorder()
 		endpoint.Ready(p, make(chan struct{}), done)(w, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
 		assert.Equal(t, http.StatusServiceUnavailable, w.Code)
 		assert.Contains(t, w.Body.String(), "Notification worker unavailable")
 		assert.Zero(t, p.called)
@@ -85,9 +91,11 @@ func TestReady(t *testing.T) {
 
 	t.Run("database failure", func(t *testing.T) {
 		t.Parallel()
+
 		p := &healthProbe{pingErr: errors.New("database offline")}
 		w := httptest.NewRecorder()
 		endpoint.Ready(p, make(chan struct{}))(w, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
 		assert.Equal(t, http.StatusServiceUnavailable, w.Code)
 		assert.Equal(t, 1, p.called)
 		assert.NotContains(t, w.Body.String(), "database offline")
@@ -95,9 +103,11 @@ func TestReady(t *testing.T) {
 
 	t.Run("healthy", func(t *testing.T) {
 		t.Parallel()
+
 		p := &healthProbe{}
 		w := httptest.NewRecorder()
 		endpoint.Ready(p, make(chan struct{}))(w, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, 1, p.called)
 		assert.JSONEq(t, `{"status":"ok"}`, w.Body.String())

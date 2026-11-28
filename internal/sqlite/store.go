@@ -59,6 +59,7 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, errors.Join(err, lock.Close())
 	}
+
 	return &Store{
 		db:                  db,
 		lock:                lock,
@@ -78,6 +79,7 @@ func openDatabase(path string) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	db.SetMaxOpenConns(1)
 
 	// WAL persists in the database and allows readers alongside a writer.

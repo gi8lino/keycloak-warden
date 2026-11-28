@@ -37,6 +37,7 @@ func (ready readiness) Ping(context.Context) error {
 	if !ready {
 		return assert.AnError
 	}
+
 	return nil
 }
 
@@ -57,9 +58,11 @@ func TestAccessLogFields(t *testing.T) {
 	// Missing content type is rejected before authentication; only the path is logged.
 	rec := httptest.NewRecorder()
 	handlers.Application.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/events?private=secret", nil))
+
 	require.Equal(t, http.StatusUnsupportedMediaType, rec.Code)
 
 	logged := logs.String()
+
 	assert.Contains(t, logged, `"event":"request_complete"`)
 	assert.Contains(t, logged, `"method":"POST"`)
 	assert.Contains(t, logged, `"path":"/events"`)
@@ -72,6 +75,7 @@ func TestAccessLogFields(t *testing.T) {
 	before := logs.Len()
 	health := httptest.NewRecorder()
 	handlers.Management.ServeHTTP(health, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+
 	require.Equal(t, http.StatusOK, health.Code)
 	assert.Equal(t, before, logs.Len())
 
@@ -85,6 +89,7 @@ func TestAccessLogFields(t *testing.T) {
 	})
 	missing := httptest.NewRecorder()
 	disabled.Application.ServeHTTP(missing, httptest.NewRequest(http.MethodGet, "/not-found", nil))
+
 	require.Equal(t, http.StatusNotFound, missing.Code)
 	assert.Empty(t, logs.String())
 }
@@ -100,6 +105,7 @@ func TestNew(t *testing.T) {
 			Readiness:       readiness(ready),
 			EnforcementDone: make(chan struct{}),
 		})
+
 		return h.Application, h.Management
 	}
 
@@ -135,16 +141,19 @@ func TestNew(t *testing.T) {
 
 		ready := httptest.NewRecorder()
 		handlers.Management.ServeHTTP(ready, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
 		require.Equal(t, http.StatusOK, ready.Code)
 
 		close(done)
 		ready = httptest.NewRecorder()
 		handlers.Management.ServeHTTP(ready, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
 		assert.Equal(t, http.StatusServiceUnavailable, ready.Code)
 		assert.Contains(t, ready.Body.String(), "Enforcement worker unavailable")
 
 		live := httptest.NewRecorder()
 		handlers.Management.ServeHTTP(live, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+
 		assert.Equal(t, http.StatusOK, live.Code)
 	})
 
@@ -157,6 +166,7 @@ func TestNew(t *testing.T) {
 		})
 		ready := httptest.NewRecorder()
 		handlers.Management.ServeHTTP(ready, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
 		assert.Equal(t, http.StatusServiceUnavailable, ready.Code)
 		assert.Contains(t, ready.Body.String(), "Enforcement worker unavailable")
 	})
@@ -263,27 +273,33 @@ func TestNew(t *testing.T) {
 
 		appMetrics := httptest.NewRecorder()
 		handlers.Application.ServeHTTP(appMetrics, httptest.NewRequest(http.MethodGet, "/warden/metrics", nil))
+
 		assert.Equal(t, http.StatusNotFound, appMetrics.Code)
 
 		managementPrefixed := httptest.NewRecorder()
 		handlers.Management.ServeHTTP(managementPrefixed, httptest.NewRequest(http.MethodGet, "/warden/metrics", nil))
+
 		assert.Equal(t, http.StatusNotFound, managementPrefixed.Code)
 
 		unauthorized := httptest.NewRecorder()
 		handlers.Application.ServeHTTP(unauthorized, httptest.NewRequest(http.MethodGet, "/warden/bans", nil))
+
 		require.Equal(t, http.StatusUnauthorized, unauthorized.Code)
 
 		authorized := httptest.NewRecorder()
 		request := httptest.NewRequest(http.MethodGet, "/warden/bans", nil)
 		request.Header.Set("Authorization", "Bearer admin-secret")
 		handlers.Application.ServeHTTP(authorized, request)
+
 		require.Equal(t, http.StatusOK, authorized.Code)
 
 		response := httptest.NewRecorder()
 		handlers.Management.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+
 		require.Equal(t, http.StatusOK, response.Code)
 
 		body := response.Body.String()
+
 		assert.Contains(t, body, `warden_build_info{version="integration"} 1`)
 		assert.Contains(t, body, `warden_http_requests_total{code="200",method="GET",route="/bans"} 1`)
 		assert.Contains(t, body, `warden_http_requests_total{code="401",method="GET",route="/bans"} 1`)
@@ -303,18 +319,22 @@ func TestNew(t *testing.T) {
 
 		health := httptest.NewRecorder()
 		handlers.Management.ServeHTTP(health, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+
 		assert.Equal(t, http.StatusOK, health.Code)
 
 		wrongHealth := httptest.NewRecorder()
 		handlers.Management.ServeHTTP(wrongHealth, httptest.NewRequest(http.MethodGet, "/warden/healthz", nil))
+
 		assert.Equal(t, http.StatusNotFound, wrongHealth.Code)
 
 		outside := httptest.NewRecorder()
 		handlers.Application.ServeHTTP(outside, httptest.NewRequest(http.MethodPost, "/events", strings.NewReader("{}")))
+
 		assert.Equal(t, http.StatusNotFound, outside.Code)
 
 		inside := httptest.NewRecorder()
 		handlers.Application.ServeHTTP(inside, httptest.NewRequest(http.MethodPost, "/warden/events", strings.NewReader("{}")))
+
 		assert.NotEqual(t, http.StatusNotFound, inside.Code)
 
 		// Prefix mounting must preserve the Snitch authentication middleware.
@@ -326,10 +346,12 @@ func TestNew(t *testing.T) {
 		request.Header.Set("X-Snitch-Signature", signing.Signature("keycloak-secret", timestamp, []byte(payload)))
 		authorized := httptest.NewRecorder()
 		handlers.Application.ServeHTTP(authorized, request)
+
 		assert.Equal(t, http.StatusNoContent, authorized.Code)
 
 		redirect := httptest.NewRecorder()
 		handlers.Application.ServeHTTP(redirect, httptest.NewRequest(http.MethodGet, "/warden", nil))
+
 		assert.Equal(t, http.StatusPermanentRedirect, redirect.Code)
 		assert.Equal(t, "/warden/", redirect.Header().Get("Location"))
 	})

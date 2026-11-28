@@ -54,6 +54,7 @@ func (q *testQueue) NextNotification(context.Context, time.Time) (*Job, error) {
 // FinishNotification captures an attempt's completion.
 func (q *testQueue) FinishNotification(_ context.Context, _ Job, completion Completion) error {
 	q.completions <- completion
+
 	return nil
 }
 
@@ -65,6 +66,7 @@ func TestComplete(t *testing.T) {
 
 		now := time.Now()
 		result := Complete(Job{}, errors.New("receiver unavailable"), 3, now, time.Second)
+
 		assert.Equal(t, Pending, result.State)
 		assert.Equal(t, 1, result.Attempts)
 		assert.Equal(t, now.Add(time.Second), result.NextAt)
@@ -76,6 +78,7 @@ func TestComplete(t *testing.T) {
 
 		now := time.Now()
 		result := Complete(Job{Attempts: 2}, errors.New("receiver unavailable"), 3, now, time.Second)
+
 		assert.Equal(t, Exhausted, result.State)
 		assert.Equal(t, 3, result.Attempts)
 		assert.Equal(t, now, result.CompletedAt)
@@ -87,6 +90,7 @@ func TestComplete(t *testing.T) {
 
 		now := time.Now()
 		result := Complete(Job{Attempts: 1}, nil, 3, now, time.Second)
+
 		assert.Equal(t, Delivered, result.State)
 		assert.Equal(t, 2, result.Attempts)
 		assert.Equal(t, now, result.CompletedAt)
@@ -137,6 +141,7 @@ func TestRunner(t *testing.T) {
 			"slack-ops": {
 				Provider: senderFunc(func(_ context.Context, item model.Incident) error {
 					assert.Equal(t, int64(7), item.ID)
+
 					return errors.New("receiver unavailable")
 				}),
 				MaxAttempts: 3,
@@ -158,6 +163,7 @@ func TestRunner(t *testing.T) {
 		case <-time.After(2 * time.Second):
 			require.FailNow(t, "notification worker did not process job")
 		}
+
 		assert.Equal(t, Pending, result.State)
 		assert.Equal(t, 10*time.Second, result.Delay)
 		assert.Equal(t, 1, result.Attempts)
@@ -177,6 +183,7 @@ func TestRunner(t *testing.T) {
 				Provider: senderFunc(func(ctx context.Context, _ model.Incident) error {
 					close(started)
 					<-ctx.Done()
+
 					return ctx.Err()
 				}),
 				MaxAttempts: 3,
@@ -186,12 +193,15 @@ func TestRunner(t *testing.T) {
 		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 		runner := Start(t.Context(), q, targets, retry.DefaultRetryPolicy(), logger)
 		defer runner.Close()
+
 		select {
 		case <-started:
 		case <-time.After(2 * time.Second):
 			require.FailNow(t, "notification worker did not start delivery")
 		}
+
 		runner.Close()
+
 		assert.Empty(t, q.completions)
 		assert.Equal(t, model.WorkerStopped, runner.Snapshot().State)
 	})

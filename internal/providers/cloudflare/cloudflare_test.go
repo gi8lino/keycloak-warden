@@ -36,9 +36,11 @@ func TestProviderApply(t *testing.T) {
 		var mu sync.Mutex
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, "Bearer secret", r.Header.Get("Authorization"))
+
 			switch r.Method {
 			case http.MethodGet:
 				assert.Equal(t, d.IP, r.URL.Query().Get("configuration.value"))
+
 				mu.Lock()
 				result := append([]rule(nil), rules...)
 				mu.Unlock()
@@ -48,12 +50,14 @@ func TestProviderApply(t *testing.T) {
 				var block rule
 				if err := json.NewDecoder(r.Body).Decode(&block); err != nil {
 					assert.NoError(t, err)
+
 					w.WriteHeader(http.StatusBadRequest)
 					return
 				}
 
 				assert.Equal(t, "ip6", block.Configuration.Target)
 				assert.Equal(t, "warden:decision-one", block.Notes)
+
 				block.ID = "owned"
 				mu.Lock()
 				rules = append(rules, block)
@@ -62,6 +66,7 @@ func TestProviderApply(t *testing.T) {
 				w.Write([]byte(`{"success":true}`)) // nolint:errcheck
 			case http.MethodDelete:
 				assert.Equal(t, "/rules/owned", r.URL.Path)
+
 				mu.Lock()
 				rules = rules[:1]
 				deleted++
@@ -79,10 +84,12 @@ func TestProviderApply(t *testing.T) {
 
 		require.NoError(t, p.Deliver(t.Context(), d))
 		require.NoError(t, p.Deliver(t.Context(), d))
+
 		d.State = model.DecisionUnbanned
 
 		require.NoError(t, p.Deliver(t.Context(), d))
 		require.NoError(t, p.Deliver(t.Context(), d))
+
 		mu.Lock()
 		defer mu.Unlock()
 
@@ -95,6 +102,7 @@ func TestProviderApply(t *testing.T) {
 		t.Parallel()
 
 		p := Provider{}
+
 		require.ErrorContains(t, p.Deliver(t.Context(), model.Decision{IP: "203.0.113.1"}), "invalid decision state")
 	})
 
@@ -106,7 +114,9 @@ func TestProviderApply(t *testing.T) {
 			_, _ = w.Write([]byte(`{"success":false,"errors":[{"code":10000,"message":"private detail"}]}`))
 		}))
 		defer server.Close()
+
 		p := Provider{RulesURL: server.URL, Client: server.Client()}
+
 		require.EqualError(t, p.Deliver(t.Context(), model.Decision{IP: "203.0.113.1", State: model.DecisionBanned}), "Cloudflare HTTP 403 (code 10000)")
 	})
 
@@ -115,6 +125,7 @@ func TestProviderApply(t *testing.T) {
 
 		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(429) }))
 		defer s.Close()
+
 		p := Provider{
 			RulesURL: s.URL,
 			Client:   s.Client(),
@@ -139,6 +150,7 @@ func callResponse(t *testing.T, body string) error {
 		Client:   server.Client(),
 	}
 	_, err := provider.call(t.Context(), http.MethodGet, server.URL, nil)
+
 	return err
 }
 
@@ -163,6 +175,7 @@ func TestResponseValidation(t *testing.T) {
 		t.Parallel()
 
 		err := callResponse(t, `{"success":true}{"success":true}`)
+
 		require.ErrorContains(t, err, "decode Cloudflare response")
 	})
 
@@ -170,6 +183,7 @@ func TestResponseValidation(t *testing.T) {
 		t.Parallel()
 
 		err := callResponse(t, `{"success":true`)
+
 		require.ErrorContains(t, err, "decode Cloudflare response")
 	})
 
@@ -178,6 +192,7 @@ func TestResponseValidation(t *testing.T) {
 
 		body := `{"success":true}` + strings.Repeat(" ", maxResponseBytes)
 		err := callResponse(t, body)
+
 		require.ErrorContains(t, err, "Cloudflare response exceeds")
 	})
 }
@@ -197,8 +212,10 @@ func TestFindPagination(t *testing.T) {
 		var requests atomic.Int32
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requests.Add(1)
+
 			assert.Equal(t, want.Notes, r.URL.Query().Get("notes"))
 			assert.Equal(t, want.Configuration.Value, r.URL.Query().Get("configuration.value"))
+
 			var result []rule
 			switch r.URL.Query().Get("page") {
 			case "1":
@@ -227,6 +244,7 @@ func TestFindPagination(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
+
 			assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
 				"success": true, "result": result, "result_info": map[string]int{"total_pages": 2},
 			}))
@@ -250,6 +268,7 @@ func TestFindPagination(t *testing.T) {
 		defer server.Close()
 
 		ids, err := (Provider{RulesURL: server.URL, Client: server.Client()}).find(t.Context(), want)
+
 		require.ErrorContains(t, err, "pagination exceeds supported bounds")
 		assert.Nil(t, ids)
 		assert.EqualValues(t, 1, requests.Load())
@@ -264,6 +283,7 @@ func TestFindPagination(t *testing.T) {
 		defer server.Close()
 
 		_, err := (Provider{RulesURL: server.URL, Client: server.Client()}).find(t.Context(), want)
+
 		require.ErrorContains(t, err, "pagination exceeds supported bounds")
 	})
 
@@ -275,11 +295,13 @@ func TestFindPagination(t *testing.T) {
 				w.WriteHeader(http.StatusBadGateway)
 				return
 			}
+
 			_, _ = w.Write([]byte(`{"success":true,"result":[],"result_info":{"total_pages":2}}`))
 		}))
 		defer server.Close()
 
 		_, err := (Provider{RulesURL: server.URL, Client: server.Client()}).find(t.Context(), want)
+
 		require.ErrorContains(t, err, "Cloudflare HTTP 502")
 	})
 

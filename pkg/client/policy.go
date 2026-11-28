@@ -26,6 +26,7 @@ func ValidateMaxResponseBytes(limit int) error {
 	if limit <= 0 || int64(limit) == math.MaxInt64 {
 		return errors.New("maximum response bytes must be positive and less than MaxInt64")
 	}
+
 	return nil
 }
 
@@ -49,6 +50,7 @@ func parseApplicationURL(address string, allowInsecureHTTP bool) (*url.URL, erro
 	}
 
 	parsed.Path = prefix.NormalizeRoutePrefix(parsed.Path)
+
 	return parsed, nil
 }
 

@@ -31,15 +31,19 @@ func (s *NotificationService) Deliveries(ctx context.Context, before int64) (mod
 	if before < 0 {
 		return model.NotificationPage{}, fmt.Errorf("%w: invalid notification cursor", ErrInvalid)
 	}
+
 	items, err := s.store.ListNotifications(ctx, before, PageSize+1)
 	if err != nil {
 		return model.NotificationPage{}, err
 	}
+
 	result := model.NotificationPage{Items: items}
+
 	if len(items) > PageSize {
 		result.Items = items[:PageSize]
 		result.NextBeforeID = result.Items[PageSize-1].ID
 	}
+
 	return result, nil
 }
 
@@ -48,14 +52,18 @@ func (s *NotificationService) Attempts(ctx context.Context, id, before int64) (m
 	if id < 1 || before < 0 {
 		return model.NotificationAttemptPage{}, fmt.Errorf("%w: invalid notification attempt selector", ErrInvalid)
 	}
+
 	items, err := s.store.ListNotificationAttempts(ctx, id, before, PageSize+1)
 	if err != nil {
 		return model.NotificationAttemptPage{}, err
 	}
+
 	result := model.NotificationAttemptPage{Items: items}
+
 	if len(items) > PageSize {
 		result.Items = items[:PageSize]
 		result.NextBeforeNumber = int64(result.Items[PageSize-1].Number)
 	}
+
 	return result, nil
 }

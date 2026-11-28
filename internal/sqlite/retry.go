@@ -17,6 +17,7 @@ func (s *Store) RetryDelivery(ctx context.Context, request model.RetryRequest, n
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+
 	var ip string
 	var completed int64
 	err = tx.QueryRowContext(

@@ -21,6 +21,7 @@ func Unique(values []string) (addresses []string, err error) {
 		}
 
 		canonical := address.String()
+
 		if _, exists := seen[canonical]; exists {
 			continue
 		}
@@ -28,5 +29,6 @@ func Unique(values []string) (addresses []string, err error) {
 		seen[canonical] = struct{}{}
 		addresses = append(addresses, canonical)
 	}
+
 	return addresses, nil
 }

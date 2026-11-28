@@ -53,7 +53,12 @@ func (c *Client) GetPage(ctx context.Context, decisionID string, page int) (mode
 
 // GetPageThroughRevision excludes revisions newer than the first page of a traversal.
 // A zero revision selects the latest history.
-func (c *Client) GetPageThroughRevision(ctx context.Context, decisionID string, page int, throughRevision int64) (model.Record, error) {
+func (c *Client) GetPageThroughRevision(
+	ctx context.Context,
+	decisionID string,
+	page int,
+	throughRevision int64,
+) (model.Record, error) {
 	if strings.TrimSpace(decisionID) == "" {
 		return model.Record{}, errors.New("decision ID is required")
 	}
@@ -68,6 +73,7 @@ func (c *Client) GetPageThroughRevision(ctx context.Context, decisionID string, 
 
 	path := "/bans/" + url.PathEscape(decisionID)
 	query := url.Values{}
+
 	if page != 1 {
 		query.Set("history-page", strconv.Itoa(page))
 	}
@@ -89,6 +95,7 @@ func (c *Client) List(ctx context.Context) ([]model.Record, error) {
 	if err := c.do(ctx, http.MethodGet, "/bans", nil, &list); err != nil {
 		return nil, err
 	}
+
 	return list, nil
 }
 
@@ -98,5 +105,6 @@ func (c *Client) doBanRequest(ctx context.Context, method, path string, payload 
 	if err := c.do(ctx, method, path, payload, &result); err != nil {
 		return model.Record{}, err
 	}
+
 	return result, nil
 }

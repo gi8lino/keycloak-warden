@@ -20,6 +20,7 @@ func TestInternalServerError(t *testing.T) {
 
 	t.Run("emits safe problem with diagnostic reference", func(t *testing.T) {
 		t.Parallel()
+
 		var logs bytes.Buffer
 		logger := slog.New(slog.NewJSONHandler(&logs, nil))
 		w := httptest.NewRecorder()
@@ -35,6 +36,7 @@ func TestInternalServerError(t *testing.T) {
 
 	t.Run("does not append a problem after writing a response", func(t *testing.T) {
 		t.Parallel()
+
 		var logs bytes.Buffer
 		logger := slog.New(slog.NewJSONHandler(&logs, nil))
 		w := httptest.NewRecorder()

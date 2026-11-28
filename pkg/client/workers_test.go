@@ -23,6 +23,7 @@ func TestWorkerStatus(t *testing.T) {
 			assert.Equal(t, "/warden/workers", r.URL.Path)
 			assert.Equal(t, http.MethodGet, r.Method)
 			assert.Equal(t, "Bearer token", r.Header.Get("Authorization"))
+
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"enforcement":{"state":"idle","startedAt":"2026-11-25T08:00:00Z","pendingDeliveries":3},"maintenance":{"state":"processing","startedAt":"2026-11-25T08:00:00Z"}}`))
 		}))
@@ -30,6 +31,7 @@ func TestWorkerStatus(t *testing.T) {
 
 		api, err := New(upstream.URL+"/warden", "token")
 		require.NoError(t, err)
+
 		workers, err := api.WorkerStatus(context.Background())
 
 		require.NoError(t, err)
@@ -46,6 +48,7 @@ func TestWorkerStatus(t *testing.T) {
 
 		api, err := New(upstream.URL, "token")
 		require.NoError(t, err)
+
 		workers, err := api.WorkerStatus(t.Context())
 
 		require.Error(t, err)

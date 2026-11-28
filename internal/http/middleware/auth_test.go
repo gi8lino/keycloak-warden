@@ -35,6 +35,7 @@ func assertSnitchAuthentication(t *testing.T, secret, content, timestamp, signat
 		calls++
 		contents, err := io.ReadAll(r.Body)
 		require.NoError(t, err)
+
 		received = string(contents)
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -47,6 +48,7 @@ func assertSnitchAuthentication(t *testing.T, secret, content, timestamp, signat
 	handler.ServeHTTP(response, request)
 
 	assert.Equal(t, want, response.Code)
+
 	if want == http.StatusNoContent {
 		assert.Equal(t, 1, calls)
 		assert.Equal(t, body, received, "middleware must preserve the exact authenticated bytes")

@@ -60,6 +60,7 @@ LIMIT 1
 	if err != nil {
 		return nil, err
 	}
+
 	job.PreviousDelay = time.Duration(previousDelayMillis) * time.Millisecond
 	decision.ExpiresAt = time.UnixMilli(expires).UTC()
 
@@ -74,6 +75,7 @@ func (s *Store) Finish(ctx context.Context, job enforcement.Job, deliveryErr err
 	if deliveryErr != nil && retryDelay <= 0 {
 		return errors.New("retry delay must be positive")
 	}
+
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -107,9 +109,11 @@ func (s *Store) Finish(ctx context.Context, job enforcement.Job, deliveryErr err
 			err = applyAttemptLimit(ctx, tx, job.Destination, limit, job.Decision.IP, job.Decision.Revision)
 		}
 	}
+
 	if err != nil {
 		return err
 	}
+
 	return tx.Commit()
 }
 
@@ -131,7 +135,9 @@ WHERE ip = ?
 	); err != nil {
 		return err
 	}
+
 	_, err := tx.ExecContext(ctx, "DELETE FROM destination_backoff WHERE destination = ?", job.Destination)
+
 	return err
 }
 
@@ -154,7 +160,9 @@ ON CONFLICT (destination) DO UPDATE SET
 	); err != nil {
 		return err
 	}
+
 	_, err := tx.ExecContext(ctx, "UPDATE deliveries SET retry_at = ? WHERE ip = ? AND destination = ?", retryAt, job.Decision.IP, job.Destination)
+
 	return err
 }
 
@@ -183,5 +191,6 @@ FROM (
 	if err != nil || !due.Valid {
 		return time.Time{}, err
 	}
+
 	return time.UnixMilli(due.Int64), nil
 }

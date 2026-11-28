@@ -35,10 +35,12 @@ func NotificationHistory(service NotificationQueries, logger *slog.Logger) http.
 		if !ok {
 			return
 		}
+
 		result, err := service.Deliveries(r.Context(), before)
 		if writeOverviewError(w, logger, err) {
 			return
 		}
+
 		httpresponse.Respond(w, http.StatusOK, result)
 	}
 }
@@ -50,14 +52,17 @@ func NotificationAttempts(service NotificationQueries, logger *slog.Logger) http
 		if !ok {
 			return
 		}
+
 		before, ok := notificationCursor(w, r, "before-number")
 		if !ok {
 			return
 		}
+
 		result, err := service.Attempts(r.Context(), id, before)
 		if writeOverviewError(w, logger, err) {
 			return
 		}
+
 		httpresponse.Respond(w, http.StatusOK, result)
 	}
 }
@@ -69,10 +74,12 @@ func RetryNotification(service NotificationRetries, logger *slog.Logger) http.Ha
 		if !ok {
 			return
 		}
+
 		var request model.NotificationRetryRequest
 		if !decodeAdminPayload(w, r, &request, "Invalid notification retry request.", "Retry request is too large.") {
 			return
 		}
+
 		err := service.Retry(r.Context(), id, request.Actor, time.Now())
 		switch {
 		case errors.Is(err, notifications.ErrRetryInvalid):
@@ -96,6 +103,7 @@ func notificationID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 		httpresponse.Problem(w, http.StatusBadRequest, "Invalid notification delivery ID.")
 		return 0, false
 	}
+
 	return id, true
 }
 
@@ -105,12 +113,15 @@ func notificationCursor(w http.ResponseWriter, r *http.Request, key string) (int
 	if err == nil && len(values) == 0 {
 		return 0, true
 	}
+
 	if err == nil && len(values) == 1 && len(values[key]) == 1 {
 		value, parseErr := strconv.ParseInt(values.Get(key), 10, 64)
 		if parseErr == nil && value > 0 {
 			return value, true
 		}
 	}
+
 	httpresponse.Problem(w, http.StatusBadRequest, "Invalid notification cursor.")
+
 	return 0, false
 }

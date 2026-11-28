@@ -80,15 +80,19 @@ func (r Rule) Validate() error {
 	if !validRuleName(r.Name) {
 		return errors.New("rule name must contain 1-64 bytes without whitespace or control characters")
 	}
+
 	if !validDuration(r.Aggregation.Window) || r.Aggregation.Window > MaxWindow {
 		return errors.New("window must be at least one second in whole milliseconds and at most 30 days")
 	}
+
 	if r.Actions.Ban != 0 && (!validDuration(r.Actions.Ban) || r.Actions.Ban > bans.MaxDuration) {
 		return errors.New("ban must be at least one second in whole milliseconds and at most 30 days")
 	}
+
 	if err := r.Aggregation.Validate(); err != nil {
 		return err
 	}
+
 	if err := r.Selector.Validate(); err != nil {
 		return err
 	}
@@ -111,9 +115,11 @@ func (r Selector) Matches(e events.Envelope) bool {
 	if e.Source != events.SourceKeycloak || e.Kind != r.Kind {
 		return false
 	}
+
 	if !matchesSelector(r.Events, e.EventType()) {
 		return false
 	}
+
 	if !matchesSelector(r.Operations, e.OperationType()) || !matchesSelector(r.Resources, e.ResourceType()) {
 		return false
 	}
@@ -141,12 +147,15 @@ func (r Aggregation) Validate() error {
 	if r.GroupBy != GroupIP && r.GroupBy != GroupUser && r.GroupBy != GroupRealm {
 		return errors.New("group-by must be ip, user-id or realm")
 	}
+
 	if r.Distinct != "" && r.Distinct != GroupIP && r.Distinct != GroupUser {
 		return errors.New("distinct must be ip or user-id")
 	}
+
 	if r.Distinct == r.GroupBy {
 		return errors.New("distinct must differ from group-by")
 	}
+
 	return nil
 }
 
@@ -155,11 +164,13 @@ func (r Selector) Validate() error {
 	if !r.hasValidSelectors() {
 		return errors.New("event, operation and resource selectors must be unique native uppercase identifiers")
 	}
+
 	switch r.Kind {
 	case events.KindUser:
 		if !r.hasUserTypes() {
 			return errors.New("user rules require native user event selectors")
 		}
+
 		if len(r.Operations) != 0 || len(r.Resources) != 0 {
 			return errors.New("operations and resources require kind: admin")
 		}
@@ -170,11 +181,13 @@ func (r Selector) Validate() error {
 	default:
 		return errors.New("kind must be user or admin")
 	}
+
 	for _, operation := range r.Operations {
 		if !events.ValidOperation(operation) {
 			return fmt.Errorf("unsupported administrative operation %q", operation)
 		}
 	}
+
 	return nil
 }
 
@@ -183,11 +196,13 @@ func (r Selector) hasUserTypes() bool {
 	if len(r.Events) == 0 {
 		return false
 	}
+
 	for _, value := range r.Events {
 		if !events.ValidUserType(value) {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -202,6 +217,7 @@ func (r Rule) validateBan() error {
 	if r.Actions.Ban == 0 {
 		return nil
 	}
+
 	if r.Aggregation.GroupBy != GroupIP {
 		return errors.New("ban actions require group-by: ip")
 	}
@@ -225,13 +241,16 @@ func validSelectors(values []string) bool {
 	if len(values) > 64 {
 		return false
 	}
+
 	seen := make(map[string]struct{}, len(values))
 	for _, value := range values {
 		if _, ok := seen[value]; ok || !events.ValidIdentifier(value) {
 			return false
 		}
+
 		seen[value] = struct{}{}
 	}
+
 	return true
 }
 
@@ -266,16 +285,20 @@ func ValidateRules(rules []Rule) error {
 	if len(rules) == 0 || len(rules) > 64 {
 		return errors.New("configure between one and 64 rules")
 	}
+
 	seen := make(map[string]struct{}, len(rules))
 	for _, rule := range rules {
 		if _, ok := seen[rule.Name]; ok {
 			return fmt.Errorf("duplicate rule %q", rule.Name)
 		}
+
 		if err := rule.Validate(); err != nil {
 			return fmt.Errorf("rule %q: %w", rule.Name, err)
 		}
+
 		seen[rule.Name] = struct{}{}
 	}
+
 	return nil
 }
 
@@ -316,6 +339,7 @@ type MatchQuery struct {
 // Query builds the counting criteria for a matching normalized envelope.
 func (r Rule) Query(event events.Envelope, now time.Time) MatchQuery {
 	key, realm := r.Aggregation.group(event)
+
 	return MatchQuery{
 		Source:            event.Source,
 		Kind:              r.Selector.Kind,
@@ -345,6 +369,7 @@ func (rules Rules) Ordered() []Rule {
 		rule.Name = name
 		ordered = append(ordered, rule)
 	}
+
 	return ordered
 }
 
@@ -358,5 +383,6 @@ func (rules Rules) RequiresEnforcement() bool {
 			return true
 		}
 	}
+
 	return false
 }

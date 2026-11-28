@@ -44,12 +44,14 @@ func DecisionHistory(service OverviewQueries, logger *slog.Logger) http.HandlerF
 		}
 
 		through := int64(0)
+
 		if value := values.Get(throughSequenceParam); value != "" {
 			parsed, parseErr := strconv.ParseInt(value, 10, 64)
 			if parseErr != nil || parsed < 1 {
 				httpresponse.Problem(w, http.StatusBadRequest, "Invalid history sequence.")
 				return
 			}
+
 			through = parsed
 		}
 
@@ -100,6 +102,7 @@ func overviewQuery(w http.ResponseWriter, r *http.Request, allowed ...string) (u
 				httpresponse.Problem(w, http.StatusBadRequest, "Invalid page.")
 				return nil, 0, false
 			}
+
 			continue
 		}
 
@@ -109,6 +112,7 @@ func overviewQuery(w http.ResponseWriter, r *http.Request, allowed ...string) (u
 		}
 
 	}
+
 	return values, page, true
 }
 
@@ -129,5 +133,6 @@ func writeOverviewError(w http.ResponseWriter, logger *slog.Logger, err error) b
 	)
 
 	httpresponse.Problem(w, http.StatusServiceUnavailable, "Administrative overview unavailable.")
+
 	return true
 }

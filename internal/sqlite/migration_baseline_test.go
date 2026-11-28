@@ -47,10 +47,13 @@ CREATE TABLE extra (
 // baselineDatabase opens a single-connection SQLite test database.
 func baselineDatabase(t *testing.T) *sql.DB {
 	t.Helper()
+
 	db, err := sql.Open("sqlite", ":memory:")
 	require.NoError(t, err)
+
 	db.SetMaxOpenConns(1)
 	t.Cleanup(func() { assert.NoError(t, db.Close()) })
+
 	return db
 }
 
@@ -62,9 +65,11 @@ func TestMigrationBaseline(t *testing.T) {
 
 		db := baselineDatabase(t)
 		require.NoError(t, migrateFrom(t.Context(), db, replacementFixture()))
+
 		var value string
 		require.NoError(t, db.QueryRow("SELECT value FROM samples WHERE id = 1").Scan(&value))
 		assert.Equal(t, "first", value)
+
 		var count int
 		require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&count))
 		assert.Equal(t, 2, count) // versions 3 and 4
@@ -75,6 +80,7 @@ func TestMigrationBaseline(t *testing.T) {
 
 		db := baselineDatabase(t)
 		require.NoError(t, migrateFrom(t.Context(), db, baselineFixture()))
+
 		_, err := db.Exec("INSERT INTO samples (id, value) VALUES (2, 'live data')")
 		require.NoError(t, err)
 
@@ -84,6 +90,7 @@ func TestMigrationBaseline(t *testing.T) {
 		var value string
 		require.NoError(t, db.QueryRow("SELECT value FROM samples WHERE id = 2").Scan(&value))
 		assert.Equal(t, "live data", value)
+
 		var count int
 		require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&count))
 		assert.Equal(t, 4, count) // historical 1, 2, adopted 3, and newer 4
@@ -98,7 +105,9 @@ func TestMigrationBaseline(t *testing.T) {
 		require.NoError(t, migrateFrom(t.Context(), db, old))
 
 		err := migrateFrom(t.Context(), db, replacementFixture())
+
 		require.ErrorContains(t, err, "must be upgraded to 2")
+
 		var count int
 		require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&count))
 		assert.Equal(t, 1, count)
@@ -113,6 +122,7 @@ func TestMigrationBaseline(t *testing.T) {
 CREATE TABLE samples (id INTEGER PRIMARY KEY);
 `)}
 		err := migrateFrom(t.Context(), db, bad)
+
 		require.ErrorContains(t, err, "baseline must replace through version 2")
 
 		var count int

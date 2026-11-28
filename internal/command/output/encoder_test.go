@@ -61,6 +61,7 @@ func TestNew(t *testing.T) {
 		format = FormatJSON
 
 		require.NoError(t, encode(sampleResult{IP: "203.0.113.10"}))
+
 		var result map[string]any
 		require.NoError(t, json.Unmarshal(output.Bytes(), &result))
 		assert.Equal(t, "203.0.113.10", result["ipAddress"])
@@ -82,6 +83,7 @@ func TestNew(t *testing.T) {
 		t.Parallel()
 
 		err := New(ptr(FormatJSON), failingWriter{})(sampleResult{IP: "203.0.113.10"})
+
 		require.ErrorContains(t, err, "write failed")
 	})
 
@@ -89,6 +91,7 @@ func TestNew(t *testing.T) {
 		t.Parallel()
 
 		err := New(ptr(FormatYAML), failingWriter{})(sampleResult{IP: "203.0.113.10"})
+
 		require.ErrorContains(t, err, "write failed")
 	})
 
@@ -112,6 +115,7 @@ func TestYAMLIntegerPrecision(t *testing.T) {
 	input := map[string]int64{"revision": 9007199254740993}
 
 	require.NoError(t, New(ptr(FormatYAML), &output)(input))
+
 	var decoded map[string]int64
 	require.NoError(t, yaml.Load(output.Bytes(), &decoded))
 	assert.Equal(t, input, decoded)
@@ -168,6 +172,7 @@ func TestBanRecordsYAML(t *testing.T) {
 		records := []model.Record{{Decision: model.Decision{ID: "released", State: model.DecisionUnbanned}}}
 		var output bytes.Buffer
 		require.NoError(t, New(ptr(FormatYAML), &output)(records))
+
 		var decoded []model.Record
 		require.NoError(t, yaml.Load(output.Bytes(), &decoded))
 		require.Len(t, decoded, 1)
@@ -180,6 +185,7 @@ func TestBanRecordsYAML(t *testing.T) {
 		records := []model.Record{{Decision: model.Decision{ID: "one"}}, {Decision: model.Decision{ID: "two"}}}
 		var output bytes.Buffer
 		require.NoError(t, New(ptr(FormatYAML), &output)(records))
+
 		var decoded []model.Record
 		require.NoError(t, yaml.Load(output.Bytes(), &decoded))
 		require.Len(t, decoded, 2)
@@ -192,6 +198,7 @@ func TestBanRecordsYAML(t *testing.T) {
 
 		var output bytes.Buffer
 		require.NoError(t, New(ptr(FormatYAML), &output)([]model.Record{}))
+
 		var decoded []model.Record
 		require.NoError(t, yaml.Load(output.Bytes(), &decoded))
 		assert.Empty(t, decoded)
@@ -204,6 +211,7 @@ func TestSingleBanRecordYAML(t *testing.T) {
 	record := model.Record{Decision: model.Decision{ID: "one", IP: "203.0.113.10"}}
 	var output bytes.Buffer
 	require.NoError(t, New(ptr(FormatYAML), &output)(record))
+
 	var decoded model.Record
 	require.NoError(t, yaml.Load(output.Bytes(), &decoded))
 	assert.Equal(t, record.Decision, decoded.Decision)

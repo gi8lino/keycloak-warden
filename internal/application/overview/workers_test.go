@@ -91,6 +91,7 @@ func TestWorkerSnapshot(t *testing.T) {
 		}
 		enforcementRunner := enforcement.Start(ctx, queue, fakeExpirer{}, nil, retry.DefaultRetryPolicy(), logger)
 		defer func() { require.NoError(t, enforcementRunner.Close()) }()
+
 		maintenanceRunner := maintenance.Start(ctx, fakeMaintenanceStore{}, maintenance.Schedule{
 			PruneInterval:    time.Hour,
 			OptimizeInterval: 24 * time.Hour,
@@ -161,6 +162,7 @@ func TestWorkerSnapshot(t *testing.T) {
 		queue := fakeQueue{err: errors.New("storage error")}
 		enforcementRunner := enforcement.Start(ctx, queue, fakeExpirer{}, nil, retry.DefaultRetryPolicy(), logger)
 		defer func() { require.NoError(t, enforcementRunner.Close()) }()
+
 		maintenanceRunner := maintenance.Start(ctx, fakeMaintenanceStore{}, maintenance.Schedule{
 			PruneInterval:    time.Hour,
 			OptimizeInterval: 24 * time.Hour,
@@ -194,6 +196,7 @@ func (s maintenanceSnapshotStub) Snapshot() model.Maintenance { return s.status 
 
 func TestWorkerSnapshotInterfaces(t *testing.T) {
 	t.Parallel()
+
 	started := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 	enforcement := model.RuntimeStatus{
 		State:     model.WorkerIdle,

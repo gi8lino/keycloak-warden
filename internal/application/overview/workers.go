@@ -72,6 +72,7 @@ func (s *WorkerService) Snapshot(ctx context.Context) (model.Workers, error) {
 	if err != nil {
 		return model.Workers{}, err
 	}
+
 	if s.notifications != nil {
 		status := s.notifications.Snapshot()
 		notificationStats.Runtime = &status

@@ -31,6 +31,7 @@ func TestInstrumentProvider(t *testing.T) {
 		require.NoError(t, wrapped.Deliver(t.Context(), model.Decision{}))
 
 		output := scrape(t, registry)
+
 		assert.Contains(t, output, `warden_delivery_attempts_total{destination="edge",outcome="success"} 1`)
 		assert.Contains(t, output, `warden_delivery_duration_seconds_count{destination="edge"} 1`)
 	})
@@ -40,9 +41,11 @@ func TestInstrumentProvider(t *testing.T) {
 
 		registry := NewRegistry(true, "test")
 		wrapped := registry.InstrumentProvider("ops", providerStub{err: errors.New("failed")})
+
 		require.Error(t, wrapped.Deliver(t.Context(), model.Decision{}))
 
 		output := scrape(t, registry)
+
 		assert.Contains(t, output, `warden_delivery_attempts_total{destination="ops",outcome="error"} 1`)
 	})
 
@@ -51,6 +54,7 @@ func TestInstrumentProvider(t *testing.T) {
 
 		original := providerStub{}
 		wrapped := NewRegistry(false, "test").InstrumentProvider("edge", original)
+
 		assert.Equal(t, original, wrapped)
 	})
 }
@@ -73,9 +77,13 @@ func TestInstrumentNotificationProvider(t *testing.T) {
 		registry := NewRegistry(true, "test")
 		success := registry.InstrumentNotificationProvider("audit", notificationProviderStub{})
 		require.NoError(t, success.Deliver(t.Context(), model.Incident{}))
+
 		failure := registry.InstrumentNotificationProvider("audit", notificationProviderStub{err: errors.New("unavailable")})
+
 		require.Error(t, failure.Deliver(t.Context(), model.Incident{}))
+
 		output := scrape(t, registry)
+
 		assert.Contains(t, output, `warden_notification_attempts_total{destination="audit",outcome="success"} 1`)
 		assert.Contains(t, output, `warden_notification_attempts_total{destination="audit",outcome="error"} 1`)
 		assert.Contains(t, output, `warden_notification_duration_seconds_count{destination="audit"} 2`)
@@ -86,6 +94,7 @@ func TestInstrumentNotificationProvider(t *testing.T) {
 		t.Parallel()
 
 		original := notificationProviderStub{}
+
 		assert.Equal(t, original, NewRegistry(false, "test").InstrumentNotificationProvider("audit", original))
 	})
 }

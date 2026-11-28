@@ -53,6 +53,7 @@ func TestValidateTargets(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		created, err := bans.ApplyManualBan(ctx, store, "203.0.113.81", now.Add(time.Hour), "incident", now, []string{"old"})
 		require.NoError(t, err)
+
 		_, err = bans.ReleaseAllSources(ctx, store, created.Decision.ID, now.Add(time.Second), []string{"old"})
 		require.NoError(t, err)
 		require.NoError(t, store.Close())

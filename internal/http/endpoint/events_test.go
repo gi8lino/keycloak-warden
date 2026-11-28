@@ -47,6 +47,7 @@ func (c *capture) Process(_ context.Context, e events.Envelope, _ func() time.Ti
 	if c.decision != nil {
 		return ingestion.Result{Outcome: ingestion.OutcomeUpdated, Decision: c.decision}, nil
 	}
+
 	return c.result, nil
 }
 
@@ -60,6 +61,7 @@ func post(h http.Handler, body, secret string, now time.Time) int {
 	r.Header.Set("X-Forwarded-For", "203.0.113.99")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
+
 	return w.Code
 }
 
@@ -103,6 +105,7 @@ func TestEvents(t *testing.T) {
 		t.Parallel()
 
 		c := new(capture)
+
 		assert.Equal(
 			t,
 			http.StatusRequestEntityTooLarge,
@@ -126,6 +129,7 @@ func TestEvents(t *testing.T) {
 
 		c := new(capture)
 		const flat = `{"schemaVersion":2,"id":"flat","source":"keycloak","type":"LOGIN_ERROR","timestamp":"2026-11-05T15:00:00Z"}`
+
 		assert.Equal(t, http.StatusBadRequest, post(newHandler(c), flat, "key", time.Now()))
 		assert.Empty(t, c.events)
 	})
@@ -135,6 +139,7 @@ func TestEvents(t *testing.T) {
 
 		c := new(capture)
 		const unexpected = `{"schemaVersion":2,"id":"admin","source":"keycloak","kind":"admin","timestamp":"2026-11-05T15:00:00Z","admin":{"realmId":"hq","operationType":"CREATE","resourceType":"USER","representation":"secret"}}`
+
 		assert.Equal(t, http.StatusBadRequest, post(newHandler(c), unexpected, "key", time.Now()))
 		assert.Empty(t, c.events)
 	})
@@ -192,6 +197,7 @@ func TestEventsRealmTelemetry(t *testing.T) {
 
 		output := httptest.NewRecorder()
 		registry.Metrics().ServeHTTP(output, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+
 		assert.Contains(t, output.Body.String(), `warden_snitch_events_total{event_kind="user",event_type="LOGIN_ERROR",realm="hq"} 1`)
 		assert.NotContains(t, output.Body.String(), "warden_automatic_ban_decisions_total{trigger_realm=")
 	})
@@ -221,6 +227,7 @@ func TestEventsRealmTelemetry(t *testing.T) {
 
 		output := httptest.NewRecorder()
 		registry.Metrics().ServeHTTP(output, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+
 		assert.Contains(t, output.Body.String(), `warden_automatic_ban_decisions_total{trigger_realm="hq"} 1`)
 	})
 
@@ -233,8 +240,10 @@ func TestEventsRealmTelemetry(t *testing.T) {
 
 		assert.Equal(t, http.StatusUnauthorized, post(handler, body, "wrong", time.Now()))
 		assert.Empty(t, processor.events)
+
 		output := httptest.NewRecorder()
 		registry.Metrics().ServeHTTP(output, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+
 		assert.NotContains(t, output.Body.String(), "warden_snitch_events_total{")
 	})
 }
@@ -244,6 +253,7 @@ func TestEventDiagnosticLogging(t *testing.T) {
 	t.Parallel()
 
 	const body = `{"schemaVersion":2,"id":"one","source":"keycloak","timestamp":"2026-11-05T15:00:00Z","kind":"user","user":{"type":"LOGIN_ERROR","realmId":"hq","ipAddress":"203.0.113.5"}}`
+
 	t.Run("ignored event", func(t *testing.T) {
 		t.Parallel()
 
@@ -310,9 +320,11 @@ func TestEventDiagnosticLogging(t *testing.T) {
 
 	t.Run("malformed authenticated JSON logs a warning without the body", func(t *testing.T) {
 		t.Parallel()
+
 		var logs bytes.Buffer
 		logger := slog.New(slog.NewJSONHandler(&logs, nil))
 		handler := httpkitmiddleware.Chain(endpoint.Events(new(capture), logger, metrics.NewRegistry(false, "test")), middleware.AuthenticateSnitch("key"))
+
 		require.Equal(t, http.StatusBadRequest, post(handler, `{bad`, "key", time.Now()))
 		assert.Contains(t, logs.String(), `"level":"WARN"`)
 		assert.Contains(t, logs.String(), `"reason":"invalid_json"`)
@@ -321,10 +333,12 @@ func TestEventDiagnosticLogging(t *testing.T) {
 
 	t.Run("invalid authenticated event logs a warning", func(t *testing.T) {
 		t.Parallel()
+
 		var logs bytes.Buffer
 		logger := slog.New(slog.NewJSONHandler(&logs, nil))
 		processor := &capture{err: events.ErrInvalidEvent}
 		handler := httpkitmiddleware.Chain(endpoint.Events(processor, logger, metrics.NewRegistry(false, "test")), middleware.AuthenticateSnitch("key"))
+
 		require.Equal(t, http.StatusBadRequest, post(handler, body, "key", time.Now()))
 		assert.Contains(t, logs.String(), `"level":"WARN"`)
 		assert.Contains(t, logs.String(), `"event":"security_event_rejected"`)
@@ -332,9 +346,11 @@ func TestEventDiagnosticLogging(t *testing.T) {
 
 	t.Run("invalid signature does not generate event warning", func(t *testing.T) {
 		t.Parallel()
+
 		var logs bytes.Buffer
 		logger := slog.New(slog.NewJSONHandler(&logs, nil))
 		handler := httpkitmiddleware.Chain(endpoint.Events(new(capture), logger, metrics.NewRegistry(false, "test")), middleware.AuthenticateSnitch("key"))
+
 		require.Equal(t, http.StatusUnauthorized, post(handler, body, "wrong", time.Now()))
 		assert.Empty(t, logs.String())
 	})
@@ -349,6 +365,7 @@ func assertEventDiagnosticLog(t *testing.T, result ingestion.Result, event strin
 	logger := slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: level}))
 	processor := &capture{result: result}
 	handler := httpkitmiddleware.Chain(endpoint.Events(processor, logger, metrics.NewRegistry(false, "test")), middleware.AuthenticateSnitch("key"))
+
 	require.Equal(t, http.StatusNoContent, post(handler, body, "key", time.Now()))
 
 	if level == slog.LevelDebug {

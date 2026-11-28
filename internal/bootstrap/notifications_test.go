@@ -30,6 +30,7 @@ func TestNotifications(t *testing.T) {
 			},
 		})
 		require.NoError(t, err)
+
 		enforcementTargets, _, err := Destinations(config.Enforcements{
 			Delivery: config.Delivery{
 				Webhook: map[string]config.WebhookTarget{"ops": settings},
@@ -58,6 +59,7 @@ func TestNotifications(t *testing.T) {
 				},
 			},
 		})
+
 		require.ErrorContains(t, err, "body-template")
 	})
 }
@@ -67,26 +69,37 @@ func TestDeploymentTemplates(t *testing.T) {
 
 	t.Run("ban Slack API", func(t *testing.T) {
 		t.Parallel()
+
 		assertBanTemplate(t, "ban-slack-api.json.tmpl", nil)
 	})
+
 	t.Run("ban Slack bot", func(t *testing.T) {
 		t.Parallel()
+
 		assertBanTemplate(t, "ban-slack-bot.json.tmpl", map[string]string{"channel": "C123"})
 	})
+
 	t.Run("ban Teams", func(t *testing.T) {
 		t.Parallel()
+
 		assertBanTemplate(t, "ban-msteams.json.tmpl", nil)
 	})
+
 	t.Run("incident Slack API", func(t *testing.T) {
 		t.Parallel()
+
 		assertIncidentTemplate(t, "incident-slack-api.json.tmpl", nil)
 	})
+
 	t.Run("incident Slack bot", func(t *testing.T) {
 		t.Parallel()
+
 		assertIncidentTemplate(t, "incident-slack-bot.json.tmpl", map[string]string{"channel": "C123"})
 	})
+
 	t.Run("incident Teams", func(t *testing.T) {
 		t.Parallel()
+
 		assertIncidentTemplate(t, "incident-msteams.json.tmpl", nil)
 	})
 }

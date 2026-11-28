@@ -20,6 +20,7 @@ func loadResponseRule(t *testing.T, body string) (WebhookResponse, error) {
 	if target.Response == nil {
 		require.FailNow(t, "expected response rule")
 	}
+
 	return *target.Response, cfg.Validate()
 }
 
@@ -116,6 +117,7 @@ func TestWebhookResponseRule(t *testing.T) {
 		t.Parallel()
 
 		_, err := loadResponseRule(t, "        json:\n          pointer: /ok\n")
+
 		require.ErrorContains(t, err, "json.equals")
 	})
 
@@ -123,6 +125,7 @@ func TestWebhookResponseRule(t *testing.T) {
 		t.Parallel()
 
 		_, err := loadResponseRule(t, "        text:\n          equals: ok\n        json:\n          pointer: /ok\n          equals: true\n")
+
 		require.ErrorContains(t, err, "mutually exclusive")
 	})
 
@@ -130,6 +133,7 @@ func TestWebhookResponseRule(t *testing.T) {
 		t.Parallel()
 
 		_, err := loadResponseRule(t, "        json:\n          pointer: bad-pointer\n          equals: true\n")
+
 		require.ErrorContains(t, err, "JSON pointer")
 	})
 
@@ -137,6 +141,7 @@ func TestWebhookResponseRule(t *testing.T) {
 		t.Parallel()
 
 		_, err := loadResponseRule(t, "        status-codes: '200-99999999'\n")
+
 		require.ErrorContains(t, err, "allowed range 200-599")
 	})
 
@@ -144,6 +149,7 @@ func TestWebhookResponseRule(t *testing.T) {
 		t.Parallel()
 
 		_, err := loadResponseRule(t, "        status-codes: '200-201,broken'\n")
+
 		require.ErrorContains(t, err, "status-codes")
 	})
 
@@ -151,6 +157,7 @@ func TestWebhookResponseRule(t *testing.T) {
 		t.Parallel()
 
 		_, err := loadResponseRule(t, "        json:\n          pointer: /ok\n          equals: true\n          typo: invalid\n")
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 

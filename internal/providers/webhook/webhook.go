@@ -33,9 +33,11 @@ func NewTarget(endpoint string, headers map[string]string, client *http.Client, 
 		notifywebhook.WithResponseBodyLimit(maxResponseBytes),
 		notifywebhook.WithDiscardResponseBody(),
 	}
+
 	if rule != nil {
 		opts = append(opts, notifywebhook.WithResponseRule(*rule))
 	}
+
 	return notifywebhook.New(opts...)
 }
 
@@ -62,8 +64,10 @@ func (p Provider[T]) Deliver(ctx context.Context, payload T) error {
 		if result.StatusCode != 0 {
 			return fmt.Errorf("webhook HTTP %d: cannot read response body", result.StatusCode)
 		}
+
 		return webhookTransportError(err)
 	}
+
 	return err
 }
 
@@ -78,6 +82,7 @@ func (p Provider[T]) ValidatePayloads(samples ...T) error {
 			return fmt.Errorf("payload %d: %w", i+1, err)
 		}
 	}
+
 	return nil
 }
 
@@ -102,5 +107,6 @@ func (p Provider[T]) renderBody(payload T) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("render webhook body: %w", err)
 	}
+
 	return body, nil
 }

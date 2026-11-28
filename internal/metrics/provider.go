@@ -27,10 +27,17 @@ type deliveryProvider[T any] interface {
 }
 
 // instrumentProvider attaches the supplied metric collectors to any typed sender.
-func instrumentProvider[T any](enabled bool, name string, provider deliveryProvider[T], attempts *prometheus.CounterVec, duration *prometheus.HistogramVec) deliveryProvider[T] {
+func instrumentProvider[T any](
+	enabled bool,
+	name string,
+	provider deliveryProvider[T],
+	attempts *prometheus.CounterVec,
+	duration *prometheus.HistogramVec,
+) deliveryProvider[T] {
 	if !enabled {
 		return provider
 	}
+
 	return &instrumentedProvider[T]{
 		name:     name,
 		provider: provider,
@@ -54,12 +61,17 @@ type instrumentedProvider[T any] struct {
 // Deliver delegates the payload and records the outcome of one attempt.
 func (p *instrumentedProvider[T]) Deliver(ctx context.Context, payload T) error {
 	started := time.Now()
+
 	err := p.provider.Deliver(ctx, payload)
+
 	outcome := "success"
+
 	if err != nil {
 		outcome = "error"
 	}
+
 	p.attempts.WithLabelValues(p.name, outcome).Inc()
 	p.duration.WithLabelValues(p.name).Observe(time.Since(started).Seconds())
+
 	return err
 }

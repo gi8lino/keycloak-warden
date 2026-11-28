@@ -13,6 +13,7 @@ func (s *Store) Prune(ctx context.Context, observationCutoff, incidentCutoff tim
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+
 	if _, err := tx.ExecContext(ctx, `DELETE FROM incidents WHERE observed_at <= ?`, incidentCutoff.UnixMilli()); err != nil {
 		return err
 	}
@@ -23,6 +24,7 @@ WHERE state <> 'pending'
 `, incidentCutoff.UnixMilli()); err != nil {
 		return err
 	}
+
 	_, err = tx.ExecContext(
 		ctx,
 		`
@@ -34,6 +36,7 @@ WHERE received <= ?
 	if err != nil {
 		return err
 	}
+
 	return tx.Commit()
 }
 
@@ -43,5 +46,6 @@ func (s *Store) Optimize(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("optimize sqlite database: %w", err)
 	}
+
 	return nil
 }

@@ -57,8 +57,10 @@ func (s *Service) Incidents(ctx context.Context, query IncidentQuery) (model.Inc
 	if query.BeforeID < 0 || len(query.Rule) > 64 {
 		return model.IncidentPage{}, fmt.Errorf("%w: invalid incident filter", ErrInvalid)
 	}
+
 	if query.Kind != "" && query.Kind != events.KindUser && query.Kind != events.KindAdmin {
 		return model.IncidentPage{}, fmt.Errorf("%w: unsupported event category", ErrInvalid)
 	}
+
 	return s.store.Incidents(ctx, query)
 }

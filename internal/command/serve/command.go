@@ -125,6 +125,7 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 			"notification_retry_initial_delay", cfg.Notifications.RetryPolicy().InitialDelay.String(),
 			"notification_retry_max_delay", cfg.Notifications.RetryPolicy().MaxDelay.String(),
 		)
+
 		if len(command.Overrides()) > 0 {
 			logger.Info("CLI Overrides",
 				"event", "cli_overrides",

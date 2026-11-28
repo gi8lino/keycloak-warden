@@ -26,6 +26,7 @@ func run(
 	}
 
 	batch, failures := execute(ctx, client, addresses, duration, reason)
+
 	if err := encode(batch); err != nil {
 		failures = append(failures, err)
 	}

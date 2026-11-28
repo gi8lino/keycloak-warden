@@ -27,6 +27,7 @@ func TestTransactObservation(t *testing.T) {
 
 		store, processor := openStore(t, filepath.Join(t.TempDir(), "test.db"))
 		defer store.Close() // nolint:errcheck
+
 		now := time.Now()
 		ok := failed("success")
 		ok.User.Type = "LOGIN"
@@ -36,18 +37,22 @@ func TestTransactObservation(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Nil(t, decision)
+
 		decision, err = processDecision(processor, t.Context(), failed("same"), now)
 
 		require.NoError(t, err)
 		assert.Nil(t, decision)
+
 		decision, err = processDecision(processor, t.Context(), ok, now)
 
 		require.NoError(t, err)
 		assert.Nil(t, decision)
+
 		decision, err = processDecision(processor, t.Context(), noIP, now)
 
 		require.NoError(t, err)
 		assert.Nil(t, decision)
+
 		decision, err = processDecision(processor, t.Context(), failed("outside-window"), now.Add(time.Minute))
 
 		require.NoError(t, err)
@@ -59,6 +64,7 @@ func TestTransactObservation(t *testing.T) {
 
 		store, processor := openStore(t, filepath.Join(t.TempDir(), "test.db"))
 		defer store.Close() // nolint:errcheck
+
 		var wg sync.WaitGroup
 		now := time.Now()
 		for range 12 {
@@ -69,6 +75,7 @@ func TestTransactObservation(t *testing.T) {
 				assert.Nil(t, decision)
 			})
 		}
+
 		wg.Wait()
 		decision, err := processDecision(processor, t.Context(), failed("next"), now)
 
@@ -106,11 +113,13 @@ func TestTransactionLifecycle(t *testing.T) {
 			if err != nil {
 				return err
 			}
+
 			assert.True(t, inserted)
 
 			if err := tx.EnsureDecision(ctx, ip); err != nil {
 				return err
 			}
+
 			return tx.PutSource(ctx, ip, model.Source{
 				Kind:      model.SourceAutomatic,
 				ExpiresAt: now.Add(time.Hour),
@@ -143,7 +152,9 @@ func TestTransactionLifecycle(t *testing.T) {
 			if err != nil {
 				return err
 			}
+
 			assert.Equal(t, 1, count)
+
 			return nil
 		})
 		require.NoError(t, err)
@@ -177,14 +188,18 @@ func TestTransactionLifecycle(t *testing.T) {
 			}); err != nil {
 				return err
 			}
+
 			return rollback
 		})
+
 		require.ErrorIs(t, err, rollback)
 
 		err = store.TransactDecision(ctx, func(tx bans.MutationTransaction) error {
 			_, err := tx.Decision(ctx, ip)
+
 			return err
 		})
+
 		require.ErrorIs(t, err, sql.ErrNoRows)
 
 		select {

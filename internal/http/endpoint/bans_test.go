@@ -90,6 +90,7 @@ type scriptedAdministration struct {
 func (s *scriptedAdministration) BanManual(_ context.Context, request bans.ManualBanRequest, _ time.Time) (model.Record, error) {
 	s.calls++
 	s.requested = request
+
 	return s.record, s.err
 }
 
@@ -97,12 +98,14 @@ func (s *scriptedAdministration) BanManual(_ context.Context, request bans.Manua
 func (s *scriptedAdministration) Release(_ context.Context, id string, _ time.Time) (model.Record, error) {
 	s.calls++
 	s.id = id
+
 	return s.record, s.err
 }
 
 // ListActive records the read and returns the scripted active decisions.
 func (s *scriptedAdministration) ListActive(context.Context, time.Time) ([]model.Record, error) {
 	s.calls++
+
 	return s.records, s.err
 }
 
@@ -112,6 +115,7 @@ func (s *scriptedAdministration) GetDecisionPage(_ context.Context, id string, _
 	s.id = id
 	s.page = page
 	s.throughRevision = throughRevision
+
 	return s.record, s.err
 }
 
@@ -120,6 +124,7 @@ func TestCreateBan(t *testing.T) {
 
 	t.Run("accepts one ban request and writes the decision", func(t *testing.T) {
 		t.Parallel()
+
 		service := &scriptedAdministration{record: model.Record{Decision: model.Decision{
 			ID: "decision-id", IP: "203.0.113.10", State: model.DecisionBanned,
 		}}}
@@ -133,6 +138,7 @@ func TestCreateBan(t *testing.T) {
 		assert.Equal(t, http.StatusOK, response.Code)
 		assert.Equal(t, 1, service.calls)
 		assert.Equal(t, bans.ManualBanRequest{IP: "203.0.113.10", Duration: time.Hour, Reason: "investigation"}, service.requested)
+
 		var result model.Record
 		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &result))
 		assert.Equal(t, "decision-id", result.Decision.ID)
@@ -141,6 +147,7 @@ func TestCreateBan(t *testing.T) {
 
 	t.Run("rejects invalid duration before calling the application", func(t *testing.T) {
 		t.Parallel()
+
 		service := &scriptedAdministration{}
 		request := httptest.NewRequest(http.MethodPost, "/bans", strings.NewReader(`{"ipAddress":"203.0.113.10","duration":"never","reason":"test"}`))
 		request.Header.Set("Content-Type", "application/json")
@@ -157,21 +164,25 @@ func TestCreateBan(t *testing.T) {
 
 		assertRejectedBanRequest(t, "", "{}", http.StatusUnsupportedMediaType)
 	})
+
 	t.Run("wrong media type", func(t *testing.T) {
 		t.Parallel()
 
 		assertRejectedBanRequest(t, "text/plain", "{}", http.StatusUnsupportedMediaType)
 	})
+
 	t.Run("unknown field", func(t *testing.T) {
 		t.Parallel()
 
 		assertRejectedBanRequest(t, "application/json", "{\"duration\":\"1h\",\"extra\":\"unexpected\"}", http.StatusBadRequest)
 	})
+
 	t.Run("JSON array", func(t *testing.T) {
 		t.Parallel()
 
 		assertRejectedBanRequest(t, "application/json", "[]", http.StatusBadRequest)
 	})
+
 	t.Run("trailing junk", func(t *testing.T) {
 		t.Parallel()
 
@@ -239,9 +250,11 @@ func assertBanAdministrationHandler(t *testing.T, method, path string, handler f
 	assert.Equal(t, http.StatusOK, response.Code)
 	assert.Equal(t, 1, service.calls)
 	assert.Contains(t, response.Body.String(), "decision-id")
+
 	if wantID {
 		assert.Equal(t, "decision-id", service.id)
 	}
+
 	if wantLog != "" {
 		assert.Contains(t, logs.String(), wantLog)
 	} else {
@@ -264,6 +277,7 @@ func assertBanAdministrationError(t *testing.T, method, path, body string, handl
 
 	assert.Equal(t, status, response.Code)
 	assert.Equal(t, 1, service.calls)
+
 	if status == http.StatusServiceUnavailable {
 		assert.NotContains(t, response.Body.String(), "private database error")
 		assert.Contains(t, logs.String(), "private database error")
@@ -369,6 +383,7 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 
 	t.Run("rejects duplicate page parameters", func(t *testing.T) {
 		t.Parallel()
+
 		service := &scriptedAdministration{}
 		request := httptest.NewRequest(http.MethodGet, "/bans/one?history-page=1&history-page=2", nil)
 		request.SetPathValue("id", "one")
@@ -425,6 +440,7 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 
 	t.Run("rejects malformed URL encoding", func(t *testing.T) {
 		t.Parallel()
+
 		service := &scriptedAdministration{}
 		request := httptest.NewRequest(http.MethodGet, "/bans/one", nil)
 		request.URL.RawQuery = "history-page=%"
@@ -439,6 +455,7 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 
 	t.Run("rejects nonnumeric page", func(t *testing.T) {
 		t.Parallel()
+
 		service := &scriptedAdministration{}
 		request := httptest.NewRequest(http.MethodGet, "/bans/one?history-page=nope", nil)
 		request.SetPathValue("id", "one")
@@ -452,16 +469,20 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 
 	t.Run("maps an invalid application page to bad request", func(t *testing.T) {
 		t.Parallel()
+
 		service := &scriptedAdministration{err: bans.ErrInvalid}
 		request := httptest.NewRequest(http.MethodGet, "/bans/one?history-page=-1", nil)
 		request.SetPathValue("id", "one")
 		response := httptest.NewRecorder()
 		endpoint.GetBan(service, slog.Default())(response, request)
+
 		assert.Equal(t, http.StatusBadRequest, response.Code)
 		assert.Equal(t, -1, service.page)
 	})
+
 	t.Run("rejects missing page value", func(t *testing.T) {
 		t.Parallel()
+
 		service := &scriptedAdministration{}
 		request := httptest.NewRequest(http.MethodGet, "/bans/one?history-page=", nil)
 		request.SetPathValue("id", "one")
@@ -475,6 +496,7 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 
 	t.Run("passes page 100 directly to the application", func(t *testing.T) {
 		t.Parallel()
+
 		service := &scriptedAdministration{}
 		request := httptest.NewRequest(http.MethodGet, "/bans/one?history-page=100", nil)
 		request.SetPathValue("id", "one")
@@ -490,6 +512,7 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 
 	t.Run("defaults to first page", func(t *testing.T) {
 		t.Parallel()
+
 		service := &scriptedAdministration{}
 		request := httptest.NewRequest(http.MethodGet, "/bans/one", nil)
 		request.SetPathValue("id", "one")

@@ -18,6 +18,7 @@ import (
 // namedLogin creates a user event with a stable identity and address.
 func namedLogin(t *testing.T, id, realm, user, ip string, at time.Time) events.Envelope {
 	t.Helper()
+
 	return events.Envelope{
 		Version:   events.SchemaVersion,
 		ID:        id,
@@ -36,6 +37,7 @@ func namedLogin(t *testing.T, id, realm, user, ip string, at time.Time) events.E
 // ipRule constructs a named failed-login rule.
 func ipRule(t *testing.T, name string, threshold int, ban time.Duration) detection.Rule {
 	t.Helper()
+
 	return detection.Rule{
 		Name: name,
 		Selector: detection.Selector{
@@ -58,6 +60,7 @@ func TestNamedRules(t *testing.T) {
 
 	t.Run("overlapping bans produce one revision and preserve longest expiry", func(t *testing.T) {
 		t.Parallel()
+
 		store := openAtomicityStore(t)
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		service, err := ingestion.New(store, []detection.Rule{
@@ -90,6 +93,7 @@ func TestNamedRules(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, ingestion.OutcomeDuplicate, result.Outcome)
 		assert.Empty(t, result.Incidents)
+
 		page, err := store.Incidents(t.Context(), overview.IncidentQuery{})
 		require.NoError(t, err)
 		require.Len(t, page.Items, 2)
@@ -97,6 +101,7 @@ func TestNamedRules(t *testing.T) {
 
 	t.Run("counts distinct realm-scoped users instead of repeated failures", func(t *testing.T) {
 		t.Parallel()
+
 		store := openAtomicityStore(t)
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		rule := ipRule(t, "spraying", 2, time.Hour)
@@ -108,12 +113,14 @@ func TestNamedRules(t *testing.T) {
 		result, err := service.Process(t.Context(), first, func() time.Time { return now })
 		require.NoError(t, err)
 		assert.Equal(t, 1, result.Evaluations[0].Count)
+
 		second := first
 		second.ID = "two"
 		result, err = service.Process(t.Context(), second, func() time.Time { return now })
 		require.NoError(t, err)
 		assert.Equal(t, 1, result.Evaluations[0].Count)
 		assert.Nil(t, result.Decision)
+
 		third := namedLogin(t, "three", "another", "user", first.User.IP, now)
 		result, err = service.Process(t.Context(), third, func() time.Time { return now })
 		require.NoError(t, err)
@@ -123,6 +130,7 @@ func TestNamedRules(t *testing.T) {
 
 	t.Run("distributed attempts are grouped by realm and user", func(t *testing.T) {
 		t.Parallel()
+
 		store := openAtomicityStore(t)
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		rule := ipRule(t, "distributed", 2, 0)
@@ -135,10 +143,12 @@ func TestNamedRules(t *testing.T) {
 		result, err := service.Process(t.Context(), first, func() time.Time { return now })
 		require.NoError(t, err)
 		assert.Empty(t, result.Incidents)
+
 		other := namedLogin(t, "two", "other-realm", "user", "203.0.113.2", now)
 		result, err = service.Process(t.Context(), other, func() time.Time { return now })
 		require.NoError(t, err)
 		assert.Empty(t, result.Incidents)
+
 		third := namedLogin(t, "three", "hq", "user", "203.0.113.3", now)
 		result, err = service.Process(t.Context(), third, func() time.Time { return now })
 		require.NoError(t, err)
@@ -150,6 +160,7 @@ func TestNamedRules(t *testing.T) {
 
 	t.Run("admin metadata cannot contribute to login bans", func(t *testing.T) {
 		t.Parallel()
+
 		store := openAtomicityStore(t)
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		service, err := ingestion.New(store, []detection.Rule{
@@ -194,6 +205,7 @@ func TestNamedRules(t *testing.T) {
 		require.Len(t, result.Incidents, 1)
 		assert.Equal(t, "master", result.Incidents[0].ActorRealmID)
 		assert.Nil(t, result.Decision)
+
 		result, err = service.Process(t.Context(), namedLogin(t, "login", "hq", "user", admin.Admin.Actor.IP, now), func() time.Time { return now })
 		require.NoError(t, err)
 		assert.Equal(t, 1, result.Evaluations[0].Count)
@@ -218,10 +230,12 @@ func TestNamedRules(t *testing.T) {
 		}
 		service, err := ingestion.New(store, []detection.Rule{ipRule(t, "user-activity", 2, 0), adminRule}, nil, bans.Policy{})
 		require.NoError(t, err)
+
 		const ip = "203.0.113.1"
 		result, err := service.Process(t.Context(), namedLogin(t, "user-1", "hq", "user", ip, now), func() time.Time { return now })
 		require.NoError(t, err)
 		assert.Empty(t, result.Incidents)
+
 		admin := events.Envelope{
 			Version:   events.SchemaVersion,
 			ID:        "admin-1",
@@ -242,12 +256,14 @@ func TestNamedRules(t *testing.T) {
 		result, err = service.Process(t.Context(), admin, func() time.Time { return now })
 		require.NoError(t, err)
 		assert.Empty(t, result.Incidents)
+
 		admin.ID = "admin-2"
 		result, err = service.Process(t.Context(), admin, func() time.Time { return now })
 		require.NoError(t, err)
 		require.Len(t, result.Incidents, 1)
 		assert.Equal(t, events.KindAdmin, result.Incidents[0].EventKind)
 		assert.Equal(t, 2, result.Incidents[0].Count)
+
 		result, err = service.Process(t.Context(), namedLogin(t, "user-2", "hq", "user", ip, now), func() time.Time { return now })
 		require.NoError(t, err)
 		require.Len(t, result.Incidents, 1)
@@ -257,13 +273,16 @@ func TestNamedRules(t *testing.T) {
 
 	t.Run("protected records remain ineligible for later bans", func(t *testing.T) {
 		t.Parallel()
+
 		store := openAtomicityStore(t)
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		rules := []detection.Rule{ipRule(t, "ban", 2, time.Hour), ipRule(t, "record", 1, 0)}
 		protection, err := bans.NewProtection([]string{"203.0.113.1"})
 		require.NoError(t, err)
+
 		service, err := ingestion.New(store, rules, nil, bans.Policy{Protection: protection})
 		require.NoError(t, err)
+
 		result, err := service.Process(t.Context(), namedLogin(t, "protected", "hq", "user", "203.0.113.1", now), func() time.Time { return now })
 		require.NoError(t, err)
 		require.Len(t, result.Incidents, 1)
@@ -271,6 +290,7 @@ func TestNamedRules(t *testing.T) {
 
 		service, err = ingestion.New(store, rules, nil, bans.Policy{})
 		require.NoError(t, err)
+
 		result, err = service.Process(t.Context(), namedLogin(t, "new", "hq", "user", "203.0.113.1", now), func() time.Time { return now })
 		require.NoError(t, err)
 		assert.Nil(t, result.Decision)
@@ -280,10 +300,12 @@ func TestNamedRules(t *testing.T) {
 
 	t.Run("observe-only records incident and hypothetical ban without decision", func(t *testing.T) {
 		t.Parallel()
+
 		store := openAtomicityStore(t)
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		service, err := ingestion.New(store, []detection.Rule{ipRule(t, "ban", 1, time.Hour)}, nil, bans.Policy{ObserveOnly: true})
 		require.NoError(t, err)
+
 		result, err := service.Process(t.Context(), namedLogin(t, "one", "hq", "user", "203.0.113.1", now), func() time.Time { return now })
 		require.NoError(t, err)
 		assert.Equal(t, ingestion.OutcomeObserved, result.Outcome)
@@ -292,6 +314,7 @@ func TestNamedRules(t *testing.T) {
 		assert.True(t, result.Incidents[0].ObserveOnly)
 		require.NotNil(t, result.Incidents[0].BanUntil)
 		assert.Equal(t, now.Add(time.Hour), *result.Incidents[0].BanUntil)
+
 		page, err := store.Incidents(t.Context(), overview.IncidentQuery{})
 		require.NoError(t, err)
 		require.Len(t, page.Items, 1)
@@ -302,10 +325,12 @@ func TestNamedRules(t *testing.T) {
 
 	t.Run("failed reconciliation rolls back receipt and incident", func(t *testing.T) {
 		t.Parallel()
+
 		store := openAtomicityStore(t)
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		service, err := ingestion.New(store, []detection.Rule{ipRule(t, "ban", 1, time.Hour)}, []string{"edge"}, bans.Policy{})
 		require.NoError(t, err)
+
 		_, err = store.db.Exec(`
 CREATE TRIGGER reject_rule_reconciliation BEFORE UPDATE OF revision ON decisions
 BEGIN
@@ -313,22 +338,28 @@ BEGIN
 END
 `)
 		require.NoError(t, err)
+
 		event := namedLogin(t, "one", "hq", "user", "203.0.113.1", now)
 		result, err := service.Process(t.Context(), event, func() time.Time { return now })
+
 		require.ErrorContains(t, err, "rule reconciliation failed")
 		assert.Empty(t, result.Incidents)
+
 		var count int
 		require.NoError(t, store.db.QueryRow(`SELECT COUNT(*) FROM event_observations`).Scan(&count))
 		assert.Zero(t, count)
 		require.NoError(t, store.db.QueryRow(`SELECT COUNT(*) FROM incidents`).Scan(&count))
 		assert.Zero(t, count)
+
 		select {
 		case <-store.Changes():
 			t.Fatal("rollback notified worker")
 		default:
 		}
+
 		_, err = store.db.Exec(`DROP TRIGGER reject_rule_reconciliation`)
 		require.NoError(t, err)
+
 		result, err = service.Process(t.Context(), event, func() time.Time { return now })
 		require.NoError(t, err)
 		require.NotNil(t, result.Decision)
@@ -424,6 +455,7 @@ func TestEventBanPolicy(t *testing.T) {
 		store := openAtomicityStore(t)
 		protection, err := bans.NewProtection([]string{ip})
 		require.NoError(t, err)
+
 		service, err := ingestion.New(store, []detection.Rule{rule}, []string{"edge"}, bans.Policy{
 			Protection: protection,
 		})
@@ -467,6 +499,7 @@ func TestIncidentReferencesExistingDecision(t *testing.T) {
 	ip := "203.0.113.1"
 	existing, err := bans.ApplyManualBan(ctx, store, ip, now.Add(time.Hour), "manual", now, []string{"edge"})
 	require.NoError(t, err)
+
 	service, err := ingestion.New(store, []detection.Rule{ipRule(t, "short", 1, time.Minute)}, []string{"edge"}, bans.Policy{})
 	require.NoError(t, err)
 

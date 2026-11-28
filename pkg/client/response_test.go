@@ -22,6 +22,7 @@ func TestPublicResponseTypes(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, "Bearer secret", r.Header.Get("Authorization"))
+
 			_, _ = w.Write([]byte(`[{"decision":{"id":"one","revision":4,"ipAddress":"203.0.113.1","state":"banned"},"sources":[{"kind":"manual","reason":"test"}],"deliveries":[{"destination":"webhook.edge","acknowledgedRevision":3}]}]`))
 		}))
 		defer server.Close()
@@ -72,7 +73,9 @@ func TestTypedHTTPError(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = api.Get(t.Context(), "unknown")
+
 		require.Error(t, err)
+
 		var problem *client.Error
 		require.True(t, errors.As(err, &problem))
 		assert.Equal(t, http.StatusNotFound, problem.Code)

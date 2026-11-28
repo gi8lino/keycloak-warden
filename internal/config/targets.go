@@ -17,17 +17,20 @@ func (targets Enforcements) Validate() error {
 	if err := targets.validate("enforcements"); err != nil {
 		return err
 	}
+
 	for _, name := range slices.Sorted(maps.Keys(targets.Cloudflare)) {
 		if err := validateCloudflareTarget(name, targets.Cloudflare[name]); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
 // validateWebhookTarget checks a named webhook's endpoint and uniquely named headers.
 func validateWebhookTarget(name string, target WebhookTarget) error {
 	id := "webhook." + name
+
 	if err := validateMaxAttempts(id, target.MaxAttempts); err != nil {
 		return err
 	}
@@ -61,9 +64,11 @@ func validateWebhookTarget(name string, target WebhookTarget) error {
 		}
 
 		canonical := http.CanonicalHeaderKey(header)
+
 		if _, exists := seen[canonical]; exists {
 			return fmt.Errorf("target %q: headers %q: duplicate header name", id, header)
 		}
+
 		seen[canonical] = struct{}{}
 
 		if strings.TrimSpace(target.Headers[header]) == "" {
@@ -77,6 +82,7 @@ func validateWebhookTarget(name string, target WebhookTarget) error {
 // validateCloudflareTarget checks a named zone's resolvable credentials.
 func validateCloudflareTarget(name string, target CloudflareTarget) error {
 	id := "cloudflare." + name
+
 	if err := validateMaxAttempts(id, target.MaxAttempts); err != nil {
 		return err
 	}
@@ -101,6 +107,7 @@ func validateTargetName(name string) error {
 	if name == "" {
 		return errors.New("name must not be empty")
 	}
+
 	if len(name) > 128 {
 		return errors.New("name must not exceed 128 bytes")
 	}
@@ -110,6 +117,7 @@ func validateTargetName(name string) error {
 			return errors.New("name must not contain whitespace or control characters")
 		}
 	}
+
 	return nil
 }
 
@@ -131,5 +139,6 @@ func validateMaxAttempts(scope string, limit *int) error {
 	if limit != nil && *limit < 1 {
 		return fmt.Errorf("%s: max-attempts must be at least 1", scope)
 	}
+
 	return nil
 }

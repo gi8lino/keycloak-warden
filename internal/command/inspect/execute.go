@@ -31,9 +31,11 @@ func inspectRecord(record model.Record) inspection {
 		HistoryPage:     record.HistoryPage,
 		HistoryNextPage: record.HistoryNextPage,
 	}
+
 	if record.HistoryPage != 0 || record.DeliveryHistory != nil {
 		view.Deliveries = append([]model.Delivery{}, record.DeliveryHistory...)
 	}
+
 	return view
 }
 
@@ -71,8 +73,10 @@ func execute(ctx context.Context, api *client.Client, ids []string, page int, al
 				record.HistoryPage = next
 				record.HistoryNextPage = older.HistoryNextPage
 			}
+
 			record.HistoryPage = 0
 		}
+
 		records = append(records, inspectRecord(record))
 	}
 

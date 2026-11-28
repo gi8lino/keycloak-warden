@@ -19,10 +19,12 @@ func (t *transaction) enqueueNotifications(ctx context.Context, incident model.I
 	if len(destinations) == 0 {
 		return nil
 	}
+
 	payload, err := json.Marshal(incident)
 	if err != nil {
 		return err
 	}
+
 	for _, destination := range destinations {
 		if _, err := t.tx.ExecContext(ctx, `
 INSERT INTO notification_deliveries (incident_id, destination, payload, next_at, identity)
@@ -31,7 +33,9 @@ VALUES (?, ?, ?, ?, (SELECT identity FROM notification_identities WHERE name = ?
 			return err
 		}
 	}
+
 	t.notificationChanged = true
+
 	return nil
 }
 
@@ -42,9 +46,11 @@ func (s *Store) BindNotificationIdentities(ctx context.Context, identities map[s
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+
 	if err := bindNotificationIdentities(ctx, tx, identities); err != nil {
 		return err
 	}
+
 	return tx.Commit()
 }
 
@@ -60,6 +66,7 @@ ORDER BY n.name
 	if err != nil {
 		return err
 	}
+
 	for rows.Next() {
 		var name, identity string
 		if err := rows.Scan(&name, &identity); err != nil {
@@ -71,6 +78,7 @@ ORDER BY n.name
 			return fmt.Errorf("notification destination %q has pending deliveries; drain them before removal or reassignment", name)
 		}
 	}
+
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
 		return err
@@ -78,6 +86,7 @@ ORDER BY n.name
 	if err := rows.Close(); err != nil {
 		return err
 	}
+
 	for _, name := range slices.Sorted(maps.Keys(identities)) {
 		if identities[name] == "" {
 			return fmt.Errorf("notification destination %q has no identity", name)
@@ -90,6 +99,7 @@ ON CONFLICT (name) DO UPDATE SET identity = excluded.identity
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -122,7 +132,9 @@ LIMIT 1
 	if err := json.Unmarshal([]byte(payload), &job.Incident); err != nil {
 		return nil, fmt.Errorf("decode persisted notification %d: %w", job.ID, err)
 	}
+
 	job.Delay = time.Duration(delay) * time.Millisecond
+
 	return &job, nil
 }
 
@@ -144,6 +156,7 @@ WHERE d.state = 'pending'
 	if err != nil || !deadline.Valid {
 		return time.Time{}, err
 	}
+
 	return time.UnixMilli(deadline.Int64).UTC(), nil
 }
 
@@ -153,6 +166,7 @@ func (s *Store) FinishNotification(ctx context.Context, job notifications.Job, c
 	if !completion.CompletedAt.IsZero() {
 		completed = completion.CompletedAt.UnixMilli()
 	}
+
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -185,6 +199,7 @@ WHERE id = ?
 	if err != nil {
 		return err
 	}
+
 	count, err := result.RowsAffected()
 	if err != nil {
 		return err
@@ -192,11 +207,13 @@ WHERE id = ?
 	if count != 1 {
 		return errors.New("notification job changed before completion")
 	}
+
 	if completion.Attempted {
 		var message any
 		if completion.Error != "" {
 			message = completion.Error
 		}
+
 		if _, err := tx.ExecContext(ctx, `
 INSERT INTO notification_attempts (delivery_id, number, completed_at, error)
 VALUES (?, ?, ?, ?)
@@ -204,5 +221,6 @@ VALUES (?, ?, ?, ?)
 			return err
 		}
 	}
+
 	return tx.Commit()
 }

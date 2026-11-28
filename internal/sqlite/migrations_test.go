@@ -36,9 +36,11 @@ func TestMigrate(t *testing.T) {
 			prefix, _, ok := strings.Cut(entry.Name(), "_")
 
 			require.True(t, ok, "invalid migration filename: %s", entry.Name())
+
 			version, err := strconv.Atoi(prefix)
 
 			require.NoError(t, err, "invalid migration filename: %s", entry.Name())
+
 			expected = append(expected, version)
 		}
 
@@ -217,8 +219,10 @@ ORDER BY seqno
 		for rows.Next() {
 			var name string
 			require.NoError(t, rows.Scan(&name))
+
 			columns = append(columns, name)
 		}
+
 		require.NoError(t, rows.Err())
 		assert.Equal(t, []string{"state", "expires"}, columns)
 	})
@@ -246,6 +250,7 @@ SELECT EXISTS (
 // migrateTestDatabase initializes or reopens a database with the current migrations.
 func migrateTestDatabase(t *testing.T, path string) {
 	t.Helper()
+
 	store, err := sqlite.Open(path)
 
 	require.NoError(t, err)
@@ -255,18 +260,21 @@ func migrateTestDatabase(t *testing.T, path string) {
 // openMigratedDatabase returns a migrated database for inspection.
 func openMigratedDatabase(t *testing.T) *sql.DB {
 	t.Helper()
+
 	path := filepath.Join(t.TempDir(), "test.db")
 	migrateTestDatabase(t, path)
 	db, err := sql.Open("sqlite", path)
 
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, db.Close()) })
+
 	return db
 }
 
 // migrationHistory reads each applied version and its original application timestamp.
 func migrationHistory(t *testing.T, db *sql.DB) map[int]int64 {
 	t.Helper()
+
 	rows, err := db.QueryContext(t.Context(), `
 SELECT version, applied_at
 FROM schema_migrations
@@ -281,10 +289,12 @@ FROM schema_migrations
 		var appliedAt int64
 
 		require.NoError(t, rows.Scan(&version, &appliedAt))
+
 		history[version] = appliedAt
 	}
 
 	require.NoError(t, rows.Err())
+
 	return history
 }
 
@@ -297,6 +307,7 @@ func TestMigrateRejectsNewerDatabase(t *testing.T) {
 
 	db, err := sql.Open("sqlite", path)
 	require.NoError(t, err)
+
 	_, err = db.ExecContext(t.Context(), "INSERT INTO schema_migrations (version, applied_at) VALUES (999, 0)")
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
@@ -305,11 +316,13 @@ func TestMigrateRejectsNewerDatabase(t *testing.T) {
 	if store != nil {
 		t.Cleanup(func() { assert.NoError(t, store.Close()) })
 	}
+
 	require.ErrorContains(t, err, "newer than supported version")
 }
 
 func TestUpgradeVersionSixLayouts(t *testing.T) {
 	t.Parallel()
+
 	t.Run("integer active flag", func(t *testing.T) {
 		t.Parallel()
 
@@ -326,20 +339,26 @@ func TestUpgradeVersionSixLayouts(t *testing.T) {
 // verifyVersionSixUpgrade opens a populated historical layout through the normal migration path.
 func verifyVersionSixUpgrade(t *testing.T, textState bool) {
 	t.Helper()
+
 	path := filepath.Join(t.TempDir(), "v6.db")
 	db, err := sql.Open("sqlite", path)
 	require.NoError(t, err)
+
 	baseline, err := os.ReadFile("migrations/0006_baseline.sql")
 	require.NoError(t, err)
+
 	schema := string(baseline)
 	banned, released := "1", "0"
+
 	if textState {
 		schema = strings.ReplaceAll(schema, "active INTEGER NOT NULL", "state TEXT NOT NULL")
 		schema = strings.ReplaceAll(schema, "decisions (active, expires)", "decisions (state, expires)")
 		banned, released = "'banned'", "'unbanned'"
 	}
+
 	_, err = db.Exec(schema)
 	require.NoError(t, err)
+
 	_, err = db.Exec(`
 CREATE TABLE schema_migrations (
     version INTEGER PRIMARY KEY,
@@ -357,6 +376,7 @@ INSERT INTO delivery_attempts VALUES ('ip', 2, 'edge', 1, 111, 'timeout');
 `)
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
+
 	migrateTestDatabase(t, path)
 	db, err = sql.Open("sqlite", path)
 	require.NoError(t, err)
@@ -381,6 +401,8 @@ WHERE error = 'timeout'
 	assert.Equal(t, 1, count)
 	require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM pragma_foreign_key_check").Scan(&count))
 	assert.Zero(t, count)
+
 	_, err = db.Exec("UPDATE delivery_history SET status = 'invalid'")
+
 	require.ErrorContains(t, err, "CHECK")
 }

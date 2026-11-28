@@ -12,9 +12,11 @@ import (
 // AuthenticateAdmin restricts administrative routes to a dedicated bearer token.
 func AuthenticateAdmin(token string) func(http.Handler) http.Handler {
 	expected := sha256.Sum256([]byte(token))
+
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
+
 			if token == "" || !matchesBearerToken(r.Header.Values("Authorization"), expected) {
 				w.Header().Set("WWW-Authenticate", `Bearer realm="warden-admin"`)
 				httpresponse.Problem(w, http.StatusUnauthorized, "Invalid administrator authentication.")

@@ -50,6 +50,7 @@ func (cfg WebhookResponse) Rule() (response.Rule, error) {
 	}
 
 	rule := response.Rule{StatusCodes: codes}
+
 	if cfg.Text != nil {
 		rule.Text = cfg.Text.toRule()
 	}

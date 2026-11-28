@@ -44,19 +44,24 @@ func TestProviderDeliver(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
+
 			assert.Equal(t, http.MethodPost, r.Method)
 			assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
 			assert.Equal(t, "Bearer token", r.Header.Get("Authorization"))
 			assert.Equal(t, "warden", r.Header.Get("X-Source"))
 			assert.Empty(t, r.Header.Get("X-Warden-Signature"))
 			assert.Empty(t, r.Header.Get("X-Warden-Timestamp"))
+
 			var got model.Decision
+
 			assert.NoError(t, json.Unmarshal(body, &got))
 			assert.Equal(t, want, got)
 			assert.NotContains(t, string(body), `"failures"`)
+
 			w.WriteHeader(http.StatusNoContent)
 		}))
 		defer server.Close()
+
 		p := Provider[model.Decision]{
 			Target: NewTarget(server.URL, map[string]string{
 				"Authorization": "Bearer token",
@@ -71,9 +76,11 @@ func TestProviderDeliver(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
+
 			w.WriteHeader(http.StatusNoContent)
 		}))
 		defer server.Close()
+
 		p := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), nil)}
 		require.NoError(t, p.Deliver(t.Context(), model.Decision{State: model.DecisionBanned}))
 	})
@@ -88,10 +95,13 @@ func TestProviderDeliver(t *testing.T) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 		}))
 		defer server.Close()
+
 		p := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), nil)}
+
 		require.ErrorContains(t, p.Deliver(t.Context(), model.Decision{State: model.DecisionBanned}), "503")
 		assert.Equal(t, int32(1), requests.Load())
 	})
+
 	t.Run("rejects oversized canonical JSON before delivery", func(t *testing.T) {
 		t.Parallel()
 
@@ -104,6 +114,7 @@ func TestProviderDeliver(t *testing.T) {
 
 		provider := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), nil)}
 		decision := model.Decision{ID: strings.Repeat("x", maxBodyBytes)}
+
 		require.ErrorContains(t, provider.Deliver(t.Context(), decision), "65536-byte")
 		assert.Zero(t, requests.Load())
 	})
@@ -128,6 +139,7 @@ func TestProviderDeliver(t *testing.T) {
 			return http.ErrUseLastResponse
 		}
 		provider := Provider[model.Decision]{Target: NewTarget(server.URL, nil, client, nil)}
+
 		require.ErrorContains(t, provider.Deliver(t.Context(), model.Decision{}), "307")
 		assert.Zero(t, redirected.Load())
 	})
@@ -191,7 +203,9 @@ func TestProviderTransportErrors(t *testing.T) {
 
 		require.EqualError(t, err, "webhook transport failed: DNS name not found")
 		assert.NotContains(t, err.Error(), "private.example")
+
 		var unsafeDNS *net.DNSError
+
 		assert.NotErrorAs(t, err, &unsafeDNS)
 	})
 
@@ -310,7 +324,9 @@ func TestProviderTransportErrors(t *testing.T) {
 		require.EqualError(t, err, "webhook transport failed: connection refused")
 		assert.ErrorIs(t, err, syscall.ECONNREFUSED)
 		assert.NotContains(t, err.Error(), "10.0.0.45")
+
 		var unsafeURL *url.Error
+
 		assert.NotErrorAs(t, err, &unsafeURL)
 	})
 
@@ -417,12 +433,15 @@ func TestProviderTemplate(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
+
 			assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
+
 			var payload map[string]string
 			if !assert.NoError(t, json.Unmarshal(body, &payload)) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
+
 			received <- payload
 			w.WriteHeader(http.StatusNoContent)
 		}))
@@ -486,6 +505,7 @@ func TestProviderTemplate(t *testing.T) {
 			Template: tmpl,
 		}
 		err = provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned})
+
 		require.ErrorContains(t, err, "not valid JSON")
 		assert.Zero(t, requests.Load())
 	})
@@ -503,6 +523,7 @@ func TestProviderTemplate(t *testing.T) {
 			Target:   NewTarget("https://example.org/webhook", nil, nil, nil),
 			Template: tmpl,
 		}
+
 		require.ErrorContains(t, provider.ValidatePayloads(model.Decision{State: model.DecisionBanned}, model.Decision{State: model.DecisionUnbanned}), "65536-byte")
 	})
 
@@ -516,6 +537,7 @@ func TestProviderTemplate(t *testing.T) {
 			Target:   NewTarget("https://example.org/webhook", nil, nil, nil),
 			Template: tmpl,
 		}
+
 		require.ErrorContains(t, provider.ValidatePayloads(model.Decision{State: model.DecisionBanned}, model.Decision{State: model.DecisionUnbanned}), "render webhook body")
 	})
 
@@ -529,6 +551,7 @@ func TestProviderTemplate(t *testing.T) {
 			Target:   NewTarget("https://example.org/webhook", nil, nil, nil),
 			Template: tmpl,
 		}
+
 		require.ErrorContains(t, provider.ValidatePayloads(model.Decision{State: model.DecisionBanned}, model.Decision{State: model.DecisionUnbanned}), "payload 2")
 	})
 }
@@ -545,6 +568,7 @@ func TestProviderResponseRule(t *testing.T) {
 		defer server.Close()
 
 		provider := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), nil)}
+
 		assert.NoError(t, provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned}))
 	})
 
@@ -559,6 +583,7 @@ func TestProviderResponseRule(t *testing.T) {
 
 		provider := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), nil)}
 		err := provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned})
+
 		require.ErrorContains(t, err, "403")
 		assert.NotContains(t, err.Error(), "secret")
 	})
@@ -577,6 +602,7 @@ func TestProviderResponseRule(t *testing.T) {
 			ErrorPointer: "/error",
 		}}
 		provider := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), &rule)}
+
 		assert.NoError(t, provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned}))
 	})
 
@@ -595,6 +621,7 @@ func TestProviderResponseRule(t *testing.T) {
 		}}
 		provider := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), &rule)}
 		err := provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned})
+
 		require.ErrorContains(t, err, "channel_not_found")
 		assert.NotContains(t, err.Error(), "private-secret")
 	})
@@ -615,6 +642,7 @@ func TestProviderResponseRule(t *testing.T) {
 		}}
 		provider := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), &rule)}
 		err := provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned})
+
 		require.ErrorContains(t, err, "403")
 		assert.ErrorContains(t, err, "invalid_auth")
 		assert.NotContains(t, err.Error(), "private-secret")
@@ -633,6 +661,7 @@ func TestProviderResponseRule(t *testing.T) {
 			Equals:  json.RawMessage(`true`),
 		}}
 		provider := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), &rule)}
+
 		assert.Error(t, provider.Deliver(t.Context(), model.Decision{State: model.DecisionUnbanned}))
 	})
 
@@ -646,6 +675,7 @@ func TestProviderResponseRule(t *testing.T) {
 
 		rule := response.Rule{StatusCodes: []int{http.StatusTeapot}}
 		provider := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), &rule)}
+
 		assert.NoError(t, provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned}))
 	})
 
@@ -659,6 +689,7 @@ func TestProviderResponseRule(t *testing.T) {
 
 		rule := response.Rule{StatusCodes: []int{http.StatusAccepted}}
 		provider := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), &rule)}
+
 		assert.ErrorContains(t, provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned}), "204")
 	})
 
@@ -673,6 +704,7 @@ func TestProviderResponseRule(t *testing.T) {
 		expected := "ok"
 		rule := response.Rule{Text: &response.Text{Equals: &expected}}
 		provider := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), &rule)}
+
 		assert.NoError(t, provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned}))
 	})
 
@@ -689,6 +721,7 @@ func TestProviderResponseRule(t *testing.T) {
 		rule := response.Rule{Text: &response.Text{Equals: &expected}}
 		provider := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), &rule)}
 		err := provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned})
+
 		require.ErrorContains(t, err, "Invalid key")
 		assert.NotContains(t, err.Error(), "\n")
 		assert.Less(t, len(err.Error()), 400)
@@ -705,6 +738,7 @@ func TestProviderResponseRule(t *testing.T) {
 		expected := "ok"
 		rule := response.Rule{Text: &response.Text{Equals: &expected}}
 		provider := Provider[model.Decision]{Target: NewTarget(server.URL, nil, server.Client(), &rule)}
+
 		assert.ErrorContains(t, provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned}), "65536-byte")
 	})
 }
@@ -722,9 +756,11 @@ func TestIncidentDelivery(t *testing.T) {
 		}
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			var actual model.Incident
+
 			assert.NoError(t, json.NewDecoder(r.Body).Decode(&actual))
 			assert.Equal(t, incident, actual)
 			assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
+
 			w.WriteHeader(http.StatusNoContent)
 		}))
 		defer server.Close()

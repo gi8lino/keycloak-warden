@@ -33,6 +33,7 @@ func (s *scriptedMaintenance) Snapshot() model.Maintenance {
 // Trigger records one requested maintenance operation.
 func (s *scriptedMaintenance) Trigger(_ context.Context, operation maintenance.Operation) error {
 	s.called = operation
+
 	return s.err
 }
 

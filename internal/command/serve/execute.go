@@ -87,6 +87,7 @@ func execute(
 	if len(notificationTargets) > 0 {
 		notifier := notifications.Start(ctx, store, notificationTargets, options.Config.Notifications.RetryPolicy(), logger)
 		defer notifier.Close()
+
 		notificationDone = notifier.Done()
 		notificationSnapshot = notifier
 	}
@@ -144,10 +145,12 @@ func prepareDestinations(
 	for name, target := range destinations {
 		identities[name] = target.Identity
 	}
+
 	notificationIdentities := make(map[string]string, len(notificationTargets))
 	for name, target := range notificationTargets {
 		notificationIdentities[name] = target.Identity
 	}
+
 	return store.ConfigureDestinations(ctx, identities, notificationIdentities, func(reconciler enforcement.AttemptLimitReconciler) error {
 		return enforcement.ReconcileTargets(ctx, reconciler, destinations)
 	})

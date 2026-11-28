@@ -36,6 +36,7 @@ func migrateFrom(ctx context.Context, db *sql.DB, files fs.FS) error {
 	if err != nil {
 		return err
 	}
+
 	return applyMigrations(ctx, db, files, planned)
 }
 
@@ -51,22 +52,27 @@ func planMigrations(files fs.FS) ([]migration, error) {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".sql") {
 			continue
 		}
+
 		item, err := parseMigration(files, entry.Name())
 		if err != nil {
 			return nil, err
 		}
+
 		planned = append(planned, item)
 	}
+
 	if len(planned) == 0 {
 		return nil, fmt.Errorf("no SQL migrations were embedded")
 	}
 
 	slices.SortFunc(planned, func(a, b migration) int { return a.version - b.version })
+
 	for index := 1; index < len(planned); index++ {
 		if planned[index-1].version == planned[index].version {
 			return nil, fmt.Errorf("duplicate migration version %d", planned[index].version)
 		}
 	}
+
 	return planned, nil
 }
 
@@ -91,6 +97,7 @@ func parseMigration(files fs.FS, name string) (migration, error) {
 	if err != nil {
 		return migration{}, err
 	}
+
 	item.replacesThrough, err = baselineReplacesThrough(body)
 	if err != nil {
 		return migration{}, fmt.Errorf("migration %q: %w", name, err)
@@ -98,6 +105,7 @@ func parseMigration(files fs.FS, name string) (migration, error) {
 	if item.replacesThrough != item.version-1 {
 		return migration{}, fmt.Errorf("migration %q: baseline must replace through version %d", name, item.version-1)
 	}
+
 	return item, nil
 }
 
@@ -179,6 +187,7 @@ VALUES (?, ?)
 		item.version,
 		time.Now().Unix(),
 	)
+
 	return err
 }
 
@@ -191,11 +200,13 @@ func baselineReplacesThrough(body []byte) (int, error) {
 			if err != nil || version < 1 {
 				return 0, fmt.Errorf("invalid baseline replaces-through marker %q", value)
 			}
+
 			return version, nil
 		}
 		if trimmed := strings.TrimSpace(line); trimmed != "" && !strings.HasPrefix(trimmed, "--") {
 			break
 		}
 	}
+
 	return 0, fmt.Errorf("missing baseline replaces-through marker")
 }

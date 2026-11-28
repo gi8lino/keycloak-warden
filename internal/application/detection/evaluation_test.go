@@ -32,6 +32,7 @@ func TestCrossed(t *testing.T) {
 		rule := Rule{Aggregation: Aggregation{Threshold: 5}}
 		counter := countFunc(func(_ context.Context, query MatchQuery) (int, error) {
 			assert.Equal(t, "event", query.ExcludeEventID)
+
 			return 4, nil
 		})
 		crossed, err := Crossed(t.Context(), counter, rule, MatchQuery{}, "event")

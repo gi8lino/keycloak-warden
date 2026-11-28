@@ -26,6 +26,7 @@ func assertFailureCorrelation(t *testing.T, panics bool) {
 		if panics {
 			panic("private diagnostic")
 		}
+
 		httpresponse.InternalServerError(logger, w, errors.New("private diagnostic"))
 	})
 	httpkitmiddleware.Chain(
@@ -75,6 +76,7 @@ func TestPanicAfterResponseAbortsWithoutAppendingProblem(t *testing.T) {
 		_, _ = w.Write([]byte("started"))
 		panic("failed after write")
 	})
+
 	assert.PanicsWithValue(t, http.ErrAbortHandler, func() {
 		httpkitmiddleware.Chain(
 			handler,

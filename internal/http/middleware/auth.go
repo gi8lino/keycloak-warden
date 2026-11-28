@@ -35,6 +35,7 @@ func AuthenticateSnitch(secret string) func(http.Handler) http.Handler {
 			}
 
 			controller := http.NewResponseController(w)
+
 			if err := controller.SetReadDeadline(time.Now().Add(requestReadTimeout)); err == nil {
 				defer func() { _ = controller.SetReadDeadline(time.Time{}) }()
 			}
@@ -45,6 +46,7 @@ func AuthenticateSnitch(secret string) func(http.Handler) http.Handler {
 					httpresponse.Problem(w, http.StatusRequestEntityTooLarge, "Event body is too large.")
 					return
 				}
+
 				httpresponse.Problem(w, http.StatusBadRequest, "Invalid request body.")
 				return
 			}

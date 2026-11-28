@@ -248,6 +248,7 @@ func TestEnvelopeJSON(t *testing.T) {
 		const body = `{"schemaVersion":2,"id":"login-event","source":"keycloak","kind":"user","timestamp":"2026-11-27T10:00:00Z","user":{"type":"LOGIN_ERROR","realmId":"hq","clientId":"app","userId":null,"ipAddress":"::ffff:203.0.113.1","error":"invalid_user_credentials"}}`
 		var envelope Envelope
 		require.NoError(t, json.Unmarshal([]byte(body), &envelope))
+
 		event, err := Normalize(envelope)
 
 		require.NoError(t, err)
@@ -262,6 +263,7 @@ func TestEnvelopeJSON(t *testing.T) {
 		const body = `{"schemaVersion":2,"id":"admin-event","source":"keycloak","kind":"admin","timestamp":"2026-11-27T10:00:00Z","admin":{"realmId":"hq","operationType":"CREATE","resourceType":"USER","resourcePath":"users/new-user","actor":{"realmId":"master","clientId":"admin-client","userId":"admin","ipAddress":"203.0.113.1"},"error":null}}`
 		var envelope Envelope
 		require.NoError(t, json.Unmarshal([]byte(body), &envelope))
+
 		event, err := Normalize(envelope)
 
 		require.NoError(t, err)

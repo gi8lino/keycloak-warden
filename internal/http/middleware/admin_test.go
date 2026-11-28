@@ -21,11 +21,13 @@ func assertAdminAuthentication(t *testing.T, configured string, authorizations [
 	for _, value := range authorizations {
 		request.Header.Add("Authorization", value)
 	}
+
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 
 	assert.Equal(t, wantStatus, response.Code)
 	assert.Equal(t, "no-store", response.Header().Get("Cache-Control"))
+
 	if wantStatus == http.StatusNoContent {
 		assert.Equal(t, 1, calls)
 		assert.Empty(t, response.Body.String())
@@ -34,6 +36,7 @@ func assertAdminAuthentication(t *testing.T, configured string, authorizations [
 		assert.Zero(t, calls)
 		assert.Equal(t, `Bearer realm="warden-admin"`, response.Header().Get("WWW-Authenticate"))
 		assert.Contains(t, response.Body.String(), "Invalid administrator authentication")
+
 		if configured != "" {
 			assert.NotContains(t, response.Body.String(), configured)
 		}

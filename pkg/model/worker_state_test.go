@@ -13,26 +13,31 @@ func TestWorkerStateValid(t *testing.T) {
 
 	t.Run("idle is valid", func(t *testing.T) {
 		t.Parallel()
+
 		assert.True(t, WorkerIdle.Valid())
 	})
 
 	t.Run("processing is valid", func(t *testing.T) {
 		t.Parallel()
+
 		assert.True(t, WorkerProcessing.Valid())
 	})
 
 	t.Run("stopped is valid", func(t *testing.T) {
 		t.Parallel()
+
 		assert.True(t, WorkerStopped.Valid())
 	})
 
 	t.Run("empty is invalid", func(t *testing.T) {
 		t.Parallel()
+
 		assert.False(t, WorkerState("").Valid())
 	})
 
 	t.Run("unknown is invalid", func(t *testing.T) {
 		t.Parallel()
+
 		assert.False(t, WorkerState("unknown").Valid())
 	})
 }

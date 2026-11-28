@@ -97,6 +97,7 @@ func (s *Service) Process(
 			excluded = true
 			continue
 		}
+
 		matching = append(matching, rule)
 	}
 
@@ -108,17 +109,20 @@ func (s *Service) Process(
 		} else {
 			result.Reason = "unsupported_event_type"
 		}
+
 		return result, nil
 	}
 
 	err = s.repository.TransactObservation(ctx, func(tx Transaction) error {
 		var processErr error
 		result, processErr = s.processMatches(ctx, tx, event, matching, clock(), !protected)
+
 		return processErr
 	})
 	if err != nil {
 		return Result{}, err
 	}
+
 	return result, nil
 }
 
@@ -127,6 +131,7 @@ func (s *Service) missingIP(event events.Envelope) bool {
 	if event.IPAddress().IsValid() {
 		return false
 	}
+
 	for _, rule := range s.rules {
 		if rule.Aggregation.RequiresIP() && rule.Selector.Matches(event) {
 			return true
@@ -145,7 +150,11 @@ func (s *Service) processMatches(
 	now time.Time,
 	banEligible bool,
 ) (Result, error) {
-	result := Result{IP: event.Address(), Outcome: OutcomeBelowThreshold}
+	result := Result{
+		IP:      event.Address(),
+		Outcome: OutcomeBelowThreshold,
+	}
+
 	inserted, err := tx.RecordEvent(ctx, event, now, banEligible)
 	if err != nil {
 		return Result{}, err
@@ -164,6 +173,7 @@ func (s *Service) processMatches(
 		if err != nil {
 			return Result{}, err
 		}
+
 		result.Evaluations = append(result.Evaluations, detection.Evaluation{
 			Rule:      rule.Name,
 			Count:     count,
@@ -186,6 +196,7 @@ func (s *Service) processMatches(
 		if crossing {
 			result.Outcome = OutcomeIncident
 			result.Incidents = append(result.Incidents, newIncident(rule, event, now, count, s.policy.ObserveOnly))
+
 			if len(rule.Actions.Notify) > 0 {
 				notificationDestinations[rule.Name] = rule.Actions.Notify
 			}

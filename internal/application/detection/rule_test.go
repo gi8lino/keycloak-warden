@@ -428,6 +428,7 @@ func TestNamedRule(t *testing.T) {
 		assert.True(t, rule.Matches(input))
 
 		query := rule.Query(input, time.Now())
+
 		assert.Equal(t, actor.IP, query.Key)
 		assert.Equal(t, events.KindAdmin, query.Kind)
 		assert.True(t, query.SuccessOnly)
@@ -496,6 +497,7 @@ func TestNamedRule(t *testing.T) {
 		assert.False(t, rule.Matches(input))
 
 		input.User.UserID = "user-a"
+
 		assert.True(t, rule.Matches(input))
 	})
 

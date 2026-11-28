@@ -23,6 +23,7 @@ func TestRun(t *testing.T) {
 			assert.Equal(t, http.MethodGet, r.Method)
 			assert.Equal(t, "/warden/bans", r.URL.Path)
 			assert.Equal(t, "Bearer admin-secret", r.Header.Get("Authorization"))
+
 			_, _ = w.Write([]byte(`[{"decision":{"id":"id-one"},"sources":[],"deliveries":[]}]`))
 		}))
 		defer server.Close()
@@ -32,6 +33,7 @@ func TestRun(t *testing.T) {
 			var ok bool
 			records, ok = value.([]model.Record)
 			require.True(t, ok)
+
 			return nil
 		})
 
@@ -51,6 +53,7 @@ func TestRun(t *testing.T) {
 		encoded := false
 		err := Run(t.Context(), server.URL, "wrong-token", func(any) error {
 			encoded = true
+
 			return nil
 		})
 
@@ -80,35 +83,44 @@ func TestRunClientValidation(t *testing.T) {
 
 	t.Run("requires token", func(t *testing.T) {
 		t.Parallel()
+
 		encoded := false
 		err := Run(t.Context(), "http://127.0.0.1:8080", "", func(any) error {
 			encoded = true
+
 			return nil
 		})
+
 		require.ErrorContains(t, err, "admin-token")
 		assert.False(t, encoded)
 	})
 
 	t.Run("rejects insecure remote URL", func(t *testing.T) {
 		t.Parallel()
+
 		encoded := false
 		err := Run(t.Context(), "http://warden.example.com", "admin", func(any) error {
 			encoded = true
+
 			return nil
 		})
+
 		require.ErrorContains(t, err, "HTTPS")
 		assert.False(t, encoded)
 	})
 
 	t.Run("canceled HTTP request does not encode", func(t *testing.T) {
 		t.Parallel()
+
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		encoded := false
 		err := Run(ctx, "http://127.0.0.1:8080", "admin", func(any) error {
 			encoded = true
+
 			return nil
 		})
+
 		require.ErrorIs(t, err, context.Canceled)
 		assert.False(t, encoded)
 	})

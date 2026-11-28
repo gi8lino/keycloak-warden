@@ -26,6 +26,7 @@ func TestNotificationsValidate(t *testing.T) {
 			},
 		}
 		rules := detection.Rules{"audit": {Actions: detection.Actions{Notify: []string{"slack-security", "slack-operations", "msteams-administrators"}}}}
+
 		assert.NoError(t, cfg.Validate(rules))
 	})
 
@@ -33,6 +34,7 @@ func TestNotificationsValidate(t *testing.T) {
 		t.Parallel()
 
 		rules := detection.Rules{"audit": {Actions: detection.Actions{Notify: []string{"missing"}}}}
+
 		assert.ErrorContains(t, (Notifications{}).Validate(rules), "unknown notification destination")
 	})
 
@@ -45,6 +47,7 @@ func TestNotificationsValidate(t *testing.T) {
 			},
 		}
 		rules := detection.Rules{"audit": {Actions: detection.Actions{Notify: []string{"slack-ops", "slack-ops"}}}}
+
 		assert.ErrorContains(t, cfg.Validate(rules), "duplicate notification destination")
 	})
 
@@ -57,6 +60,7 @@ func TestNotificationsValidate(t *testing.T) {
 				RetryMaxDelay:     time.Second,
 			},
 		}
+
 		assert.ErrorContains(t, cfg.Validate(nil), "retry-max-delay")
 	})
 
@@ -91,6 +95,7 @@ notifications:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "notifications:\n  slack: {}\n"))
+
 		assert.Error(t, err)
 	})
 
@@ -103,6 +108,7 @@ notifications:
 			},
 		}
 		rules := detection.Rules{"audit": {Actions: detection.Actions{Notify: []string{"webhook.ops"}}}}
+
 		assert.ErrorContains(t, cfg.Validate(rules), "unknown notification destination")
 	})
 
@@ -110,6 +116,7 @@ notifications:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "targets: {}\n"))
+
 		assert.Error(t, err)
 	})
 }

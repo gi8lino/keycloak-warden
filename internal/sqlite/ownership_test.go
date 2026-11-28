@@ -20,11 +20,14 @@ func TestDatabaseOwnership(t *testing.T) {
 		store, err := sqlite.Open(path)
 		require.NoError(t, err)
 		defer store.Close() //nolint:errcheck
+
 		fmt.Println("locked")
 		time.Sleep(time.Minute)
 		return
 	}
+
 	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "state.db")
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestDatabaseOwnership$")
 	cmd.Env = append(os.Environ(), childPath+"="+path)
@@ -40,13 +43,17 @@ func TestDatabaseOwnership(t *testing.T) {
 	ready := bufio.NewScanner(stdout)
 	require.True(t, ready.Scan())
 	require.Equal(t, "locked", ready.Text())
+
 	_, err = sqlite.Open(path)
+
 	require.ErrorContains(t, err, "another Warden instance owns database")
 	require.NoError(t, cmd.Process.Kill())
 	require.Error(t, cmd.Wait())
+
 	store, err := sqlite.Open(path)
 	require.NoError(t, err)
 	require.NoError(t, store.Close())
+
 	store, err = sqlite.Open(path)
 	require.NoError(t, err)
 	require.NoError(t, store.Close())

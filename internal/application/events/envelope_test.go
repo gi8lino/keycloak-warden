@@ -37,6 +37,7 @@ func TestEnvelopeAccessors(t *testing.T) {
 		t.Parallel()
 
 		var event Envelope
+
 		assert.Empty(t, event.RealmID())
 		assert.Empty(t, event.IdentityRealm())
 		assert.Empty(t, event.EventType())
@@ -63,6 +64,7 @@ func TestEnvelopeAccessors(t *testing.T) {
 				Error:    "invalid_user_credentials",
 			},
 		}
+
 		assert.Equal(t, "hq", event.IdentityRealm())
 		assert.Equal(t, "user", event.UserID())
 		assert.Equal(t, "application", event.ClientID())

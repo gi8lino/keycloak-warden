@@ -28,5 +28,6 @@ func (c *Client) doMaintenanceRequest(ctx context.Context, method, path string) 
 	if err := c.doWithTimeout(ctx, method, path, nil, &result, c.options.maintenanceClientTimeout); err != nil {
 		return model.Maintenance{}, err
 	}
+
 	return result, nil
 }

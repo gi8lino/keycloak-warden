@@ -35,7 +35,9 @@ WHERE id = ?
 	if err != nil {
 		return model.Decision{}, err
 	}
+
 	decision.ExpiresAt = time.UnixMilli(expires).UTC()
+
 	return decision, nil
 }
 
@@ -62,8 +64,10 @@ ORDER BY destination
 			_ = rows.Close()
 			return nil, err
 		}
+
 		deliveries = append(deliveries, ack)
 	}
+
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
 		return nil, err
@@ -71,6 +75,7 @@ ORDER BY destination
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
+
 	return deliveries, nil
 }
 
@@ -100,9 +105,11 @@ ORDER BY kind
 			_ = rows.Close()
 			return nil, err
 		}
+
 		source.ExpiresAt = time.UnixMilli(until).UTC()
 		sources = append(sources, source)
 	}
+
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
 		return nil, err
@@ -110,5 +117,6 @@ ORDER BY kind
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
+
 	return sources, nil
 }

@@ -50,11 +50,15 @@ ORDER BY h.destination
 		); err != nil {
 			return nil, err
 		}
+
 		row.AcknowledgedAt = optionalTime(acknowledgedAt)
+
 		if retryAt.Valid && retryAt.Int64 > 0 {
 			row.NextAttemptAt = optionalTime(retryAt)
 		}
+
 		current = append(current, row)
 	}
+
 	return current, rows.Err()
 }

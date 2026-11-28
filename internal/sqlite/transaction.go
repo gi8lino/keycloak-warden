@@ -49,18 +49,22 @@ func (s *Store) transact(ctx context.Context, apply func(*transaction) error) er
 	defer func() { _ = tx.Rollback() }()
 
 	state := &transaction{tx: tx}
+
 	if err := apply(state); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+
 	if state.changed {
 		wake(s.changes)
 	}
+
 	if state.notificationChanged {
 		wake(s.notificationChanges)
 	}
+
 	return nil
 }
 
@@ -69,7 +73,9 @@ func (s *Store) commitDecision(tx *sql.Tx) error {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+
 	wake(s.changes)
+
 	return nil
 }
 

@@ -68,6 +68,7 @@ func (p Protection) Contains(addr netip.Addr) bool {
 			return true
 		}
 	}
+
 	return false
 }
 

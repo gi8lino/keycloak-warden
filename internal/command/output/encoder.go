@@ -48,6 +48,7 @@ func encode(format *string, writer io.Writer, value any) error {
 		if err := dumper.Dump(value); err != nil {
 			return err
 		}
+
 		return dumper.Close()
 	default:
 		return fmt.Errorf("unsupported output format %q", *format)

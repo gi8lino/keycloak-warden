@@ -99,6 +99,7 @@ func ValidateIncidentRetention(retention time.Duration) error {
 	if retention < MinIncidentRetention || retention > MaxIncidentRetention {
 		return fmt.Errorf("incident-retention must be between %s and %s", MinIncidentRetention, MaxIncidentRetention)
 	}
+
 	return nil
 }
 
@@ -164,6 +165,7 @@ func Start(
 // runUntilDone closes the worker completion channel only after maintenance has stopped.
 func (r *Runner) runUntilDone(ctx context.Context) {
 	defer close(r.done)
+
 	r.run(ctx)
 }
 
@@ -240,15 +242,18 @@ func (r *Runner) execute(ctx context.Context, operation Operation, trigger Trigg
 
 	r.statusMu.Lock()
 	status.Running = false
+
 	if err == nil {
 		status.LastSuccessAt = new(time.Now().UTC())
 		status.LastError = ""
 	} else {
 		status.LastError = err.Error()
 	}
+
 	r.statusMu.Unlock()
 
 	r.logOutcome(operation, trigger, started, err)
+
 	return err
 }
 
@@ -268,6 +273,7 @@ func (r *Runner) logOutcome(operation Operation, trigger Trigger, started time.T
 		)
 		return
 	}
+
 	logger.Info("database maintenance completed",
 		"event", "database_maintenance_completed",
 		"outcome", "completed",
@@ -296,9 +302,11 @@ func (r *Runner) run(ctx context.Context) {
 			r.executeMu.Unlock()
 
 			interval := r.schedule.PruneInterval
+
 			if err != nil {
 				interval = retryInterval
 			}
+
 			nextPrune = time.Now().Add(interval)
 		}
 
@@ -309,9 +317,11 @@ func (r *Runner) run(ctx context.Context) {
 			r.executeMu.Unlock()
 
 			interval := r.schedule.OptimizeInterval
+
 			if err != nil {
 				interval = retryInterval
 			}
+
 			nextOptimize = time.Now().Add(interval)
 		}
 

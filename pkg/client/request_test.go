@@ -15,6 +15,7 @@ import (
 // responseClient creates a client backed by one scripted HTTP response.
 func responseClient(t *testing.T, status int, body string) *client.Client {
 	t.Helper()
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
@@ -22,6 +23,7 @@ func responseClient(t *testing.T, status int, body string) *client.Client {
 	t.Cleanup(server.Close)
 	client, err := client.New(server.URL, "test-token")
 	require.NoError(t, err)
+
 	return client
 }
 
@@ -52,6 +54,7 @@ func TestAdminResponseValidation(t *testing.T) {
 
 		client := responseClient(t, http.StatusOK, "[] []")
 		_, err := client.List(t.Context())
+
 		require.ErrorContains(t, err, "decode application response")
 	})
 
@@ -60,6 +63,7 @@ func TestAdminResponseValidation(t *testing.T) {
 
 		client := responseClient(t, http.StatusOK, "[]garbage")
 		_, err := client.List(t.Context())
+
 		require.ErrorContains(t, err, "decode application response")
 	})
 
@@ -68,6 +72,7 @@ func TestAdminResponseValidation(t *testing.T) {
 
 		client := responseClient(t, http.StatusOK, "[]"+strings.Repeat(" ", 1<<20))
 		_, err := client.List(t.Context())
+
 		require.ErrorContains(t, err, "application response exceeds")
 	})
 
@@ -85,6 +90,7 @@ func TestAdminResponseValidation(t *testing.T) {
 
 		client := responseClient(t, http.StatusOK, "")
 		_, err := client.List(t.Context())
+
 		require.ErrorContains(t, err, "decode application response")
 	})
 
@@ -93,6 +99,7 @@ func TestAdminResponseValidation(t *testing.T) {
 
 		client := responseClient(t, http.StatusForbidden, `{"error":"forbidden"}`)
 		_, err := client.List(t.Context())
+
 		require.ErrorContains(t, err, "application HTTP 403")
 	})
 }

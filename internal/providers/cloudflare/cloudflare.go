@@ -92,6 +92,7 @@ func (p Provider) Deliver(ctx context.Context, d model.Decision) error {
 	}
 
 	target := "ip"
+
 	if addr.Is6() {
 		target = "ip6"
 	}
@@ -114,7 +115,9 @@ func (p Provider) Deliver(ctx context.Context, d model.Decision) error {
 		if len(owned) > 0 {
 			return nil
 		}
+
 		_, err = p.call(ctx, http.MethodPost, p.RulesURL, want)
+
 		return err
 	}
 
@@ -156,6 +159,7 @@ func (p Provider) find(ctx context.Context, want rule) (ids []string, err error)
 		if resp.Info.Pages < 0 || resp.Info.Pages > maxRulePages {
 			return nil, fmt.Errorf("Cloudflare pagination exceeds supported bounds: %d pages", resp.Info.Pages) // nolint:staticcheck
 		}
+
 		// Cloudflare can omit pagination metadata for a single-page result.
 		if page >= resp.Info.Pages {
 			return ids, nil
@@ -167,7 +171,10 @@ func (p Provider) find(ctx context.Context, want rule) (ids []string, err error)
 
 // matches checks all remote ownership and addressing fields before allowing deletion.
 func (r rule) matches(want rule) bool {
-	return r.ID != "" && r.Mode == want.Mode && r.Notes == want.Notes && r.Configuration == want.Configuration
+	return r.ID != "" &&
+		r.Mode == want.Mode &&
+		r.Notes == want.Notes &&
+		r.Configuration == want.Configuration
 }
 
 // call sends a bounded API request without exposing credentials or remote error bodies to logs.
@@ -178,6 +185,7 @@ func (p Provider) call(ctx context.Context, method, endpoint string, body any) (
 		if err != nil {
 			return out, err
 		}
+
 		reader = bytes.NewReader(data)
 	}
 
@@ -185,6 +193,7 @@ func (p Provider) call(ctx context.Context, method, endpoint string, body any) (
 	if err != nil {
 		return out, err
 	}
+
 	req.Header.Set("Authorization", "Bearer "+p.Token)
 	req.Header.Set("Content-Type", "application/json")
 
@@ -198,18 +207,23 @@ func (p Provider) call(ctx context.Context, method, endpoint string, body any) (
 	if err != nil {
 		return out, errors.New("Cloudflare response read failed") // nolint:staticcheck
 	}
+
 	if len(data) > maxResponseBytes {
 		return out, fmt.Errorf("Cloudflare response exceeds %d bytes", maxResponseBytes) // nolint:staticcheck
 	}
+
 	if err := json.Unmarshal(data, &out); err != nil {
 		if !isSuccessfulStatus(resp.StatusCode) {
 			return out, out.rejection(resp.StatusCode)
 		}
+
 		return out, fmt.Errorf("decode Cloudflare response: %w", err)
 	}
+
 	if !isSuccessfulStatus(resp.StatusCode) || !out.Success {
 		return out, out.rejection(resp.StatusCode)
 	}
+
 	return out, nil
 }
 
@@ -220,6 +234,7 @@ func (r response) rejection(status int) error {
 			return fmt.Errorf("Cloudflare HTTP %d (code %d)", status, detail.Code) //nolint:staticcheck
 		}
 	}
+
 	return fmt.Errorf("Cloudflare HTTP %d", status) //nolint:staticcheck
 }
 

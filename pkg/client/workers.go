@@ -13,5 +13,6 @@ func (c *Client) WorkerStatus(ctx context.Context) (model.Workers, error) {
 	if err := c.do(ctx, http.MethodGet, "/workers", nil, &result); err != nil {
 		return model.Workers{}, err
 	}
+
 	return result, nil
 }

@@ -22,6 +22,7 @@ func Signature(secret, timestamp string, body []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(timestamp + "."))
 	mac.Write(body)
+
 	return signaturePrefix + hex.EncodeToString(mac.Sum(nil))
 }
 
@@ -30,6 +31,7 @@ func Valid(secret, timestamp, signature string, body []byte, now time.Time) bool
 	if !fresh(timestamp, now) {
 		return false
 	}
+
 	return strings.HasPrefix(signature, signaturePrefix) &&
 		hmac.Equal([]byte(signature), []byte(Signature(secret, timestamp, body)))
 }
@@ -37,9 +39,13 @@ func Valid(secret, timestamp, signature string, body []byte, now time.Time) bool
 // fresh accepts canonical decimal Unix seconds within five minutes of receipt.
 func fresh(timestamp string, now time.Time) bool {
 	seconds, err := strconv.ParseInt(timestamp, 10, 64)
+
 	if err != nil || strconv.FormatInt(seconds, 10) != timestamp {
 		return false
 	}
+
 	skewSeconds := int64(maxClockSkew / time.Second)
-	return seconds >= now.Unix()-skewSeconds && seconds <= now.Unix()+skewSeconds
+
+	return seconds >= now.Unix()-skewSeconds &&
+		seconds <= now.Unix()+skewSeconds
 }

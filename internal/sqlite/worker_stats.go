@@ -44,6 +44,7 @@ FROM delivery_attempts
 `).Scan(&last); err != nil {
 		return model.QueueStats{}, err
 	}
+
 	if last.Valid {
 		stats.LastAttemptAt = new(time.UnixMilli(last.Int64).UTC())
 	}

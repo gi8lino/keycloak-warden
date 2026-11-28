@@ -15,6 +15,7 @@ import (
 func (c *Client) DeliveryHealth(ctx context.Context) ([]model.DestinationHealth, error) {
 	var result []model.DestinationHealth
 	err := c.do(ctx, http.MethodGet, "/deliveries/health", nil, &result)
+
 	return result, err
 }
 
@@ -43,6 +44,7 @@ func validDecisionID(id string) bool {
 // RetryDelivery queues one exhausted delivery without revising its decision.
 func (c *Client) RetryDelivery(ctx context.Context, request model.RetryRequest) error {
 	var result model.RetryResponse
+
 	return c.do(ctx, http.MethodPost, "/deliveries/retry", request, &result)
 }
 
@@ -61,17 +63,23 @@ func (c *Client) ListIncidents(ctx context.Context, filter IncidentFilter) (mode
 	if filter.BeforeID < 0 {
 		return model.IncidentPage{}, errors.New("invalid incident cursor")
 	}
+
 	values := url.Values{}
+
 	if filter.BeforeID > 0 {
 		values.Set("before-id", strconv.FormatInt(filter.BeforeID, 10))
 	}
+
 	if filter.Rule != "" {
 		values.Set("rule", filter.Rule)
 	}
+
 	if filter.Kind != "" {
 		values.Set("kind", filter.Kind)
 	}
+
 	var result model.IncidentPage
 	err := c.do(ctx, http.MethodGet, "/incidents?"+values.Encode(), nil, &result)
+
 	return result, err
 }

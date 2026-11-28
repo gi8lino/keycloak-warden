@@ -35,9 +35,11 @@ func NewHistoryPage(page int, throughRevision int64) (HistoryPage, error) {
 	if page < 1 || int64(page-1) > math.MaxInt64/HistoryPageSize {
 		return HistoryPage{}, fmt.Errorf("%w: history page must be a positive number within range", ErrInvalid)
 	}
+
 	if throughRevision < 0 {
 		return HistoryPage{}, fmt.Errorf("%w: history revision must be nonnegative", ErrInvalid)
 	}
+
 	return HistoryPage{
 		Number:          page,
 		Offset:          int64(page-1) * HistoryPageSize,

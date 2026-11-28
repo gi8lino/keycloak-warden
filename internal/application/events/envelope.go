@@ -106,6 +106,7 @@ func (e Envelope) RealmID() string {
 			return e.Admin.RealmID
 		}
 	}
+
 	return ""
 }
 
@@ -114,6 +115,7 @@ func (e Envelope) EventType() string {
 	if e.Kind == KindUser && e.User != nil {
 		return e.User.Type
 	}
+
 	return ""
 }
 
@@ -122,6 +124,7 @@ func (e Envelope) actor() *Actor {
 	if e.Kind == KindAdmin && e.Admin != nil {
 		return e.Admin.Actor
 	}
+
 	return nil
 }
 
@@ -130,6 +133,7 @@ func (e Envelope) ActorRealmID() string {
 	if actor := e.actor(); actor != nil {
 		return actor.RealmID
 	}
+
 	return ""
 }
 
@@ -138,6 +142,7 @@ func (e Envelope) IdentityRealm() string {
 	if e.Kind == KindAdmin {
 		return e.ActorRealmID()
 	}
+
 	return e.RealmID()
 }
 
@@ -146,9 +151,11 @@ func (e Envelope) UserID() string {
 	if e.Kind == KindUser && e.User != nil {
 		return e.User.UserID
 	}
+
 	if actor := e.actor(); actor != nil {
 		return actor.UserID
 	}
+
 	return ""
 }
 
@@ -157,9 +164,11 @@ func (e Envelope) ClientID() string {
 	if e.Kind == KindUser && e.User != nil {
 		return e.User.ClientID
 	}
+
 	if actor := e.actor(); actor != nil {
 		return actor.ClientID
 	}
+
 	return ""
 }
 
@@ -168,15 +177,18 @@ func (e Envelope) Address() string {
 	if e.Kind == KindUser && e.User != nil {
 		return e.User.IP
 	}
+
 	if actor := e.actor(); actor != nil {
 		return actor.IP
 	}
+
 	return ""
 }
 
 // IPAddress returns the parsed address of a normalized envelope, or an invalid address if absent.
 func (e Envelope) IPAddress() netip.Addr {
 	ip, _ := netip.ParseAddr(e.Address())
+
 	return ip
 }
 
@@ -185,9 +197,11 @@ func (e Envelope) ErrorCode() string {
 	if e.Kind == KindUser && e.User != nil {
 		return e.User.Error
 	}
+
 	if e.Kind == KindAdmin && e.Admin != nil {
 		return e.Admin.Error
 	}
+
 	return ""
 }
 
@@ -196,6 +210,7 @@ func (e Envelope) OperationType() string {
 	if e.Kind == KindAdmin && e.Admin != nil {
 		return e.Admin.OperationType
 	}
+
 	return ""
 }
 
@@ -204,6 +219,7 @@ func (e Envelope) ResourceType() string {
 	if e.Kind == KindAdmin && e.Admin != nil {
 		return e.Admin.ResourceType
 	}
+
 	return ""
 }
 
@@ -212,5 +228,6 @@ func (e Envelope) ResourcePath() string {
 	if e.Kind == KindAdmin && e.Admin != nil {
 		return e.Admin.ResourcePath
 	}
+
 	return ""
 }

@@ -29,8 +29,10 @@ func run(
 	}
 
 	batch, failures := execute(ctx, client, addresses, decisionIDsByIP(active))
+
 	if err := encode(batch); err != nil {
 		failures = append(failures, err)
 	}
+
 	return errors.Join(failures...)
 }

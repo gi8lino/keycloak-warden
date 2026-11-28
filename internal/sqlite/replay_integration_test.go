@@ -30,6 +30,7 @@ func TestDeliveryReplayAfterRestart(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			mu.Lock()
 			defer mu.Unlock()
+
 			switch r.Method {
 			case http.MethodGet:
 				assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"success": true, "result": remote}))
@@ -39,12 +40,14 @@ func TestDeliveryReplayAfterRestart(t *testing.T) {
 					w.WriteHeader(http.StatusBadRequest)
 					return
 				}
+
 				block["id"] = "owned"
 				remote = append(remote, block)
 				created++
 				_, _ = w.Write([]byte(`{"success":true}`))
 			case http.MethodDelete:
 				assert.Equal(t, "/rules/owned", r.URL.Path)
+
 				remote = nil
 				deleted++
 				_, _ = w.Write([]byte(`{"success":true}`))
@@ -70,6 +73,7 @@ func TestDeliveryReplayAfterRestart(t *testing.T) {
 		})
 		ban, err := bans.ApplyManualBan(ctx, store, "203.0.113.25", now.Add(time.Hour), "incident", now, []string{"cloudflare.edge"})
 		require.NoError(t, err)
+
 		job, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, job)
@@ -77,6 +81,7 @@ func TestDeliveryReplayAfterRestart(t *testing.T) {
 
 		// Simulate a crash after the provider succeeded but before Finish commits.
 		require.NoError(t, store.Close())
+
 		store = nil
 		store, _ = openStore(t, path, "cloudflare.edge")
 		job, err = store.Next(ctx, now)
@@ -84,8 +89,11 @@ func TestDeliveryReplayAfterRestart(t *testing.T) {
 		require.NotNil(t, job)
 		require.NoError(t, provider.Deliver(ctx, job.Decision))
 		require.NoError(t, store.Finish(ctx, *job, nil, retry.DefaultMaxAttempts, now, 0))
+
 		mu.Lock()
+
 		assert.Equal(t, 1, created)
+
 		mu.Unlock()
 		pending, err := store.Next(ctx, now)
 		require.NoError(t, err)
@@ -93,6 +101,7 @@ func TestDeliveryReplayAfterRestart(t *testing.T) {
 
 		_, err = bans.ReleaseAllSources(ctx, store, ban.Decision.ID, now.Add(time.Second), []string{"cloudflare.edge"})
 		require.NoError(t, err)
+
 		job, err = store.Next(ctx, now.Add(time.Second))
 		require.NoError(t, err)
 		require.NotNil(t, job)
@@ -101,6 +110,7 @@ func TestDeliveryReplayAfterRestart(t *testing.T) {
 
 		// Simulate another crash after release but before acknowledgement.
 		require.NoError(t, store.Close())
+
 		store = nil
 		store, _ = openStore(t, path, "cloudflare.edge")
 		job, err = store.Next(ctx, now.Add(time.Second))
@@ -110,9 +120,11 @@ func TestDeliveryReplayAfterRestart(t *testing.T) {
 		require.NoError(t, store.Finish(ctx, *job, nil, retry.DefaultMaxAttempts, now.Add(time.Second), 0))
 
 		mu.Lock()
+
 		assert.Equal(t, 1, created)
 		assert.Equal(t, 1, deleted)
 		assert.Empty(t, remote)
+
 		mu.Unlock()
 	})
 }

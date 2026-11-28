@@ -28,8 +28,11 @@ func TestRun(t *testing.T) {
 		options.Config.Rules = nil
 
 		err := Run(t.Context(), options)
+
 		require.ErrorContains(t, err, "configure between one and 64 rules")
+
 		_, statErr := os.Stat(options.Database)
+
 		require.ErrorIs(t, statErr, os.ErrNotExist)
 	})
 
@@ -40,8 +43,11 @@ func TestRun(t *testing.T) {
 		options.Maintenance.PruneInterval = 0
 
 		err := Run(t.Context(), options)
+
 		require.ErrorContains(t, err, "prune-interval")
+
 		_, statErr := os.Stat(options.Database)
+
 		require.ErrorIs(t, statErr, os.ErrNotExist)
 	})
 
@@ -52,8 +58,11 @@ func TestRun(t *testing.T) {
 		options.IncidentRetention = time.Hour
 
 		err := Run(t.Context(), options)
+
 		require.ErrorContains(t, err, "incident-retention")
+
 		_, statErr := os.Stat(options.Database)
+
 		require.ErrorIs(t, statErr, os.ErrNotExist)
 	})
 
@@ -65,8 +74,11 @@ func TestRun(t *testing.T) {
 		options.Config.Enforcements.RetryMaxDelay = 10 * time.Second
 
 		err := Run(t.Context(), options)
+
 		require.ErrorContains(t, err, "retry-max-delay")
+
 		_, statErr := os.Stat(options.Database)
+
 		require.ErrorIs(t, statErr, os.ErrNotExist)
 	})
 
@@ -77,8 +89,11 @@ func TestRun(t *testing.T) {
 		options.ObserveOnly = false
 
 		err := Run(t.Context(), options)
+
 		require.ErrorContains(t, err, "automatic ban rules require at least one enforcement destination")
+
 		_, statErr := os.Stat(options.Database)
+
 		require.ErrorIs(t, statErr, os.ErrNotExist)
 	})
 
@@ -93,6 +108,7 @@ func TestRun(t *testing.T) {
 		options.ListenAddress = listener.Addr().String()
 
 		err = Run(t.Context(), options)
+
 		require.ErrorContains(t, err, "address already in use")
 
 		store, err := sqlite.Open(options.Database)

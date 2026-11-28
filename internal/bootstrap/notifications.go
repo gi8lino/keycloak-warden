@@ -36,6 +36,7 @@ func Notifications(cfg config.Notifications) (map[string]notifications.Target, e
 			MaxAttempts: effectiveMaxAttempts(settings.MaxAttempts, limit),
 		}
 	}
+
 	return targets, nil
 }
 

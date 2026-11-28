@@ -26,17 +26,21 @@ FROM notification_deliveries
 	if err != nil {
 		return model.NotificationWorker{}, err
 	}
+
 	if last.Valid {
 		at := time.UnixMilli(last.Int64).UTC()
 		stats.LastAttemptAt = &at
 	}
+
 	deadline, err := s.NextNotificationDeadline(ctx)
 	if err != nil {
 		return model.NotificationWorker{}, err
 	}
+
 	if !deadline.IsZero() {
 		stats.NextDeadline = &deadline
 	}
+
 	return stats, nil
 }
 
@@ -57,6 +61,7 @@ LIMIT ?
 		return nil, err
 	}
 	defer rows.Close() //nolint:errcheck
+
 	items := make([]model.NotificationDelivery, 0)
 	for rows.Next() {
 		var item model.NotificationDelivery
@@ -65,6 +70,7 @@ LIMIT ?
 		if err := rows.Scan(&item.ID, &item.IncidentID, &item.Destination, &item.Status, &item.Attempts, &next, &completed, &last, &item.LastError); err != nil {
 			return nil, err
 		}
+
 		if !completed.Valid {
 			at := time.UnixMilli(next).UTC()
 			item.NextAt = &at
@@ -72,12 +78,15 @@ LIMIT ?
 			at := time.UnixMilli(completed.Int64).UTC()
 			item.CompletedAt = &at
 		}
+
 		if last.Valid {
 			at := time.UnixMilli(last.Int64).UTC()
 			item.LastAttemptAt = &at
 		}
+
 		items = append(items, item)
 	}
+
 	return items, rows.Err()
 }
 
@@ -94,6 +103,7 @@ LIMIT ?
 		return nil, err
 	}
 	defer rows.Close() //nolint:errcheck
+
 	items := make([]model.NotificationAttempt, 0)
 	for rows.Next() {
 		var item model.NotificationAttempt
@@ -101,9 +111,11 @@ LIMIT ?
 		if err := rows.Scan(&item.Number, &completed, &item.Error); err != nil {
 			return nil, err
 		}
+
 		item.CompletedAt = time.UnixMilli(completed).UTC()
 		items = append(items, item)
 	}
+
 	return items, rows.Err()
 }
 
@@ -149,6 +161,8 @@ VALUES (?, ?, ?, ?)
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+
 	wake(s.notificationChanges)
+
 	return nil
 }

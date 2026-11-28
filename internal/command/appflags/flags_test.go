@@ -20,6 +20,7 @@ func adminCommand() (*tinyflags.Command, appflags.AdminFlags) {
 	root.EnvPrefix("WARDEN_")
 	server := appflags.RegisterServer(root)
 	admin := appflags.RegisterAdmin(root.Command("ban", "Ban an IP"), server)
+
 	return root, admin
 }
 
@@ -48,6 +49,7 @@ func TestRegisterAdmin(t *testing.T) {
 		t.Setenv("WARDEN__APPLICATION_URL", "")
 
 		root, _ := adminCommand()
+
 		require.ErrorContains(t, root.Parse([]string{"ban"}), "WARDEN__LISTEN_ADDRESS")
 	})
 
@@ -56,6 +58,7 @@ func TestRegisterAdmin(t *testing.T) {
 		t.Setenv("WARDEN__APPLICATION_URL", "https://env.example")
 
 		root, _ := adminCommand()
+
 		require.ErrorContains(t, root.Parse([]string{"ban", "--application-url=https://override.example"}), "WARDEN__LISTEN_ADDRESS")
 	})
 
@@ -72,6 +75,7 @@ func TestRegisterAdmin(t *testing.T) {
 		t.Parallel()
 
 		root, _ := adminCommand()
+
 		require.ErrorContains(t, root.Parse([]string{"ban", "--application-url=http://warden.example"}), "HTTPS")
 	})
 
@@ -127,6 +131,7 @@ func TestAdminClientSettings(t *testing.T) {
 		t.Parallel()
 
 		root, _ := adminCommand()
+
 		require.Error(t, root.Parse([]string{"ban", "--request-timeout=0s"}))
 	})
 
@@ -134,6 +139,7 @@ func TestAdminClientSettings(t *testing.T) {
 		t.Parallel()
 
 		root, _ := adminCommand()
+
 		require.Error(t, root.Parse([]string{"ban", "--request-timeout=-1s"}))
 	})
 
@@ -141,6 +147,7 @@ func TestAdminClientSettings(t *testing.T) {
 		t.Parallel()
 
 		root, _ := adminCommand()
+
 		require.Error(t, root.Parse([]string{"ban", "--maintenance-timeout=0s"}))
 	})
 
@@ -148,6 +155,7 @@ func TestAdminClientSettings(t *testing.T) {
 		t.Parallel()
 
 		root, _ := adminCommand()
+
 		require.Error(t, root.Parse([]string{"ban", "--maintenance-timeout=-1s"}))
 	})
 
@@ -155,6 +163,7 @@ func TestAdminClientSettings(t *testing.T) {
 		t.Parallel()
 
 		root, _ := adminCommand()
+
 		require.Error(t, root.Parse([]string{"ban", "--max-response-bytes=0"}))
 	})
 
@@ -162,6 +171,7 @@ func TestAdminClientSettings(t *testing.T) {
 		t.Parallel()
 
 		root, _ := adminCommand()
+
 		require.Error(t, root.Parse([]string{"ban", "--max-response-bytes=-1"}))
 	})
 

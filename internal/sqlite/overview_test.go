@@ -22,11 +22,13 @@ func TestRevisionJournal(t *testing.T) {
 
 	t.Run("captures reasons and release as separate immutable revisions", func(t *testing.T) {
 		t.Parallel()
+
 		store, err := sqlite.Open(filepath.Join(t.TempDir(), "history.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"webhook.receiver"}, bans.Policy{})
 		require.NoError(t, err)
+
 		viewer, err := overview.NewService(store)
 		require.NoError(t, err)
 
@@ -35,6 +37,7 @@ func TestRevisionJournal(t *testing.T) {
 			IP: "203.0.113.40", Duration: time.Hour, Reason: "manual investigation",
 		}, now)
 		require.NoError(t, err)
+
 		released, err := service.Release(t.Context(), ban.Decision.ID, now.Add(time.Minute))
 		require.NoError(t, err)
 		assert.Equal(t, model.DecisionUnbanned, released.Decision.State)
@@ -55,20 +58,24 @@ func TestRevisionJournal(t *testing.T) {
 
 	t.Run("does not record a revision for an unchanged extension", func(t *testing.T) {
 		t.Parallel()
+
 		store, err := sqlite.Open(filepath.Join(t.TempDir(), "history.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 		require.NoError(t, err)
+
 		viewer, err := overview.NewService(store)
 		require.NoError(t, err)
 
 		now := time.Now().UTC()
 		first, err := service.BanManual(t.Context(), bans.ManualBanRequest{IP: "203.0.113.41", Duration: time.Hour, Reason: "first"}, now)
 		require.NoError(t, err)
+
 		second, err := service.BanManual(t.Context(), bans.ManualBanRequest{IP: "203.0.113.41", Duration: time.Minute, Reason: "reason updated"}, now)
 		require.NoError(t, err)
 		assert.Equal(t, first.Decision.Revision, second.Decision.Revision)
+
 		page, err := viewer.Revisions(t.Context(), 1, "203.0.113.41", "")
 		require.NoError(t, err)
 		require.Len(t, page.Items, 1)
@@ -81,19 +88,23 @@ func TestDeliveryOverview(t *testing.T) {
 
 	t.Run("includes an exhausted release and its last provider failure", func(t *testing.T) {
 		t.Parallel()
+
 		store, err := sqlite.Open(filepath.Join(t.TempDir(), "deliveries.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"webhook.receiver"}, bans.Policy{})
 		require.NoError(t, err)
+
 		viewer, err := overview.NewService(store)
 		require.NoError(t, err)
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		ban, err := service.BanManual(t.Context(), bans.ManualBanRequest{IP: "203.0.113.42", Duration: time.Hour, Reason: "test"}, now)
 		require.NoError(t, err)
+
 		_, err = service.Release(t.Context(), ban.Decision.ID, now.Add(time.Second))
 		require.NoError(t, err)
+
 		job, err := store.Next(t.Context(), now.Add(time.Second))
 		require.NoError(t, err)
 		require.NotNil(t, job)
@@ -103,6 +114,7 @@ func TestDeliveryOverview(t *testing.T) {
 		page, err := viewer.Deliveries(t.Context(), 1, model.DeliveryExhausted, "webhook.receiver")
 		require.NoError(t, err)
 		require.Len(t, page.Items, 1)
+
 		entry := page.Items[0]
 		assert.Equal(t, ban.Decision.ID, entry.DecisionID)
 		assert.Equal(t, model.DecisionUnbanned, entry.DesiredState)
@@ -114,18 +126,23 @@ func TestDeliveryOverview(t *testing.T) {
 
 	t.Run("excludes superseded revisions from the current overview", func(t *testing.T) {
 		t.Parallel()
+
 		store, err := sqlite.Open(filepath.Join(t.TempDir(), "deliveries.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 		require.NoError(t, err)
+
 		viewer, err := overview.NewService(store)
 		require.NoError(t, err)
+
 		now := time.Now().UTC()
 		_, err = service.BanManual(t.Context(), bans.ManualBanRequest{IP: "203.0.113.43", Duration: time.Hour, Reason: "first"}, now)
 		require.NoError(t, err)
+
 		_, err = service.BanManual(t.Context(), bans.ManualBanRequest{IP: "203.0.113.43", Duration: 2 * time.Hour, Reason: "extended"}, now)
 		require.NoError(t, err)
+
 		page, err := viewer.Deliveries(t.Context(), 1, "", "edge")
 		require.NoError(t, err)
 		require.Len(t, page.Items, 1)
@@ -138,11 +155,13 @@ func TestRevisionJournalAtomicity(t *testing.T) {
 
 	t.Run("rolls back decision and sources when journal insert fails", func(t *testing.T) {
 		t.Parallel()
+
 		store, err := sqlite.Open(filepath.Join(t.TempDir(), "atomic.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		viewer, err := overview.NewService(store)
 		require.NoError(t, err)
+
 		now := time.Now().UTC()
 
 		err = store.TransactDecision(t.Context(), func(tx bans.MutationTransaction) error {
@@ -151,14 +170,18 @@ func TestRevisionJournalAtomicity(t *testing.T) {
 			}); err != nil {
 				return err
 			}
+
 			_, _, err := bans.ReconcileDecisionWithCause(t.Context(), tx, "203.0.113.50", now, []string{"edge"}, model.ChangeCause("invalid"))
+
 			return err
 		})
+
 		require.Error(t, err)
 
 		revisions, err := viewer.Revisions(t.Context(), 1, "203.0.113.50", "")
 		require.NoError(t, err)
 		assert.Empty(t, revisions.Items)
+
 		active, err := store.ListActive(t.Context(), now)
 		require.NoError(t, err)
 		assert.Empty(t, active)
@@ -170,13 +193,16 @@ func TestRevisionJournalPagination(t *testing.T) {
 
 	t.Run("bounds each page to twenty changes", func(t *testing.T) {
 		t.Parallel()
+
 		store, err := sqlite.Open(filepath.Join(t.TempDir(), "pagination.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 		require.NoError(t, err)
+
 		viewer, err := overview.NewService(store)
 		require.NoError(t, err)
+
 		now := time.Now().UTC()
 
 		// Seed one decision with a series of real revisions. These are fixture
@@ -187,6 +213,7 @@ func TestRevisionJournalPagination(t *testing.T) {
 			}, now)
 			require.NoError(t, err)
 		}
+
 		first, err := viewer.Revisions(t.Context(), 1, "203.0.113.60", "")
 		require.NoError(t, err)
 		assert.Len(t, first.Items, 20)
@@ -211,12 +238,14 @@ func TestSourceChangeJournal(t *testing.T) {
 
 		service, err := bans.NewAdminService(store, []string{"webhook.receiver"}, bans.Policy{})
 		require.NoError(t, err)
+
 		now := time.Now().UTC().Truncate(time.Millisecond)
 
 		created, err := service.BanManual(t.Context(), bans.ManualBanRequest{
 			IP: "203.0.113.119", Duration: time.Hour, Reason: "first",
 		}, now)
 		require.NoError(t, err)
+
 		updated, err := service.BanManual(t.Context(), bans.ManualBanRequest{
 			IP: "203.0.113.119", Duration: time.Minute, Reason: "second",
 		}, now)
@@ -245,6 +274,7 @@ func TestSourceChangeJournal(t *testing.T) {
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 		require.NoError(t, err)
+
 		now := time.Now().UTC()
 		created, err := service.BanManual(t.Context(), bans.ManualBanRequest{
 			IP: "203.0.113.120", Duration: time.Hour, Reason: "original",
@@ -257,9 +287,12 @@ func TestSourceChangeJournal(t *testing.T) {
 			}); err != nil {
 				return err
 			}
+
 			return errors.New("abort before commit")
 		})
+
 		require.Error(t, err)
+
 		after, err := service.GetDecision(t.Context(), created.Decision.ID, now)
 		require.NoError(t, err)
 		require.Len(t, after.SourceChanges, 1)
@@ -277,6 +310,7 @@ func TestCurrentDeliveriesNotLimitedByHistoryPage(t *testing.T) {
 		for i := 0; i < 20; i++ {
 			targets = append(targets, fmt.Sprintf("webhook.receiver-%02d", i))
 		}
+
 		store, err := sqlite.Open(filepath.Join(t.TempDir(), "current-deliveries.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
@@ -303,13 +337,16 @@ func TestRevisionJournalStablePagination(t *testing.T) {
 
 	t.Run("does not shift older pages after a new revision is committed", func(t *testing.T) {
 		t.Parallel()
+
 		store, err := sqlite.Open(filepath.Join(t.TempDir(), "pinned-revisions.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 		require.NoError(t, err)
+
 		viewer, err := overview.NewService(store)
 		require.NoError(t, err)
+
 		now := time.Now().UTC()
 
 		for i := 0; i < 21; i++ {

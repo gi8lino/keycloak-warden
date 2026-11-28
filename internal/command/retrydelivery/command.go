@@ -30,6 +30,7 @@ func Register(root *tinyflags.Command, serverFlags *appflags.ServerFlags, encode
 
 	command.Run(func(ctx context.Context) error {
 		args := command.Args()
+
 		return Run(ctx, *adminFlags.ApplicationURL, *adminFlags.AdminToken, model.RetryRequest{
 			DecisionID:  args[0],
 			Revision:    int64(*revision),

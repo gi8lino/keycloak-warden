@@ -40,6 +40,7 @@ func (c *Client) doWithTimeout(
 		if err != nil {
 			return err
 		}
+
 		body = bytes.NewReader(encoded)
 	}
 
@@ -50,8 +51,10 @@ func (c *Client) doWithTimeout(
 	if err != nil {
 		return fmt.Errorf("invalid administrative request path: %w", err)
 	}
+
 	destination.Path = c.url.Path + decodedPath
 	destination.RawPath = c.url.EscapedPath() + pathPart
+
 	if hasQuery {
 		destination.RawQuery = query
 	}
@@ -62,6 +65,7 @@ func (c *Client) doWithTimeout(
 	}
 
 	req.Header.Set("Authorization", "Bearer "+c.token)
+
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -79,12 +83,15 @@ func (c *Client) doWithTimeout(
 			Error string `json:"error"`
 		}
 		text := strings.TrimSpace(string(message))
+
 		if json.Unmarshal(message, &problem) == nil && problem.Error != "" {
 			text = problem.Error
 		}
+
 		if len(text) > 256 {
 			text = text[:256]
 		}
+
 		return &Error{Code: res.StatusCode, Message: text}
 	}
 

@@ -111,12 +111,14 @@ func (r *Runner) Done() <-chan struct{} {
 // Wait blocks until the worker stops and returns its terminal error.
 func (r *Runner) Wait() error {
 	<-r.done
+
 	return r.err
 }
 
 // Close cancels the enforcement worker and waits for completion; repeated calls are safe.
 func (r *Runner) Close() error {
 	r.cancel()
+
 	return r.Wait()
 }
 
@@ -225,6 +227,7 @@ func waitUntil(ctx context.Context, changes <-chan struct{}, deadline time.Time)
 		case <-ctx.Done():
 		case <-changes:
 		}
+
 		return
 	}
 
@@ -268,6 +271,7 @@ func dispatch(
 	} else {
 		err = target.Provider.Deliver(ctx, job.Decision)
 	}
+
 	if err != nil {
 		log.Warn("delivery failed",
 			"event", "delivery_failed",

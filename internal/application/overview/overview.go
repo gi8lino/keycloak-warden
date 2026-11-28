@@ -67,6 +67,7 @@ func NewService(store Store) (*Service, error) {
 	if store == nil {
 		return nil, errors.New("overview store is required")
 	}
+
 	return &Service{store: store}, nil
 }
 
@@ -106,10 +107,12 @@ func (s *Service) RevisionsThrough(
 		if err != nil {
 			return model.RevisionPage{}, fmt.Errorf("%w: invalid IP address", ErrInvalid)
 		}
+
 		ip = address.Unmap().String()
 	}
 
 	bounds.ThroughSequence = through
+
 	return s.store.ListRevisions(ctx, bounds, ip, state)
 }
 

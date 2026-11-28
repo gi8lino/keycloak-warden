@@ -23,6 +23,7 @@ func Workers(service WorkerStatus, logger *slog.Logger) http.HandlerFunc {
 			httpresponse.InternalServerError(logger, w, err)
 			return
 		}
+
 		httpresponse.Respond(w, http.StatusOK, status)
 	}
 }

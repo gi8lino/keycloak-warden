@@ -27,6 +27,7 @@ func logEventOutcome(
 			"observe_only", incident.ObserveOnly,
 		)
 	}
+
 	switch result.Outcome {
 	case ingestion.OutcomeIgnored:
 		logger.Debug("security event ignored",

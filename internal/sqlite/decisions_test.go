@@ -111,6 +111,7 @@ func TestDecisionStatePersistence(t *testing.T) {
 
 		created, err := bans.ApplyManualBan(ctx, store, "203.0.113.52", now.Add(time.Hour), "investigation", now, []string{"edge"})
 		require.NoError(t, err)
+
 		_, err = bans.ReleaseAllSources(ctx, store, created.Decision.ID, now.Add(time.Second), []string{"edge"})
 		require.NoError(t, err)
 

@@ -34,6 +34,7 @@ func assertMaintenanceRoute(t *testing.T, method, path, token, provided string, 
 	})
 
 	request := httptest.NewRequest(method, path, nil)
+
 	if provided != "" {
 		request.Header.Set("Authorization", "Bearer "+provided)
 	}

@@ -59,6 +59,7 @@ func CreateBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc 
 func decodeBanPayload(w http.ResponseWriter, r *http.Request) (model.CreateBanRequest, bool) {
 	var payload model.CreateBanRequest
 	ok := decodeAdminPayload(w, r, &payload, "Invalid ban request.", "Ban request is too large.")
+
 	return payload, ok
 }
 
@@ -69,6 +70,7 @@ func ListBans(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
 		if writeBanError(w, logger, err) {
 			return
 		}
+
 		httpresponse.Respond(w, http.StatusOK, list)
 	}
 }
@@ -84,8 +86,10 @@ func GetBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
 
 		page := 1
 		knownParameters := 0
+
 		if values, ok := query["history-page"]; ok {
 			knownParameters++
+
 			if len(values) != 1 {
 				httpresponse.Problem(w, http.StatusBadRequest, "Invalid history page.")
 				return
@@ -101,6 +105,7 @@ func GetBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
 		var throughRevision int64
 		if values, ok := query["history-through-revision"]; ok {
 			knownParameters++
+
 			if len(values) != 1 {
 				httpresponse.Problem(w, http.StatusBadRequest, "Invalid history revision.")
 				return
@@ -134,6 +139,7 @@ func DeleteBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc 
 		if writeBanError(w, logger, err) {
 			return
 		}
+
 		logger.Info("ban sources removed",
 			"event", "ban_sources_removed",
 			"decision_id", record.Decision.ID,
@@ -149,6 +155,7 @@ func writeBanError(w http.ResponseWriter, logger *slog.Logger, err error) bool {
 	if err == nil {
 		return false
 	}
+
 	switch {
 	case errors.Is(err, bans.ErrProtected), errors.Is(err, bans.ErrObserveOnly), errors.Is(err, bans.ErrNoDestinations):
 		httpresponse.Problem(w, http.StatusConflict, err.Error())
@@ -163,5 +170,6 @@ func writeBanError(w http.ResponseWriter, logger *slog.Logger, err error) bool {
 		)
 		httpresponse.Problem(w, http.StatusServiceUnavailable, "Administrative operation unavailable.")
 	}
+
 	return true
 }

@@ -32,6 +32,7 @@ func TestBatchYAML(t *testing.T) {
 		require.NoError(t, New(ptr(FormatYAML), &output)(batch))
 		assert.Contains(t, output.String(), "ipAddress:")
 		assert.NotContains(t, output.String(), "ipaddress:")
+
 		var result Batch
 		require.NoError(t, yaml.Load(output.Bytes(), &result))
 		assert.Equal(t, batch, result)
@@ -60,6 +61,7 @@ func TestBatchYAML(t *testing.T) {
 		require.NoError(t, New(ptr(FormatYAML), &output)(batch))
 		assert.Contains(t, output.String(), "ipAddress:")
 		assert.Contains(t, output.String(), "acknowledgedRevision:")
+
 		var decoded Batch
 		require.NoError(t, yaml.Load(output.Bytes(), &decoded))
 		require.Len(t, decoded.Results, 1)
@@ -80,6 +82,7 @@ func TestBatchYAML(t *testing.T) {
 		require.NoError(t, New(ptr(FormatYAML), &output)(batch))
 		assert.NotContains(t, output.String(), "ban:")
 		assert.NotContains(t, output.String(), "error:")
+
 		var result Batch
 		require.NoError(t, yaml.Load(output.Bytes(), &result))
 		assert.Equal(t, batch, result)

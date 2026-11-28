@@ -30,6 +30,7 @@ WHERE ip = ?
 	); err != nil {
 		return err
 	}
+
 	_, err := tx.ExecContext(
 		ctx,
 		`
@@ -55,6 +56,7 @@ ON CONFLICT DO NOTHING
 		model.DeliveryPending,
 		d.IP,
 	)
+
 	return err
 }
 
@@ -71,6 +73,7 @@ func recordAttempt(
 	if deliveryErr != nil {
 		message = new(deliveryErr.Error())
 	}
+
 	if _, err := tx.ExecContext(
 		ctx,
 		`
@@ -137,6 +140,7 @@ WHERE ip = ?
 		)
 		return err
 	}
+
 	_, err := tx.ExecContext(
 		ctx,
 		`
@@ -155,6 +159,7 @@ WHERE ip = ?
 		job.Decision.Revision,
 		job.Destination,
 	)
+
 	return err
 }
 
@@ -245,6 +250,7 @@ ORDER BY h.revision DESC, h.destination, a.number
 			if len(history) == page.Groups {
 				return history, true, rows.Err()
 			}
+
 			d.AcknowledgedAt = optionalTime(acknowledged)
 			d.NextAttemptAt = optionalTime(retry)
 			history = append(history, d)
@@ -270,6 +276,7 @@ ORDER BY h.revision DESC, h.destination, a.number
 			last.Attempts = append(last.Attempts, attempt)
 		}
 	}
+
 	return history, false, rows.Err()
 }
 
@@ -280,6 +287,7 @@ func startsNewDelivery(history []model.Delivery, row model.Delivery) bool {
 	}
 
 	previous := history[len(history)-1]
+
 	return previous.Revision != row.Revision || previous.Destination != row.Destination
 }
 
@@ -288,5 +296,6 @@ func optionalTime(value sql.NullInt64) *time.Time {
 	if !value.Valid {
 		return nil
 	}
+
 	return new(time.UnixMilli(value.Int64).UTC())
 }

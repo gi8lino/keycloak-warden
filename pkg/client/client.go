@@ -67,6 +67,7 @@ func resolveOptions(opts []Option) clientOptions {
 			opt(&options)
 		}
 	}
+
 	return options
 }
 
@@ -103,6 +104,7 @@ func New(address, token string, opts ...Option) (*Client, error) {
 	}
 
 	options := resolveOptions(opts)
+
 	if err := options.validate(); err != nil {
 		return nil, err
 	}
@@ -126,5 +128,6 @@ func New(address, token string, opts ...Option) (*Client, error) {
 // Pass WithAllowInsecureHTTP to permit non-loopback HTTP URLs.
 func ValidateURL(address string, opts ...Option) error {
 	_, err := parseApplicationURL(address, resolveOptions(opts).allowInsecureHTTP)
+
 	return err
 }

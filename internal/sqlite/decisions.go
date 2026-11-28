@@ -37,6 +37,7 @@ ON CONFLICT (ip) DO NOTHING
 		uuid.NewV7().String(),
 		model.DecisionUnbanned,
 	)
+
 	return err
 }
 
@@ -57,6 +58,7 @@ func (t *transaction) SaveDecision(
 ) error {
 	if changed {
 		t.changed = true
+
 		if _, err := t.tx.ExecContext(
 			ctx,
 			`
@@ -78,6 +80,7 @@ WHERE ip = ?
 		if sources == nil {
 			sources = []model.Source{}
 		}
+
 		snapshot, err := json.Marshal(sources)
 		if err != nil {
 			return err
@@ -147,6 +150,7 @@ ON CONFLICT (ip, destination) DO NOTHING
 			return err
 		}
 	}
+
 	return syncDeliveryHistory(ctx, t.tx, decision)
 }
 
@@ -170,8 +174,10 @@ WHERE ip = ?
 	if err != nil {
 		return model.Decision{}, err
 	}
+
 	result.IP = ip
 	result.ExpiresAt = time.UnixMilli(expires).UTC()
+
 	return result, nil
 }
 
@@ -181,5 +187,6 @@ func (t *transaction) DecisionByID(ctx context.Context, id string) (model.Decisi
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.Decision{}, bans.ErrNotFound
 	}
+
 	return decision, err
 }

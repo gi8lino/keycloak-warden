@@ -31,6 +31,7 @@ ORDER BY 6 DESC, 5 DESC, 4 DESC, 3 DESC, h.destination
 		return nil, err
 	}
 	defer rows.Close() //nolint:errcheck
+
 	result := []model.DestinationHealth{}
 	for rows.Next() {
 		var item model.DestinationHealth
@@ -45,8 +46,10 @@ ORDER BY 6 DESC, 5 DESC, 4 DESC, 3 DESC, h.destination
 		); err != nil {
 			return nil, err
 		}
+
 		result = append(result, item)
 	}
+
 	return result, rows.Err()
 }
 
@@ -58,13 +61,17 @@ func (s *Store) Timeline(ctx context.Context, id string, bounds overview.Query) 
 		return result, err
 	}
 	defer func() { _ = tx.Rollback() }()
+
 	result.DecisionID = id
+
 	if err := tx.QueryRowContext(ctx, `SELECT ip FROM decisions WHERE id = ?`, id).Scan(&result.IP); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return result, overview.ErrTimelineNotFound
 		}
+
 		return result, err
 	}
+
 	rows, err := tx.QueryContext(
 		ctx,
 		`
@@ -165,6 +172,7 @@ LIMIT ? OFFSET ?
 		return result, err
 	}
 	defer rows.Close() //nolint:errcheck
+
 	for rows.Next() {
 		var item model.TimelineEvent
 		var at int64
@@ -188,16 +196,19 @@ LIMIT ? OFFSET ?
 			result.NextPage = bounds.Page + 1
 			break
 		}
+
 		item.At = time.UnixMilli(at).UTC()
 		item.ExpiresAt = optionalTime(expires)
 		result.Items = append(result.Items, item)
 	}
+
 	if err := rows.Err(); err != nil {
 		return result, err
 	}
 	if err := rows.Close(); err != nil {
 		return result, err
 	}
+
 	return result, tx.Commit()
 }
 
@@ -256,11 +267,13 @@ LIMIT ?
 		return result, err
 	}
 	defer rows.Close() //nolint:errcheck
+
 	for rows.Next() {
 		if len(result.Items) == overview.PageSize {
 			result.NextBeforeID = result.Items[len(result.Items)-1].ID
 			break
 		}
+
 		var item model.Incident
 		var eventAt, at int64
 		var until, effectiveUntil sql.NullInt64
@@ -297,11 +310,13 @@ LIMIT ?
 		); err != nil {
 			return result, err
 		}
+
 		item.EventAt = time.UnixMilli(eventAt).UTC()
 		item.At = time.UnixMilli(at).UTC()
 		item.BanUntil = optionalTime(until)
 		item.EffectiveBanUntil = optionalTime(effectiveUntil)
 		result.Items = append(result.Items, item)
 	}
+
 	return result, rows.Err()
 }

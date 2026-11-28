@@ -24,6 +24,7 @@ func TestMaintenance(t *testing.T) {
 			assert.Equal(t, http.MethodGet, r.Method)
 			assert.Equal(t, "/warden/maintenance", r.URL.Path)
 			assert.Equal(t, "Bearer secret", r.Header.Get("Authorization"))
+
 			_, _ = w.Write([]byte(`{"state":"idle","startedAt":"2026-11-25T08:00:00Z","prune":{},"optimize":{},"pruneInterval":"1h0m0s","optimizeInterval":"24h0m0s"}`))
 		}))
 		defer server.Close()
@@ -50,6 +51,7 @@ func TestMaintenance(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = client.PruneObservations(t.Context())
+
 		require.ErrorContains(t, err, "decode application response")
 	})
 
@@ -59,6 +61,7 @@ func TestMaintenance(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, http.MethodPost, r.Method)
 			assert.Equal(t, "/maintenance/optimize", r.URL.Path)
+
 			w.WriteHeader(http.StatusUnauthorized)
 		}))
 		defer server.Close()
@@ -67,6 +70,7 @@ func TestMaintenance(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = client.OptimizeDatabase(t.Context())
+
 		require.ErrorContains(t, err, "401")
 	})
 }
@@ -94,6 +98,7 @@ func maintenanceTimeoutClient(t *testing.T, method, path string) *Client {
 		require.True(t, ok, "all maintenance requests must have a deadline")
 
 		remaining := time.Until(deadline)
+
 		assert.Greater(t, remaining, 30*time.Second)
 		assert.LessOrEqual(t, remaining, DefaultMaintenanceTimeout)
 

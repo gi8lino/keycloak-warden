@@ -30,9 +30,11 @@ type fakeRepository struct {
 // TransactObservation runs the application callback with the fake transaction.
 func (r *fakeRepository) TransactObservation(_ context.Context, apply func(ingestion.Transaction) error) error {
 	r.calls++
+
 	if err := apply(r.tx); err != nil {
 		return err
 	}
+
 	return r.commitErr
 }
 
@@ -57,6 +59,7 @@ func (tx *fakeTx) RecordEvent(_ context.Context, event events.Envelope, _ time.T
 	if event.IPAddress() != netip.MustParseAddr("203.0.113.5") {
 		return false, errors.New("unexpected IP")
 	}
+
 	return tx.inserted, nil
 }
 
@@ -65,6 +68,7 @@ func (tx *fakeTx) CountMatches(_ context.Context, q detection.MatchQuery) (int, 
 	if q.ExcludeEventID != "" {
 		return max(0, tx.count-1), nil
 	}
+
 	return tx.count, nil
 }
 
@@ -76,6 +80,7 @@ func (tx *fakeTx) RecordIncident(context.Context, model.Incident, []string) (int
 // EnsureDecision records that ingestion requested an automatic source.
 func (tx *fakeTx) EnsureDecision(context.Context, string) error {
 	tx.blocked = true
+
 	return nil
 }
 
@@ -87,6 +92,7 @@ func (tx *fakeTx) Source(context.Context, string, model.SourceKind) (model.Sourc
 // PutSource records the source selected by the detection policy.
 func (tx *fakeTx) PutSource(_ context.Context, _ string, source model.Source) error {
 	tx.until = source.ExpiresAt
+
 	return nil
 }
 
@@ -98,6 +104,7 @@ func (tx *fakeTx) Decision(_ context.Context, ip string) (model.Decision, error)
 			ExpiresAt: tx.until,
 		}, nil
 	}
+
 	return model.Decision{ID: "decision", IP: ip, State: model.DecisionUnbanned}, nil
 }
 
@@ -109,6 +116,7 @@ func (tx *fakeTx) Sources(context.Context, string, time.Time) ([]model.Source, e
 // SaveDecision records destination identifiers from the application.
 func (tx *fakeTx) SaveDecision(_ context.Context, _, _ model.Decision, _ []model.Source, _ model.ChangeCause, _ bool, targets []string) error {
 	tx.targets = append([]string(nil), targets...)
+
 	return nil
 }
 
@@ -164,6 +172,7 @@ func validEvent() events.Envelope {
 // processEvent isolates the repository and policy for each independently parallel subtest.
 func processEvent(t *testing.T, event events.Envelope, count int, inserted bool) (*model.Decision, *fakeRepository, *fakeTx, error) {
 	t.Helper()
+
 	tx := &fakeTx{inserted: inserted, count: count}
 	repo := &fakeRepository{tx: tx}
 	service, err := ingestion.New(repo, []detection.Rule{{
@@ -183,7 +192,9 @@ func processEvent(t *testing.T, event events.Envelope, count int, inserted bool)
 	}}, nil, bans.Policy{})
 
 	require.NoError(t, err)
+
 	result, err := service.Process(t.Context(), event, time.Now)
+
 	return result.Decision, repo, tx, err
 }
 
@@ -324,17 +335,20 @@ func assertProcessingOutcome(t *testing.T, kind, ip string, inserted bool, count
 	require.NoError(t, err)
 	assert.Equal(t, outcome, result.Outcome)
 	assert.Equal(t, reason, result.Reason)
+
 	if outcome == ingestion.OutcomeUpdated {
 		require.NotNil(t, result.Decision)
 	} else {
 		assert.Nil(t, result.Decision)
 	}
+
 	if (outcome == ingestion.OutcomeUpdated || outcome == ingestion.OutcomeUnchanged) && count == 5 {
 		require.Len(t, result.Incidents, 1)
 		assert.Equal(t, "brute-force", result.Incidents[0].Rule)
 	} else {
 		assert.Empty(t, result.Incidents)
 	}
+
 	if outcome == ingestion.OutcomeBelowThreshold || outcome == ingestion.OutcomeUpdated || outcome == ingestion.OutcomeUnchanged {
 		assert.Equal(t, count, result.Evaluations[0].Count)
 		assert.Equal(t, 5, result.Evaluations[0].Threshold)

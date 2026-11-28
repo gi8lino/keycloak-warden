@@ -13,9 +13,11 @@ import (
 // writeConfig stores one test configuration in a temporary YAML file.
 func writeConfig(t *testing.T, body string) string {
 	t.Helper()
+
 	path := filepath.Join(t.TempDir(), "warden.yaml")
 
 	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+
 	return path
 }
 
@@ -132,6 +134,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "enforcements:\n  edge:\n    provider: cloudflare\n    zone-id: example\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -139,6 +142,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "enforcements:\n  webhook:\n    ops:\n      url: https://example.org\n      provider: webhook\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -146,6 +150,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "enforcements:\n  webhook:\n    ops:\n      url: https://example.org\n      signing-secret: old\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -153,6 +158,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "enforcements:\n  other:\n    edge:\n      url: https://example.org\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -160,6 +166,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "typo: invalid\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -167,6 +174,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "incident-retention: 720h\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -174,6 +182,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "rules: {}\nrules: {}\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -181,6 +190,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "enforcements:\n  webhook:\n    ops:\n      headers:\n        X-Key: a\n        X-Key: b\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -188,6 +198,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "rules: {}\n---\nrules: {}\n"))
+
 		require.ErrorContains(t, err, "expected one YAML document")
 	})
 
@@ -195,6 +206,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "rules:\n  brute-force:\n    selector:\n      kind: user\n      events: [LOGIN_ERROR]\n    aggregation:\n      group-by: ip\n      threshold: 2\n      window: not-a-duration\n    actions:\n      ban: 15m\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -202,6 +214,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "listen-address: ':8081'\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -209,6 +222,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "management-listen-address: ':8082'\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -216,6 +230,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "database: secret.db\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -223,6 +238,7 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "snitch-secret: shared\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -239,14 +255,17 @@ enforcements:
 		t.Parallel()
 
 		_, err := Load(filepath.Join(t.TempDir(), "missing.yaml"))
+
 		require.Error(t, err)
 	})
 }
 
 func TestAttemptLimits(t *testing.T) {
 	t.Parallel()
+
 	t.Run("inherits and overrides the YAML budget by named destination", func(t *testing.T) {
 		t.Parallel()
+
 		cfg, err := Load(writeConfig(t, `
 enforcements:
   max-attempts: 4
@@ -272,8 +291,10 @@ enforcements:
 		require.NotNil(t, cfg.Enforcements.Cloudflare["edge"].MaxAttempts)
 		assert.Equal(t, 1, *cfg.Enforcements.Cloudflare["edge"].MaxAttempts)
 	})
+
 	t.Run("rejects an explicit zero", func(t *testing.T) {
 		t.Parallel()
+
 		cfg, err := Load(writeConfig(t, "enforcements:\n  max-attempts: 0\n  webhook:\n    receiver:\n      url: https://example.org\n"))
 		require.NoError(t, err)
 		require.ErrorContains(t, cfg.Enforcements.Validate(), "max-attempts")
@@ -285,6 +306,7 @@ func TestAdmissionConfiguration(t *testing.T) {
 
 	t.Run("accepts protection without targets", func(t *testing.T) {
 		t.Parallel()
+
 		cfg, err := Load(writeConfig(t, `protected-ips:
   - 203.0.113.0/24
   - 2001:db8::1
@@ -309,11 +331,13 @@ rules:
 		t.Parallel()
 
 		_, err := Load(writeConfig(t, "observe-only: true\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
 	t.Run("invalid protection fails startup", func(t *testing.T) {
 		t.Parallel()
+
 		cfg, err := Load(writeConfig(t, `protected-ips: [bad-address]
 rules:
   brute-force:
@@ -337,6 +361,7 @@ func TestLoadNamedRules(t *testing.T) {
 
 	t.Run("loads independent named rules and longest observation window", func(t *testing.T) {
 		t.Parallel()
+
 		cfg, err := Load(writeConfig(t, `
 rules:
   brute-force:
@@ -369,7 +394,9 @@ rules:
 
 	t.Run("rejects singular rule configuration", func(t *testing.T) {
 		t.Parallel()
+
 		_, err := Load(writeConfig(t, "rule: {}\n"))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -387,6 +414,7 @@ rules:
       window: 1m
     ban: 15m
 `))
+
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
 
@@ -410,6 +438,7 @@ rules:
 
 	t.Run("rejects an explicitly empty rules map", func(t *testing.T) {
 		t.Parallel()
+
 		cfg, err := Load(writeConfig(t, "rules: {}\n"))
 		require.NoError(t, err)
 		require.Error(t, cfg.Validate())

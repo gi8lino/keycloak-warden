@@ -30,6 +30,7 @@ func TestBulkBanListing(t *testing.T) {
 		// Insert out of IP order so the listing order must be enforced by SQL.
 		third, err := bans.ApplyManualBan(ctx, store, "203.0.113.30", now.Add(time.Hour), "third", now, []string{"zeta", "alpha"})
 		require.NoError(t, err)
+
 		first, err := bans.ApplyManualBan(ctx, store, "203.0.113.10", now.Add(time.Hour), "first", now, []string{"zeta", "alpha"})
 		require.NoError(t, err)
 
@@ -37,9 +38,11 @@ func TestBulkBanListing(t *testing.T) {
 		event.User.IP = "203.0.113.20"
 		_, err = processor.Process(ctx, event, func() time.Time { return now })
 		require.NoError(t, err)
+
 		event.ID = "bulk-second"
 		_, err = processor.Process(ctx, event, func() time.Time { return now })
 		require.NoError(t, err)
+
 		second, err := bans.ApplyManualBan(ctx, store, "203.0.113.20", now.Add(time.Hour), "second", now, []string{"zeta", "alpha"})
 		require.NoError(t, err)
 
@@ -53,6 +56,7 @@ func TestBulkBanListing(t *testing.T) {
 		assert.Equal(t, model.SourceAutomatic, views[1].Sources[0].Kind)
 		assert.Equal(t, model.SourceManual, views[1].Sources[1].Kind)
 		assert.Equal(t, "second", views[1].Sources[1].Reason)
+
 		for _, view := range views {
 			require.Len(t, view.Deliveries, 2)
 			assert.Equal(t, "alpha", view.Deliveries[0].Destination)
@@ -64,6 +68,7 @@ func TestBulkBanListing(t *testing.T) {
 		// A release must not appear in the bulk list or leak its deliveries.
 		_, err = bans.ReleaseAllSources(ctx, store, second.Decision.ID, now.Add(time.Second), []string{"zeta", "alpha"})
 		require.NoError(t, err)
+
 		remaining, err := store.ListActive(ctx, now.Add(time.Second))
 		require.NoError(t, err)
 		require.Len(t, remaining, 2)
@@ -93,6 +98,7 @@ func assertCorruptedBanRow(t *testing.T, update string) {
 	// SQLite permits values that violate the column's integer affinity.
 	db, err := sql.Open("sqlite", path)
 	require.NoError(t, err)
+
 	_, err = db.ExecContext(ctx, update, created.Decision.IP)
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
@@ -102,10 +108,12 @@ func assertCorruptedBanRow(t *testing.T, update string) {
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
 
 	list, err := store.ListActive(ctx, now)
+
 	require.Error(t, err)
 	assert.Nil(t, list, "must not return a partial active-ban list")
 
 	_, err = store.GetDecision(ctx, created.Decision.ID, now)
+
 	require.Error(t, err, "must not return an incomplete ban record")
 }
 

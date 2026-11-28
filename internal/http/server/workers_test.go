@@ -27,6 +27,7 @@ func (s testWorkerStatus) Snapshot(context.Context) (model.Workers, error) {
 	if s.err != nil {
 		return model.Workers{}, s.err
 	}
+
 	return model.Workers{
 		Enforcement: model.EnforcementWorker{
 			RuntimeStatus: model.RuntimeStatus{

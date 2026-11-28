@@ -64,6 +64,7 @@ func TestWorkersJSON(t *testing.T) {
 		require.NoError(t, err)
 
 		const want = `{"state":"idle","startedAt":"2026-11-25T08:00:00Z","pendingDeliveries":3,"retryingDeliveries":0,"exhaustedDeliveries":0,"activeBans":2}`
+
 		assert.JSONEq(t, want, string(encoded))
 	})
 }

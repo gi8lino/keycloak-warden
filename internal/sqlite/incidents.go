@@ -12,9 +12,11 @@ func (t *transaction) RecordIncident(ctx context.Context, item model.Incident, d
 	if item.BanUntil != nil {
 		banUntil = item.BanUntil.UnixMilli()
 	}
+
 	if item.EffectiveBanUntil != nil {
 		effectiveBanUntil = item.EffectiveBanUntil.UnixMilli()
 	}
+
 	result, err := t.tx.ExecContext(
 		ctx,
 		`
@@ -111,14 +113,17 @@ VALUES (
 	if err != nil {
 		return 0, err
 	}
+
 	id, err := result.LastInsertId()
 	if err != nil {
 		return 0, err
 	}
 
 	item.ID = id
+
 	if err := t.enqueueNotifications(ctx, item, destinations); err != nil {
 		return 0, err
 	}
+
 	return id, nil
 }

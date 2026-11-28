@@ -33,6 +33,7 @@ func TestValid(t *testing.T) {
 
 	now := time.Now()
 	ts := strconv.FormatInt(now.Unix(), 10)
+
 	t.Run("accepts matching signature", func(t *testing.T) {
 		t.Parallel()
 
@@ -70,6 +71,7 @@ func TestFresh(t *testing.T) {
 	t.Parallel()
 
 	now := time.Now()
+
 	t.Run("accepts current timestamp", func(t *testing.T) {
 		t.Parallel()
 

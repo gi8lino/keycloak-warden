@@ -27,11 +27,13 @@ func TestRun(t *testing.T) {
 		var gets atomic.Int32
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, "Bearer admin-secret", r.Header.Get("Authorization"))
+
 			switch r.Method {
 			case http.MethodGet:
 				gets.Add(1)
 
 				assert.Equal(t, "/bans", r.URL.Path)
+
 				_, _ = w.Write([]byte(`[{"decision":{"id":"id-10","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"automatic"}],"deliveries":[]},{"decision":{"id":"id-20","ipAddress":"203.0.113.20","state":"banned"},"sources":[{"kind":"manual"}],"deliveries":[]}]`))
 			case http.MethodDelete:
 				deletedMu.Lock()
@@ -43,6 +45,7 @@ func TestRun(t *testing.T) {
 			}
 		}))
 		defer server.Close()
+
 		var buf bytes.Buffer
 		err := run(
 			t.Context(),
@@ -53,11 +56,15 @@ func TestRun(t *testing.T) {
 		)
 
 		require.NoError(t, err)
+
 		deletedMu.Lock()
+
 		assert.Equal(t, []string{"/bans/id-10", "/bans/id-20"}, deleted)
+
 		deletedMu.Unlock()
 
 		assert.EqualValues(t, 1, gets.Load())
+
 		var result output.Batch
 		require.NoError(t, yaml.Load(buf.Bytes(), &result))
 		assert.Equal(t, output.OperationUnban, result.Operation)
@@ -83,17 +90,20 @@ func TestRun(t *testing.T) {
 				deletedMu.Lock()
 				deleted = append(deleted, r.URL.Path)
 				deletedMu.Unlock()
+
 				if r.URL.Path == "/bans/id-10" {
 					w.WriteHeader(http.StatusServiceUnavailable)
 					_, _ = w.Write([]byte("provider unavailable"))
 					return
 				}
+
 				_, _ = w.Write([]byte(`{"decision":{"state":"unbanned"},"sources":[],"deliveries":[]}`))
 			default:
 				w.WriteHeader(http.StatusMethodNotAllowed)
 			}
 		}))
 		defer server.Close()
+
 		var buf bytes.Buffer
 		err := run(
 			t.Context(),
@@ -105,11 +115,15 @@ func TestRun(t *testing.T) {
 
 		require.ErrorContains(t, err, "failed 203.0.113.10")
 		assert.ErrorContains(t, err, "provider unavailable")
+
 		deletedMu.Lock()
+
 		assert.Equal(t, []string{"/bans/id-10", "/bans/id-20"}, deleted)
+
 		deletedMu.Unlock()
 
 		assert.EqualValues(t, 1, gets.Load())
+
 		var result output.Batch
 		require.NoError(t, yaml.Load(buf.Bytes(), &result))
 		assert.Equal(t, output.OperationUnban, result.Operation)
@@ -136,6 +150,7 @@ func TestRun(t *testing.T) {
 			}
 		}))
 		defer server.Close()
+
 		var buf bytes.Buffer
 		err := run(
 			t.Context(),
@@ -147,6 +162,7 @@ func TestRun(t *testing.T) {
 
 		require.ErrorContains(t, err, "failed 203.0.113.10: active ban not found")
 		assert.EqualValues(t, 1, deletes.Load())
+
 		var result output.Batch
 		require.NoError(t, yaml.Load(buf.Bytes(), &result))
 		assert.Equal(t, output.OperationUnban, result.Operation)
@@ -161,6 +177,7 @@ func TestRun(t *testing.T) {
 // yamlFormat provides an output format pointer for command tests.
 func yamlFormat() *string {
 	format := output.FormatYAML
+
 	return &format
 }
 
@@ -169,26 +186,33 @@ func TestRunFailures(t *testing.T) {
 
 	t.Run("missing token fails before connecting", func(t *testing.T) {
 		t.Parallel()
+
 		encoded := false
 		err := run(t.Context(), "http://127.0.0.1:8080", "", []string{"203.0.113.10"}, func(any) error {
 			encoded = true
+
 			return nil
 		})
+
 		require.ErrorContains(t, err, "admin-token")
 		assert.False(t, encoded)
 	})
 
 	t.Run("list failure does not encode results", func(t *testing.T) {
 		t.Parallel()
+
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 		}))
 		defer server.Close()
+
 		encoded := false
 		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, func(any) error {
 			encoded = true
+
 			return nil
 		})
+
 		require.ErrorContains(t, err, "list active bans")
 		assert.ErrorContains(t, err, "503")
 		assert.False(t, encoded)
@@ -196,37 +220,46 @@ func TestRunFailures(t *testing.T) {
 
 	t.Run("encoding failure propagates after successful release", func(t *testing.T) {
 		t.Parallel()
+
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodGet {
 				_, _ = w.Write([]byte(`[{"decision":{"id":"one","ipAddress":"203.0.113.10"}}]`))
 				return
 			}
+
 			_, _ = w.Write([]byte(`{"decision":{"id":"one","state":"unbanned"}}`))
 		}))
 		defer server.Close()
+
 		encodeErr := errors.New("cannot write output")
 		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, func(value any) error {
 			batch, ok := value.(output.Batch)
 			require.True(t, ok)
 			assert.Equal(t, 1, batch.Succeeded)
+
 			return encodeErr
 		})
+
 		require.ErrorIs(t, err, encodeErr)
 	})
 
 	t.Run("joins missing decision and encoding failures", func(t *testing.T) {
 		t.Parallel()
+
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte(`[]`))
 		}))
 		defer server.Close()
+
 		encodeErr := errors.New("cannot write output")
 		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, func(value any) error {
 			batch, ok := value.(output.Batch)
 			require.True(t, ok)
 			assert.Equal(t, 1, batch.Failed)
+
 			return encodeErr
 		})
+
 		require.ErrorIs(t, err, encodeErr)
 		assert.ErrorContains(t, err, "active ban not found")
 	})

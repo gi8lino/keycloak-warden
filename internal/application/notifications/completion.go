@@ -43,13 +43,16 @@ func Complete(job Job, deliveryErr error, limit int, now time.Time, delay time.D
 		At:       now,
 		NextAt:   now,
 	}
+
 	if job.Attempts-job.RetryBaseline < limit {
 		result.Attempts++
 		result.Attempted = true
 	}
+
 	if deliveryErr != nil {
 		result.Error = safeError(deliveryErr)
 	}
+
 	switch {
 	case result.Attempted && deliveryErr == nil:
 		result.State = Delivered
@@ -60,7 +63,9 @@ func Complete(job Job, deliveryErr error, limit int, now time.Time, delay time.D
 		result.NextAt = now.Add(delay)
 		return result
 	}
+
 	result.CompletedAt = now
+
 	return result
 }
 
@@ -70,14 +75,17 @@ func safeError(err error) string {
 		if unicode.IsControl(r) {
 			return ' '
 		}
+
 		return r
 	}, err.Error())
 	if strings.TrimSpace(message) == "" {
 		return "delivery failed"
 	}
+
 	runes := []rune(message)
 	if len(runes) > 512 {
 		runes = runes[:512]
 	}
+
 	return string(runes)
 }

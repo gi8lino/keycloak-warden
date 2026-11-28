@@ -34,14 +34,27 @@ func NewRetryService(store RetryStore, targets map[string]Target) *RetryService 
 	for name, target := range targets {
 		identities[name] = target.Identity
 	}
-	return &RetryService{store: store, identities: identities}
+
+	return &RetryService{
+		store:      store,
+		identities: identities,
+	}
 }
 
 // Retry gives one retained exhausted occurrence a fresh attempt budget.
 func (s *RetryService) Retry(ctx context.Context, id int64, actor string, now time.Time) error {
 	actor = strings.TrimSpace(actor)
-	if id < 1 || len(actor) == 0 || len(actor) > 512 || strings.ContainsAny(actor, "\x00\r\n\t") {
+	if !isValidRetryInput(id, actor) {
 		return ErrRetryInvalid
 	}
+
 	return s.store.RetryNotification(ctx, id, actor, s.identities, now)
+}
+
+// isValidRetryInput reports whether the notification ID and actor are valid.
+func isValidRetryInput(id int64, actor string) bool {
+	return id >= 1 &&
+		actor != "" &&
+		len(actor) <= 512 &&
+		!strings.ContainsAny(actor, "\x00\r\n\t")
 }

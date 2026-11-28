@@ -96,6 +96,7 @@ func TestDeliveryStatusSerialization(t *testing.T) {
 
 	t.Run("JSON status and outcome", func(t *testing.T) {
 		t.Parallel()
+
 		input := model.Delivery{
 			Status:   model.DeliveryRetrying,
 			Attempts: []model.DeliveryAttempt{{Outcome: model.AttemptFailed}},
@@ -114,6 +115,7 @@ func TestDeliveryStatusSerialization(t *testing.T) {
 
 	t.Run("YAML status and outcome", func(t *testing.T) {
 		t.Parallel()
+
 		input := model.Delivery{
 			Status:   model.DeliveryDelivered,
 			Attempts: []model.DeliveryAttempt{{Outcome: model.AttemptSucceeded}},

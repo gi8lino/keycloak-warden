@@ -20,6 +20,7 @@ func TestPrune(t *testing.T) {
 
 	t.Run("retains at least one day of failures", func(t *testing.T) {
 		t.Parallel()
+
 		store, processor := openStore(t, filepath.Join(t.TempDir(), "state.db"))
 		t.Cleanup(func() { assert.NoError(t, store.Close()) })
 		now := time.Now().UTC().Truncate(time.Millisecond)
@@ -35,6 +36,7 @@ func TestPrune(t *testing.T) {
 			_, err := processor.Process(t.Context(), failed(observation.id), func() time.Time { return observation.at })
 			require.NoError(t, err)
 		}
+
 		require.NoError(t, store.Prune(t.Context(), now.Add(-24*time.Hour), now.Add(-24*time.Hour)))
 
 		err := store.TransactObservation(t.Context(), func(tx ingestion.Transaction) error {
@@ -61,7 +63,9 @@ func TestPrune(t *testing.T) {
 					IP:   "203.0.113.1",
 				},
 			}, now))
+
 			assert.Equal(t, 1, count)
+
 			return err
 		})
 		require.NoError(t, err)
@@ -69,6 +73,7 @@ func TestPrune(t *testing.T) {
 
 	t.Run("long detection window controls retention", func(t *testing.T) {
 		t.Parallel()
+
 		rule := detection.Rule{
 			Name: "brute-force",
 			Selector: detection.Selector{
@@ -89,6 +94,7 @@ func TestPrune(t *testing.T) {
 		t.Cleanup(func() { assert.NoError(t, store.Close()) })
 		processor, err := ingestion.New(store, []detection.Rule{rule}, nil, bans.Policy{})
 		require.NoError(t, err)
+
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		for _, observation := range []struct {
 			// id identifies the persisted decision or observation.
@@ -102,6 +108,7 @@ func TestPrune(t *testing.T) {
 			_, err := processor.Process(t.Context(), failed(observation.id), func() time.Time { return observation.at })
 			require.NoError(t, err)
 		}
+
 		require.NoError(t, store.Prune(t.Context(), now.Add(-48*time.Hour), now.Add(-48*time.Hour)))
 
 		err = store.TransactObservation(t.Context(), func(tx ingestion.Transaction) error {
@@ -128,7 +135,9 @@ func TestPrune(t *testing.T) {
 					IP:   "203.0.113.1",
 				},
 			}, now))
+
 			assert.Equal(t, 1, count)
+
 			return err
 		})
 		require.NoError(t, err)

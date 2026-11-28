@@ -25,6 +25,7 @@ func (s *Store) ConfigureDestinations(ctx context.Context, enforcementIdentities
 	if err := reconcile(attemptReconciler{tx: tx}); err != nil {
 		return err
 	}
+
 	return tx.Commit()
 }
 

@@ -14,6 +14,7 @@ func (p AttemptLimit) Validate() error {
 	if p < 1 {
 		return errors.New("max-attempts must be at least 1")
 	}
+
 	return nil
 }
 
@@ -22,5 +23,6 @@ func (p AttemptLimit) AfterFailure(completed int64) model.DeliveryStatus {
 	if completed >= int64(p) {
 		return model.DeliveryExhausted
 	}
+
 	return model.DeliveryRetrying
 }

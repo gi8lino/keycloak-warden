@@ -68,7 +68,9 @@ ON CONFLICT DO NOTHING
 	if err != nil {
 		return false, err
 	}
+
 	count, err := result.RowsAffected()
+
 	return count > 0, err
 }
 
@@ -86,5 +88,6 @@ WHERE ip = ?
 	if err == nil {
 		t.changed = true
 	}
+
 	return err
 }

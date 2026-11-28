@@ -94,6 +94,7 @@ func TestReconcileAttemptLimit(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, job)
 		require.NoError(t, store.Finish(ctx, *job, errors.New("unavailable"), 3, now, retry.DefaultRetryPolicy().NextDelay(job.PreviousDelay)))
+
 		_, err = bans.ApplyManualBan(ctx, store, "192.0.2.12", now.Add(2*time.Hour), "extended", now, []string{"webhook.receiver"})
 		require.NoError(t, err)
 
@@ -160,6 +161,7 @@ func TestReconcileAttemptLimit(t *testing.T) {
 		assert.Empty(t, view.DeliveryHistory[0].Attempts)
 
 		err = store.ReconcileAttemptLimit(ctx, "webhook.receiver", 0)
+
 		require.ErrorContains(t, err, "max-attempts")
 	})
 
@@ -192,6 +194,7 @@ func TestDeliveryStatusConstraint(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	_, err = db.ExecContext(t.Context(), "UPDATE delivery_history SET status = ? WHERE ip = ?", "unknown", created.Decision.IP)
+
 	require.Error(t, err)
 
 	record, err := store.GetDecision(t.Context(), created.Decision.ID, now)

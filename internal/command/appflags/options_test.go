@@ -21,6 +21,7 @@ func TestClientOptions(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, "/bans", r.URL.Path)
+
 			_, _ = io.WriteString(w, "[] ")
 		}))
 		t.Cleanup(server.Close)
@@ -42,6 +43,7 @@ func TestClientOptions(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = api.List(t.Context())
+
 		require.ErrorContains(t, err, "application response exceeds 2 bytes")
 	})
 }

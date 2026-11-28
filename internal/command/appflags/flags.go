@@ -89,6 +89,7 @@ func RegisterAdmin(cmd *tinyflags.Command, server *ServerFlags) AdminFlags {
 	}
 
 	cmd.Validate(func() error { return validateAdminURL(flags.ApplicationURL, server) })
+
 	return flags
 }
 

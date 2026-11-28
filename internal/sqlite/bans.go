@@ -25,6 +25,7 @@ func (s *Store) ListActive(ctx context.Context, now time.Time) ([]model.Record, 
 	if err != nil {
 		return nil, err
 	}
+
 	return list, tx.Commit()
 }
 
@@ -41,6 +42,7 @@ func listBans(ctx context.Context, tx *sql.Tx, now time.Time) ([]model.Record, e
 	if err := appendActiveDeliveries(ctx, tx, list, byIP, now); err != nil {
 		return nil, err
 	}
+
 	return list, nil
 }
 
@@ -89,10 +91,12 @@ ORDER BY ip
 			_ = rows.Close()
 			return nil, nil, err
 		}
+
 		record.Decision.ExpiresAt = time.UnixMilli(expires).UTC()
 		byIP[record.Decision.IP] = len(list)
 		list = append(list, record)
 	}
+
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
 		return nil, nil, err
@@ -100,6 +104,7 @@ ORDER BY ip
 	if err := rows.Close(); err != nil {
 		return nil, nil, err
 	}
+
 	return list, byIP, nil
 }
 
@@ -142,13 +147,16 @@ ORDER BY s.ip, s.kind
 			_ = rows.Close()
 			return err
 		}
+
 		source.ExpiresAt = time.UnixMilli(expires).UTC()
 		list[byIP[ip]].Sources = append(list[byIP[ip]].Sources, source)
 	}
+
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
 		return err
 	}
+
 	return rows.Close()
 }
 
@@ -184,12 +192,15 @@ ORDER BY q.ip, q.destination
 			_ = rows.Close()
 			return err
 		}
+
 		list[byIP[ip]].Deliveries = append(list[byIP[ip]].Deliveries, ack)
 	}
+
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
 		return err
 	}
+
 	return rows.Close()
 }
 
@@ -199,6 +210,7 @@ func (s *Store) GetDecision(ctx context.Context, id string, now time.Time) (mode
 	if err != nil {
 		return model.Record{}, err
 	}
+
 	return s.GetDecisionPage(ctx, id, now, bounds)
 }
 
@@ -214,22 +226,28 @@ func (s *Store) GetDecisionPage(
 		return model.Record{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+
 	record, err := readBan(ctx, tx, id, now)
 	if err != nil {
 		return model.Record{}, err
 	}
+
 	if page.ThroughRevision == 0 {
 		page.ThroughRevision = record.Decision.Revision
 	}
+
 	var hasMore bool
 	record.DeliveryHistory, hasMore, err = readDeliveryHistory(ctx, tx, record.Decision.IP, page)
 	if err != nil {
 		return model.Record{}, err
 	}
+
 	record.HistoryPage = page.Number
+
 	if hasMore {
 		record.HistoryNextPage = page.Number + 1
 	}
+
 	return record, tx.Commit()
 }
 

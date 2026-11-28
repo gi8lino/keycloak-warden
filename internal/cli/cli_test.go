@@ -34,6 +34,7 @@ func TestRun(t *testing.T) {
 		var stderr bytes.Buffer
 
 		err := Run(t.Context(), nil, "test", io.Discard, &stderr)
+
 		require.ErrorContains(t, err, "requires a subcommand")
 		assert.Contains(t, stderr.String(), "serve")
 		assert.Contains(t, stderr.String(), "ban")
@@ -133,6 +134,7 @@ func TestRun(t *testing.T) {
 			[]byte("listen-address: 127.0.0.1:8081\nrules:\n  brute-force:\n    selector:\n      kind: user\n      events: [LOGIN_ERROR]\n    aggregation:\n      group-by: ip\n      threshold: 2\n      window: 1m\n    actions:\n      ban: 15m\n"),
 			0o600,
 		))
+
 		var stderr bytes.Buffer
 		err := Run(t.Context(), []string{
 			"serve",
@@ -149,6 +151,7 @@ func TestRun(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "warden.yaml")
 
 		require.NoError(t, os.WriteFile(path, []byte("rules:\n  brute-force:\n    selector:\n      kind: user\n      events: [LOGIN_ERROR]\n    aggregation:\n      group-by: ip\n      threshold: 2\n      window: 1m\n    actions:\n      ban: 15m\n"), 0o600))
+
 		var stderr bytes.Buffer
 		err := Run(t.Context(), []string{
 			"serve",
@@ -222,6 +225,7 @@ func TestRun(t *testing.T) {
 			_, _ = w.Write([]byte(`{"decision":{"id":"stable","ipAddress":"203.0.113.10"},"sources":[],"deliveries":[]}`))
 		}))
 		defer server.Close()
+
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{
 			"ban", "203.0.113.10",
@@ -233,6 +237,7 @@ func TestRun(t *testing.T) {
 		}, "test", &stdout, &stderr)
 
 		require.NoError(t, err, stderr.String())
+
 		var result struct {
 			// Operation identifies the requested administrative action.
 			Operation output.Operation `json:"operation"`
@@ -272,9 +277,11 @@ func TestRun(t *testing.T) {
 				_, _ = w.Write([]byte(`[{"decision":{"id":"stable","ipAddress":"203.0.113.10"},"sources":[],"deliveries":[]}]`))
 				return
 			}
+
 			_, _ = w.Write([]byte(`{"decision":{"id":"stable","ipAddress":"203.0.113.10","state":"unbanned"},"sources":[],"deliveries":[]}`))
 		}))
 		defer server.Close()
+
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{
 			"--output", "yaml",
@@ -284,6 +291,7 @@ func TestRun(t *testing.T) {
 		}, "test", &stdout, &stderr)
 
 		require.NoError(t, err, stderr.String())
+
 		var result struct {
 			// Operation identifies the requested administrative action.
 			Operation output.Operation `yaml:"operation"`
@@ -378,6 +386,7 @@ func TestRun(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 		}))
 		defer server.Close()
+
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{
 			"ban", "203.0.113.10", "not-an-ip",
@@ -401,6 +410,7 @@ func TestRun(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 		}))
 		defer server.Close()
+
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{
 			"unban", "203.0.113.10", "not-an-ip",
@@ -427,12 +437,14 @@ func TestRun(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
+
 			receivedMu.Lock()
 			received = append(received, payload.IP)
 			receivedMu.Unlock()
 			_, _ = w.Write([]byte(`{"decision":{"id":"stable"},"sources":[],"deliveries":[]}`))
 		}))
 		defer server.Close()
+
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{
 			"ban", "::ffff:203.0.113.10", "203.0.113.10", "203.0.113.20",
@@ -443,8 +455,11 @@ func TestRun(t *testing.T) {
 		}, "test", &stdout, &stderr)
 
 		require.NoError(t, err, stderr.String())
+
 		receivedMu.Lock()
+
 		assert.Equal(t, []string{"203.0.113.10", "203.0.113.20"}, received)
+
 		receivedMu.Unlock()
 
 		assert.Equal(t, "Banned 203.0.113.10\nBanned 203.0.113.20\n", stdout.String())
@@ -462,12 +477,14 @@ func TestRun(t *testing.T) {
 				deletes.Add(1)
 
 				assert.Equal(t, "/bans/stable", r.URL.Path)
+
 				_, _ = w.Write([]byte(`{"decision":{"state":"unbanned"},"sources":[],"deliveries":[]}`))
 			default:
 				w.WriteHeader(http.StatusMethodNotAllowed)
 			}
 		}))
 		defer server.Close()
+
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{
 			"unban", "::ffff:203.0.113.10", "203.0.113.10",
@@ -550,6 +567,7 @@ func TestRun(t *testing.T) {
 // adminReadServer simulates the authenticated administrative read endpoints.
 func adminReadServer(t *testing.T) *httptest.Server {
 	t.Helper()
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer admin-secret" {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -559,6 +577,7 @@ func adminReadServer(t *testing.T) *httptest.Server {
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
+
 		switch r.URL.Path {
 		case "/bans/id-one":
 			_, _ = w.Write([]byte(`{"decision":{"id":"id-one","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"manual","reason":"incident one"}],"deliveries":[]}`))
@@ -572,6 +591,7 @@ func adminReadServer(t *testing.T) *httptest.Server {
 		}
 	}))
 	t.Cleanup(server.Close)
+
 	return server
 }
 
@@ -585,6 +605,7 @@ func TestInspectMultiple(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{"inspect", "id-two", "id-one", "--application-url", server.URL, "--admin-token", "admin-secret"}, "test", &stdout, &stderr)
 		require.NoError(t, err, stderr.String())
+
 		var views []model.Record
 		require.NoError(t, yaml.Load(stdout.Bytes(), &views))
 		require.Len(t, views, 2)
@@ -601,6 +622,7 @@ func TestInspectMultiple(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{"inspect", "id-one", "--application-url", server.URL, "--admin-token", "admin-secret", "--output", "json"}, "test", &stdout, &stderr)
 		require.NoError(t, err, stderr.String())
+
 		var views []model.Record
 		require.NoError(t, json.Unmarshal(stdout.Bytes(), &views))
 		require.Len(t, views, 1)
@@ -617,6 +639,7 @@ func TestInspectMultiple(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{"--output", "json", "inspect", "id-two", "id-one", "--application-url", server.URL, "--admin-token", "admin-secret"}, "test", &stdout, &stderr)
 		require.NoError(t, err, stderr.String())
+
 		var views []model.Record
 		require.NoError(t, json.Unmarshal(stdout.Bytes(), &views))
 		require.Len(t, views, 2)
@@ -632,6 +655,7 @@ func TestInspectMultiple(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{"inspect", "id-one", "id-two", "--application-url", server.URL, "--admin-token", "admin-secret", "--output", "yaml"}, "test", &stdout, &stderr)
 		require.NoError(t, err, stderr.String())
+
 		var views []model.Record
 		require.NoError(t, yaml.Load(stdout.Bytes(), &views))
 		require.Len(t, views, 2)
@@ -645,6 +669,7 @@ func TestInspectMultiple(t *testing.T) {
 		server := adminReadServer(t)
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{"inspect", "id-one", "missing-id", "--application-url", server.URL, "--admin-token", "admin-secret", "--output", "json"}, "test", &stdout, &stderr)
+
 		require.ErrorContains(t, err, "missing-id")
 		assert.Empty(t, stdout.String())
 	})
@@ -655,6 +680,7 @@ func TestInspectMultiple(t *testing.T) {
 		server := adminReadServer(t)
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{"inspect", "id-one", "--application-url", server.URL}, "test", &stdout, &stderr)
+
 		require.ErrorContains(t, err, "admin-token")
 		assert.Empty(t, stdout.String())
 	})
@@ -664,6 +690,7 @@ func TestInspectMultiple(t *testing.T) {
 
 		var stderr bytes.Buffer
 		err := Run(t.Context(), []string{"inspect", "id-one", "--database", "warden.db"}, "test", io.Discard, &stderr)
+
 		require.Error(t, err)
 		assert.Contains(t, stderr.String(), "database")
 	})
@@ -674,10 +701,12 @@ func TestListActiveHTTP(t *testing.T) {
 
 	t.Run("retrieves active bans with authenticated GET", func(t *testing.T) {
 		t.Parallel()
+
 		server := adminReadServer(t)
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{"list-active", "--application-url", server.URL, "--admin-token", "admin-secret", "-o", "json"}, "test", &stdout, &stderr)
 		require.NoError(t, err, stderr.String())
+
 		var views []model.Record
 		require.NoError(t, json.Unmarshal(stdout.Bytes(), &views))
 		require.Len(t, views, 1)
@@ -687,17 +716,21 @@ func TestListActiveHTTP(t *testing.T) {
 
 	t.Run("unauthenticated requests fail without output", func(t *testing.T) {
 		t.Parallel()
+
 		server := adminReadServer(t)
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{"list-active", "--application-url", server.URL, "--admin-token", "wrong"}, "test", &stdout, &stderr)
+
 		require.ErrorContains(t, err, "401")
 		assert.Empty(t, stdout.String())
 	})
 
 	t.Run("database flag is no longer accepted", func(t *testing.T) {
 		t.Parallel()
+
 		var stderr bytes.Buffer
 		err := Run(t.Context(), []string{"list-active", "--database", "warden.db"}, "test", io.Discard, &stderr)
+
 		require.Error(t, err)
 		assert.Contains(t, stderr.String(), "database")
 	})
@@ -708,6 +741,7 @@ func TestMaintenanceCommand(t *testing.T) {
 
 	t.Run("root help lists maintenance", func(t *testing.T) {
 		t.Parallel()
+
 		var stdout bytes.Buffer
 		require.NoError(t, Run(t.Context(), []string{"--help"}, "test", &stdout, io.Discard))
 		assert.Contains(t, stdout.String(), "maintenance")
@@ -715,8 +749,10 @@ func TestMaintenanceCommand(t *testing.T) {
 
 	t.Run("requires an explicit maintenance subcommand", func(t *testing.T) {
 		t.Parallel()
+
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{"maintenance"}, "test", &stdout, &stderr)
+
 		require.Error(t, err)
 		assert.Contains(t, stderr.String(), "status")
 		assert.Contains(t, stderr.String(), "prune")
@@ -725,6 +761,7 @@ func TestMaintenanceCommand(t *testing.T) {
 
 	t.Run("status help displays admin flags", func(t *testing.T) {
 		t.Parallel()
+
 		var stdout bytes.Buffer
 		require.NoError(t, Run(t.Context(), []string{"maintenance", "status", "--help"}, "test", &stdout, io.Discard))
 		assert.Contains(t, stdout.String(), "--admin-token")
@@ -734,10 +771,12 @@ func TestMaintenanceCommand(t *testing.T) {
 
 	t.Run("status encodes API response as JSON", func(t *testing.T) {
 		t.Parallel()
+
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, http.MethodGet, r.Method)
 			assert.Equal(t, "/maintenance", r.URL.Path)
 			assert.Equal(t, "Bearer admin-secret", r.Header.Get("Authorization"))
+
 			_, _ = w.Write([]byte(`{"prune":{},"optimize":{},"pruneInterval":"1h0m0s","optimizeInterval":"24h0m0s"}`))
 		}))
 		defer server.Close()
@@ -863,6 +902,7 @@ func TestAdminClientFlags(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, "/maintenance", r.URL.Path)
+
 			_, _ = io.WriteString(w, `{"prune":{},"optimize":{}}`)
 		}))
 		t.Cleanup(server.Close)
@@ -884,6 +924,7 @@ func TestAdminClientFlags(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, http.MethodPost, r.Method)
+
 			_, _ = io.WriteString(w, `{"decision":{"id":"one"},"sources":[],"deliveries":[]}`)
 		}))
 		t.Cleanup(server.Close)
@@ -905,6 +946,7 @@ func TestAdminClientFlags(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, http.MethodGet, r.Method)
+
 			_, _ = io.WriteString(w, "[]")
 		}))
 		t.Cleanup(server.Close)
@@ -924,6 +966,7 @@ func TestAdminClientFlags(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, "/bans/one", r.URL.Path)
+
 			_, _ = io.WriteString(w, `{"decision":{"id":"one"},"sources":[],"deliveries":[]}`)
 		}))
 		t.Cleanup(server.Close)
@@ -990,8 +1033,10 @@ func TestQuietOutput(t *testing.T) {
 
 	t.Run("quiet and output are mutually exclusive", func(t *testing.T) {
 		t.Parallel()
+
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{"ban", "203.0.113.10", "--duration=1h", "--reason=test", "--output=json", "-q"}, "test", &stdout, &stderr)
+
 		require.Error(t, err)
 		assert.Contains(t, stderr.String(), "output-mode")
 		assert.Empty(t, stdout.String())
@@ -999,12 +1044,14 @@ func TestQuietOutput(t *testing.T) {
 
 	t.Run("quiet suppresses successful output", func(t *testing.T) {
 		t.Parallel()
+
 		var requests atomic.Int32
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requests.Add(1)
 			_, _ = w.Write([]byte(`{"decision":{"id":"one"}}`))
 		}))
 		defer server.Close()
+
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{"ban", "203.0.113.10", "--duration=1h", "--reason=test", "-q", "--application-url", server.URL, "--admin-token=test"}, "test", &stdout, &stderr)
 		require.NoError(t, err)
@@ -1015,12 +1062,15 @@ func TestQuietOutput(t *testing.T) {
 
 	t.Run("quiet retains errors and failure result", func(t *testing.T) {
 		t.Parallel()
+
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 		}))
 		defer server.Close()
+
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{"ban", "203.0.113.10", "--duration=1h", "--reason=test", "--quiet", "--application-url", server.URL, "--admin-token=test"}, "test", &stdout, &stderr)
+
 		require.Error(t, err)
 		assert.Empty(t, stdout.String())
 		assert.Contains(t, stderr.String(), "503")

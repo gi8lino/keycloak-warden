@@ -74,20 +74,26 @@ type Runner struct {
 }
 
 // Start launches the notification worker; close it before closing the store.
-func Start(parent context.Context, queue Queue, targets map[string]Target, policy retry.RetryPolicy, logger *slog.Logger) *Runner {
+func Start(
+	parent context.Context,
+	queue Queue,
+	targets map[string]Target,
+	policy retry.RetryPolicy,
+	logger *slog.Logger,
+) *Runner {
 	ctx, cancel := context.WithCancel(parent)
 	runner := &Runner{
 		cancel:    cancel,
 		done:      make(chan struct{}),
 		startedAt: time.Now().UTC(),
 	}
-	if logger == nil {
-		logger = slog.Default()
-	}
+
 	go func() {
 		defer close(runner.done)
+
 		run(ctx, queue, targets, policy, logger, &runner.processing)
 	}()
+
 	return runner
 }
 
@@ -101,7 +107,14 @@ func (r *Runner) Close() {
 }
 
 // run processes ready jobs and otherwise waits for new work or a persisted deadline.
-func run(ctx context.Context, queue Queue, targets map[string]Target, policy retry.RetryPolicy, logger *slog.Logger, processing *atomic.Bool) {
+func run(
+	ctx context.Context,
+	queue Queue,
+	targets map[string]Target,
+	policy retry.RetryPolicy,
+	logger *slog.Logger,
+	processing *atomic.Bool,
+) {
 	for ctx.Err() == nil {
 		processing.Store(true)
 		job, err := queue.NextNotification(ctx, time.Now())
@@ -117,10 +130,13 @@ func run(ctx context.Context, queue Queue, targets map[string]Target, policy ret
 		if err == nil {
 			deadline, err = queue.NextNotificationDeadline(ctx)
 		}
+
 		processing.Store(false)
+
 		if ctx.Err() != nil {
 			return
 		}
+
 		if err != nil {
 			logger.Error("notification queue unavailable", "event", "notification_queue_error", "error", err)
 			waitUntil(ctx, nil, time.Now().Add(storageRetry))
@@ -138,11 +154,13 @@ func waitUntil(ctx context.Context, changes <-chan struct{}, deadline time.Time)
 		case <-ctx.Done():
 		case <-changes:
 		}
+
 		return
 	}
 
 	timer := time.NewTimer(time.Until(deadline))
 	defer timer.Stop()
+
 	select {
 	case <-ctx.Done():
 	case <-changes:
@@ -156,19 +174,24 @@ func deliver(ctx context.Context, queue Queue, targets map[string]Target, policy
 	if !ok {
 		return errors.New("queued notification destination unavailable")
 	}
+
 	var sendErr error
 	if job.Attempts-job.RetryBaseline < target.MaxAttempts {
 		sendErr = target.Provider.Deliver(ctx, job.Incident)
 	} else {
 		sendErr = errors.New("notification attempt budget exhausted")
 	}
+
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+
 	completion := Complete(job, sendErr, target.MaxAttempts, time.Now(), policy.NextDelay(job.Delay))
+
 	if err := queue.FinishNotification(ctx, job, completion); err != nil {
 		return err
 	}
+
 	if sendErr != nil {
 		logger.Warn("notification delivery failed",
 			"event", "notification_failed",
@@ -185,5 +208,6 @@ func deliver(ctx context.Context, queue Queue, targets map[string]Target, policy
 			"destination", job.Destination,
 		)
 	}
+
 	return nil
 }

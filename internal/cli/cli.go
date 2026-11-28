@@ -69,6 +69,7 @@ func Run(ctx context.Context, args []string, version string, stdout, stderr io.W
 			return err
 		}
 	}
+
 	if err := runner.Run(ctx); err != nil {
 		fmt.Fprintln(stderr, err) // nolint:errcheck
 		return err

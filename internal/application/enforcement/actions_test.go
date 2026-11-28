@@ -32,6 +32,7 @@ func (q *blockingExpirer) Expire(ctx context.Context, _ time.Time) ([]model.Deci
 	close(q.started)
 	<-ctx.Done()
 	close(q.stopped)
+
 	return nil, ctx.Err()
 }
 
@@ -45,27 +46,34 @@ func TestStart(t *testing.T) {
 		q := &scriptedQueue{}
 		runner := Start(t.Context(), q, expirer, nil, retry.DefaultRetryPolicy(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 		defer func() { require.NoError(t, runner.Close()) }()
+
 		select {
 		case <-expirer.started:
 		case <-time.After(3 * time.Second):
 			require.FailNow(t, "worker did not start maintenance")
 		}
+
 		var closes sync.WaitGroup
 		closeErrors := make(chan error, 2)
 		for range 2 {
 			closes.Go(func() { closeErrors <- runner.Close() })
 		}
+
 		closes.Wait()
 		close(closeErrors)
+
 		for err := range closeErrors {
 			require.NoError(t, err)
 		}
+
 		require.NoError(t, runner.Wait())
+
 		select {
 		case <-runner.Done():
 		default:
 			require.FailNow(t, "Done did not close after Close returned")
 		}
+
 		select {
 		case <-expirer.stopped:
 		default:
@@ -84,9 +92,11 @@ func TestRunnerWait(t *testing.T) {
 		q := &scriptedQueue{}
 		runner := Start(t.Context(), q, expirer, nil, retry.DefaultRetryPolicy(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 		defer func() { require.NoError(t, runner.Close()) }()
+
 		<-expirer.started
 		waitResult := make(chan error, 1)
 		go func() { waitResult <- runner.Wait() }()
+
 		select {
 		case <-runner.Done():
 			require.FailNow(t, "worker exited without cancellation")
@@ -94,6 +104,7 @@ func TestRunnerWait(t *testing.T) {
 			require.FailNow(t, "Wait returned before worker stopped", "returned error: %v", err)
 		default:
 		}
+
 		require.NoError(t, runner.Close())
 		require.NoError(t, <-waitResult)
 	})
@@ -106,6 +117,7 @@ func TestRunnerWait(t *testing.T) {
 		runner := &Runner{done: finished}
 		runner.err = terminalErr
 		close(finished)
+
 		require.ErrorIs(t, runner.Wait(), terminalErr)
 		require.ErrorIs(t, runner.Wait(), terminalErr)
 	})
@@ -138,6 +150,7 @@ func (q *scriptedQueue) NextDeadline(context.Context) (time.Time, error) {
 	if cycle > len(q.deadlines) {
 		return time.Time{}, nil
 	}
+
 	return q.deadlines[cycle-1], nil
 }
 
@@ -151,6 +164,7 @@ type scriptedExpirer struct {
 func (e *scriptedExpirer) Expire(context.Context, time.Time) ([]model.Decision, error) {
 	released := e.expired
 	e.expired = nil
+
 	return released, nil
 }
 
@@ -159,8 +173,10 @@ func (q *scriptedQueue) Next(context.Context, time.Time) (*Job, error) {
 	if len(q.jobs) == 0 {
 		return nil, nil
 	}
+
 	job := q.jobs[0]
 	q.jobs = q.jobs[1:]
+
 	return job, nil
 }
 
@@ -168,9 +184,11 @@ func (q *scriptedQueue) Next(context.Context, time.Time) (*Job, error) {
 func (q *scriptedQueue) Finish(_ context.Context, job Job, deliveryErr error, limit AttemptLimit, _ time.Time, delay time.Duration) error {
 	q.delays = append(q.delays, delay)
 	q.limits = append(q.limits, int(limit))
+
 	if deliveryErr == nil {
 		q.finished = append(q.finished, job)
 	}
+
 	return nil
 }
 
@@ -183,6 +201,7 @@ type acceptProvider struct {
 // Deliver records delivery and accepts the decision.
 func (p *acceptProvider) Deliver(context.Context, model.Decision) error {
 	p.applied++
+
 	return nil
 }
 
@@ -243,17 +262,24 @@ func TestWorkerWakeups(t *testing.T) {
 		q := &scriptedQueue{changes: make(chan struct{}, 1), deadlines: []time.Time{{}, time.Now().Add(11 * time.Minute)}}
 		r := Start(t.Context(), q, &scriptedExpirer{}, nil, retry.DefaultRetryPolicy(), slog.Default())
 		defer func() { require.NoError(t, r.Close()) }()
+
 		synctest.Wait()
+
 		require.Equal(t, 1, int(q.cycles.Load()))
+
 		time.Sleep(10 * time.Minute)
 		synctest.Wait()
+
 		require.Equal(t, 1, int(q.cycles.Load()))
 
 		q.changes <- struct{}{}
 		synctest.Wait()
+
 		require.Equal(t, 2, int(q.cycles.Load()))
+
 		time.Sleep(time.Minute)
 		synctest.Wait()
+
 		require.Equal(t, 3, int(q.cycles.Load()))
 	})
 }
@@ -264,6 +290,7 @@ func TestWaitUntilNoDeadline(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
+
 		changes := make(chan struct{}, 1)
 		done := make(chan struct{})
 		go func() {
@@ -271,13 +298,16 @@ func TestWaitUntilNoDeadline(t *testing.T) {
 			close(done)
 		}()
 		synctest.Wait()
+
 		select {
 		case <-done:
 			require.FailNow(t, "idle worker did not wait")
 		default:
 		}
+
 		changes <- struct{}{}
 		synctest.Wait()
+
 		select {
 		case <-done:
 		default:

@@ -51,6 +51,7 @@ func newApplication(config Config) http.Handler {
 			middleware.AuthenticateAdmin(config.AdminToken)),
 		)
 	}
+
 	if config.AdminToken != "" && config.Operations != nil {
 		guard := middleware.AuthenticateAdmin(config.AdminToken)
 		mux.Handle("GET /deliveries/health", httpkitmiddleware.Chain(
@@ -66,6 +67,7 @@ func newApplication(config Config) http.Handler {
 			guard,
 		))
 	}
+
 	if config.AdminToken != "" && config.Notifications != nil {
 		guard := middleware.AuthenticateAdmin(config.AdminToken)
 		mux.Handle("GET /notifications", httpkitmiddleware.Chain(
@@ -76,6 +78,7 @@ func newApplication(config Config) http.Handler {
 			guard,
 		))
 	}
+
 	if config.AdminToken != "" && config.NotificationRetry != nil {
 		mux.Handle("POST /notifications/{id}/retry", httpkitmiddleware.Chain(
 			endpoint.RetryNotification(config.NotificationRetry, config.Logger),

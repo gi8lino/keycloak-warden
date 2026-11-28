@@ -31,6 +31,7 @@ func (r *recordingReconciler) ReconcileAttemptLimit(_ context.Context, name stri
 	if name == r.failOn {
 		return errors.New("database unavailable")
 	}
+
 	return nil
 }
 

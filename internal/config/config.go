@@ -62,20 +62,25 @@ func (cfg Config) Validate() error {
 	if err := cfg.Rules.Validate(); err != nil {
 		return fmt.Errorf("detection rules: %w", err)
 	}
+
 	if _, err := bans.NewProtection(cfg.ProtectedIPs); err != nil {
 		return err
 	}
+
 	if err := cfg.Enforcements.Validate(); err != nil {
 		return err
 	}
+
 	return cfg.Notifications.Validate(cfg.Rules)
 }
 
 // ObservationWindow returns the longest configured counting window.
 func (cfg Config) ObservationWindow() time.Duration {
 	var window time.Duration
+
 	for _, rule := range cfg.Rules {
 		window = max(window, rule.Aggregation.Window)
 	}
+
 	return window
 }

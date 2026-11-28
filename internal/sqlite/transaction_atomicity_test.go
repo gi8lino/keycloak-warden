@@ -21,6 +21,7 @@ func openAtomicityStore(t *testing.T) *Store {
 	store, err := Open(filepath.Join(t.TempDir(), "warden.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
+
 	return store
 }
 
@@ -43,6 +44,7 @@ END
 	require.NoError(t, err)
 
 	_, err = bans.ApplyManualBan(ctx, store, ip, now.Add(time.Hour), "investigation", now, []string{"edge"})
+
 	require.ErrorContains(t, err, "injected reconciliation failure")
 
 	var decisionsCount, sourcesCount, deliveriesCount int
@@ -52,6 +54,7 @@ END
 	assert.Zero(t, decisionsCount)
 	assert.Zero(t, sourcesCount)
 	assert.Zero(t, deliveriesCount)
+
 	select {
 	case <-store.Changes():
 		require.FailNow(t, "failed transaction must not notify the delivery worker")
@@ -60,9 +63,11 @@ END
 
 	_, err = store.db.Exec("DROP TRIGGER reject_reconciliation")
 	require.NoError(t, err)
+
 	created, err := bans.ApplyManualBan(ctx, store, ip, now.Add(time.Hour), "investigation", now, []string{"edge"})
 	require.NoError(t, err)
 	assert.Equal(t, model.DecisionBanned, created.Decision.State)
+
 	job, err := store.Next(ctx, now)
 	require.NoError(t, err)
 	require.NotNil(t, job)
@@ -77,6 +82,7 @@ func TestReleaseAllSourcesRollback(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	created, err := bans.ApplyManualBan(ctx, store, "203.0.113.42", now.Add(time.Hour), "investigation", now, []string{"edge"})
 	require.NoError(t, err)
+
 	before, err := store.GetDecision(ctx, created.Decision.ID, now)
 	require.NoError(t, err)
 	<-store.Changes()
@@ -90,16 +96,19 @@ END
 	require.NoError(t, err)
 
 	_, err = bans.ReleaseAllSources(ctx, store, created.Decision.ID, now.Add(time.Second), []string{"edge"})
+
 	require.ErrorContains(t, err, "injected release failure")
 
 	unchanged, err := store.GetDecision(ctx, created.Decision.ID, now)
 	require.NoError(t, err)
 	assert.Equal(t, before, unchanged)
+
 	var generation int64
 	require.NoError(t, store.db.QueryRowContext(ctx,
 		"SELECT failure_generation FROM decisions WHERE ip = ?", created.Decision.IP,
 	).Scan(&generation))
 	assert.Zero(t, generation, "rollback must restore the previous observation generation")
+
 	select {
 	case <-store.Changes():
 		require.FailNow(t, "failed release must not notify the delivery worker")
@@ -108,6 +117,7 @@ END
 
 	_, err = store.db.Exec("DROP TRIGGER reject_release")
 	require.NoError(t, err)
+
 	released, err := bans.ReleaseAllSources(ctx, store, created.Decision.ID, now.Add(time.Second), []string{"edge"})
 	require.NoError(t, err)
 	assert.Equal(t, model.DecisionUnbanned, released.Decision.State)
@@ -125,8 +135,10 @@ func TestMaintainRollbackAcrossAddresses(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	first, err := bans.ApplyManualBan(ctx, store, "203.0.113.51", now.Add(10*time.Second), "first", now, []string{"edge"})
 	require.NoError(t, err)
+
 	second, err := bans.ApplyManualBan(ctx, store, "203.0.113.52", now.Add(10*time.Second), "second", now, []string{"edge"})
 	require.NoError(t, err)
+
 	remaining, err := bans.ApplyManualBan(ctx, store, "203.0.113.53", now.Add(time.Hour), "longer", now, []string{"edge"})
 	require.NoError(t, err)
 
@@ -140,7 +152,9 @@ END
 	require.NoError(t, err)
 
 	_, err = bans.ExpireSources(ctx, store, now.Add(10*time.Second), []string{"edge"})
+
 	require.ErrorContains(t, err, "injected expiry failure")
+
 	for _, original := range []model.Decision{first.Decision, second.Decision} {
 		recorded, readErr := store.GetDecision(ctx, original.ID, now)
 		require.NoError(t, readErr)
@@ -150,13 +164,16 @@ END
 
 	_, err = store.db.Exec("DROP TRIGGER reject_second_expiry")
 	require.NoError(t, err)
+
 	released, err := bans.ExpireSources(ctx, store, now.Add(10*time.Second), []string{"edge"})
 	require.NoError(t, err)
 	require.Len(t, released, 2)
 	assert.ElementsMatch(t, []string{first.Decision.ID, second.Decision.ID}, []string{released[0].ID, released[1].ID})
+
 	for _, decision := range released {
 		assert.Equal(t, model.DecisionUnbanned, decision.State)
 	}
+
 	current, err := store.GetDecision(ctx, remaining.Decision.ID, now.Add(10*time.Second))
 	require.NoError(t, err)
 	assert.Equal(t, remaining.Decision, current.Decision)
@@ -173,6 +190,7 @@ func TestFinishRollback(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		created, err := bans.ApplyManualBan(ctx, store, "203.0.113.61", now.Add(time.Hour), "incident", now, []string{"edge"})
 		require.NoError(t, err)
+
 		job, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, job)
@@ -190,6 +208,7 @@ END
 		require.NoError(t, err)
 		require.Len(t, current.Deliveries, 1)
 		assert.Zero(t, current.Deliveries[0].Revision)
+
 		pending, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, pending)
@@ -198,6 +217,7 @@ END
 		_, err = store.db.Exec("DROP TRIGGER reject_acknowledgement")
 		require.NoError(t, err)
 		require.NoError(t, store.Finish(ctx, *job, nil, retry.DefaultMaxAttempts, now, 0))
+
 		pending, err = store.Next(ctx, now)
 		require.NoError(t, err)
 		assert.Nil(t, pending)
@@ -211,6 +231,7 @@ END
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		_, err := bans.ApplyManualBan(ctx, store, "203.0.113.62", now.Add(time.Hour), "incident", now, []string{"edge"})
 		require.NoError(t, err)
+
 		job, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, job)
@@ -229,6 +250,7 @@ END
 			"SELECT COUNT(*) FROM destination_backoff WHERE destination = ?", job.Destination,
 		).Scan(&backoffs))
 		assert.Zero(t, backoffs, "failed retry must not leave a destination-wide pause")
+
 		pending, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, pending)
@@ -236,9 +258,11 @@ END
 		_, err = store.db.Exec("DROP TRIGGER reject_retry")
 		require.NoError(t, err)
 		require.NoError(t, store.Finish(ctx, *job, errors.New("provider failure"), retry.DefaultMaxAttempts, now, retry.DefaultRetryPolicy().NextDelay(job.PreviousDelay)))
+
 		pending, err = store.Next(ctx, now)
 		require.NoError(t, err)
 		assert.Nil(t, pending)
+
 		pending, err = store.Next(ctx, now.Add(10*time.Second))
 		require.NoError(t, err)
 		require.NotNil(t, pending)

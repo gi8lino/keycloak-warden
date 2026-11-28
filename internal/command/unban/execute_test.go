@@ -21,6 +21,7 @@ func TestExecute(t *testing.T) {
 
 		client, err := client.New("http://127.0.0.1:8080", "admin-secret")
 		require.NoError(t, err)
+
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 

@@ -47,6 +47,7 @@ func Destinations(targets config.Enforcements) (destinations map[string]enforcem
 		if err != nil {
 			return nil, nil, fmt.Errorf("target %q: %w", "webhook."+name, err)
 		}
+
 		destinations["webhook."+name] = enforcement.Target{
 			Provider:    provider,
 			Identity:    webhookIdentity(provider),
@@ -59,6 +60,7 @@ func Destinations(targets config.Enforcements) (destinations map[string]enforcem
 		if err != nil {
 			return nil, nil, fmt.Errorf("target %q: %w", "cloudflare."+name, err)
 		}
+
 		destinations["cloudflare."+name] = enforcement.Target{
 			Provider:    provider,
 			Identity:    fingerprint(provider.RulesURL),
@@ -89,6 +91,7 @@ func effectiveMaxAttempts(override *int, fallback int) int {
 	if override != nil {
 		return *override
 	}
+
 	return fallback
 }
 
@@ -117,7 +120,12 @@ func decisionSamples() []model.Decision {
 }
 
 // buildWebhook resolves shared endpoint settings and validates representative payloads.
-func buildWebhook[T any](target config.WebhookTarget, client *http.Client, registry *resolver.Registry, samples ...T) (webhook.Provider[T], error) {
+func buildWebhook[T any](
+	target config.WebhookTarget,
+	client *http.Client,
+	registry *resolver.Registry,
+	samples ...T,
+) (webhook.Provider[T], error) {
 	endpoint, err := resolveWebhookURL(registry, target.URL)
 	if err != nil {
 		return webhook.Provider[T]{}, err
@@ -144,6 +152,7 @@ func buildWebhook[T any](target config.WebhookTarget, client *http.Client, regis
 		if err != nil {
 			return webhook.Provider[T]{}, fmt.Errorf("response: %w", err)
 		}
+
 		responseRule = &rule
 	}
 
@@ -152,23 +161,28 @@ func buildWebhook[T any](target config.WebhookTarget, client *http.Client, regis
 		Template:     bodyTemplate,
 		TemplateVars: vars,
 	}
+
 	if err := provider.ValidatePayloads(samples...); err != nil {
 		return webhook.Provider[T]{}, fmt.Errorf("body-template: %w", err)
 	}
+
 	return provider, nil
 }
 
 // resolveTemplateVars resolves only the variables explicitly configured for this destination.
 func resolveTemplateVars(registry *resolver.Registry, configured map[string]string) (map[string]string, error) {
 	vars := make(map[string]string, len(configured))
+
 	for _, name := range slices.Sorted(maps.Keys(configured)) {
 		if strings.TrimSpace(name) == "" {
 			return nil, errors.New("template-vars: variable name must not be blank")
 		}
+
 		value, err := registry.ResolveVariable(configured[name])
 		if err != nil {
 			return nil, fmt.Errorf("template-vars %q: %w", name, err)
 		}
+
 		vars[name] = value
 	}
 
@@ -291,12 +305,14 @@ func validZoneID(value string) bool {
 	}
 
 	_, err := hex.DecodeString(value)
+
 	return err == nil
 }
 
 // fingerprint avoids persisting secret-bearing webhook URLs.
 func fingerprint(endpoint string) string {
 	sum := sha256.Sum256([]byte(endpoint))
+
 	return hex.EncodeToString(sum[:])
 }
 
@@ -304,5 +320,6 @@ func fingerprint(endpoint string) string {
 func webhookIdentity[T any](provider webhook.Provider[T]) string {
 	// Encoding a map of strings is deterministic and cannot fail.
 	encoded, _ := json.Marshal(provider.TemplateVars)
+
 	return fingerprint(provider.Target.URL + "\x00" + string(encoded))
 }

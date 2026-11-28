@@ -18,6 +18,7 @@ func (c *Client) ListNotifications(ctx context.Context, beforeID int64) (model.N
 	}
 
 	path := "/notifications"
+
 	if beforeID > 0 {
 		path += "?before-id=" + strconv.FormatInt(beforeID, 10)
 	}
@@ -53,5 +54,6 @@ func (c *Client) RetryNotification(ctx context.Context, id int64, request model.
 	}
 
 	var result model.RetryResponse
+
 	return c.do(ctx, http.MethodPost, "/notifications/"+strconv.FormatInt(id, 10)+"/retry", request, &result)
 }

@@ -34,6 +34,7 @@ func (s *Store) ReconcileAttemptLimit(ctx context.Context, name string, limit en
 	if err := reconcileAttemptLimit(ctx, tx, name, limit); err != nil {
 		return err
 	}
+
 	return tx.Commit()
 }
 
@@ -42,6 +43,7 @@ func reconcileAttemptLimit(ctx context.Context, tx *sql.Tx, name string, limit e
 	if err := limit.Validate(); err != nil {
 		return err
 	}
+
 	rows, err := tx.QueryContext(
 		ctx,
 		`
@@ -81,12 +83,14 @@ GROUP BY h.ip, h.revision
 			_ = rows.Close()
 			return err
 		}
+
 		updates = append(updates, attemptStatusUpdate{
 			ip:       ip,
 			revision: revision,
 			status:   limit.AfterFailure(completed),
 		})
 	}
+
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
 		return err
@@ -113,6 +117,7 @@ WHERE ip = ?
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -162,5 +167,6 @@ WHERE ip = ?
 		name,
 		model.DeliveryRetrying,
 	)
+
 	return err
 }

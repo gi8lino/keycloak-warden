@@ -25,6 +25,7 @@ func TestRun(t *testing.T) {
 			assert.Equal(t, http.MethodGet, r.Method)
 			assert.Equal(t, "/maintenance", r.URL.Path)
 			assert.Equal(t, "Bearer admin-secret", r.Header.Get("Authorization"))
+
 			_, _ = w.Write([]byte(`{"prune":{"running":false},"optimize":{},"pruneInterval":"1h0m0s","optimizeInterval":"24h0m0s"}`))
 		}))
 		defer server.Close()
@@ -35,6 +36,7 @@ func TestRun(t *testing.T) {
 			var ok bool
 			value, ok = result.(model.Maintenance)
 			require.True(t, ok)
+
 			return nil
 		}))
 		assert.Equal(t, "1h0m0s", value.PruneInterval)
@@ -48,6 +50,7 @@ func TestRun(t *testing.T) {
 			assert.Equal(t, http.MethodPost, r.Method)
 			assert.Equal(t, "/maintenance/prune", r.URL.Path)
 			assert.Empty(t, r.Header.Get("Content-Type"))
+
 			_, _ = w.Write([]byte(`{"prune":{"lastSuccessAt":"2026-11-11T16:00:00Z"},"optimize":{},"pruneInterval":"1h0m0s","optimizeInterval":"24h0m0s"}`))
 		}))
 		defer server.Close()
@@ -65,6 +68,7 @@ func TestRun(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, http.MethodPost, r.Method)
 			assert.Equal(t, "/maintenance/optimize", r.URL.Path)
+
 			_, _ = w.Write([]byte(`{"prune":{},"optimize":{},"pruneInterval":"1h0m0s","optimizeInterval":"24h0m0s"}`))
 		}))
 		defer server.Close()
@@ -83,6 +87,7 @@ func TestRun(t *testing.T) {
 		called := false
 		err := Run(t.Context(), "http://127.0.0.1:8080", "", ActionStatus, func(any) error {
 			called = true
+
 			return nil
 		})
 
@@ -102,6 +107,7 @@ func TestRun(t *testing.T) {
 		encoded := false
 		err := Run(t.Context(), server.URL, "admin-secret", ActionOptimize, func(any) error {
 			encoded = true
+
 			return nil
 		})
 
@@ -128,6 +134,7 @@ func TestRun(t *testing.T) {
 
 		err := Run(t.Context(), "http://127.0.0.1:8080", "admin-secret", "vacuum", func(any) error {
 			require.FailNow(t, "must not encode an unsupported operation")
+
 			return nil
 		})
 
@@ -142,6 +149,7 @@ func TestRun(t *testing.T) {
 
 		err := Run(ctx, "http://127.0.0.1:8080", "admin-secret", ActionStatus, func(any) error {
 			require.FailNow(t, "must not encode canceled request")
+
 			return nil
 		})
 

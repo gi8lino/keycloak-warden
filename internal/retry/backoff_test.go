@@ -13,26 +13,31 @@ func TestRetryPolicyNextDelay(t *testing.T) {
 
 	t.Run("starts at ten seconds", func(t *testing.T) {
 		t.Parallel()
+
 		assert.Equal(t, 10*time.Second, DefaultRetryPolicy().NextDelay(0))
 	})
 
 	t.Run("doubles the previous delay", func(t *testing.T) {
 		t.Parallel()
+
 		assert.Equal(t, 20*time.Second, DefaultRetryPolicy().NextDelay(10*time.Second))
 	})
 
 	t.Run("keeps the minimum for small values", func(t *testing.T) {
 		t.Parallel()
+
 		assert.Equal(t, 10*time.Second, DefaultRetryPolicy().NextDelay(time.Second))
 	})
 
 	t.Run("caps at five minutes", func(t *testing.T) {
 		t.Parallel()
+
 		assert.Equal(t, 5*time.Minute, DefaultRetryPolicy().NextDelay(3*time.Minute))
 	})
 
 	t.Run("does not double at the cap", func(t *testing.T) {
 		t.Parallel()
+
 		assert.Equal(t, 5*time.Minute, DefaultRetryPolicy().NextDelay(5*time.Minute))
 	})
 }
@@ -61,6 +66,7 @@ func TestRetryPolicyValidate(t *testing.T) {
 
 		policy := DefaultRetryPolicy()
 		policy.InitialDelay = 0
+
 		require.ErrorContains(t, policy.Validate(), "retry-initial-delay")
 	})
 
@@ -69,6 +75,7 @@ func TestRetryPolicyValidate(t *testing.T) {
 
 		policy := DefaultRetryPolicy()
 		policy.InitialDelay = -time.Second
+
 		require.ErrorContains(t, policy.Validate(), "retry-initial-delay")
 	})
 
@@ -93,6 +100,7 @@ func TestRetryPolicyValidate(t *testing.T) {
 
 		policy := DefaultRetryPolicy()
 		policy.MaxDelay = 0
+
 		require.ErrorContains(t, policy.Validate(), "retry-max-delay")
 	})
 
@@ -101,6 +109,7 @@ func TestRetryPolicyValidate(t *testing.T) {
 
 		policy := DefaultRetryPolicy()
 		policy.MaxDelay = -time.Second
+
 		require.ErrorContains(t, policy.Validate(), "retry-max-delay")
 	})
 
@@ -158,6 +167,7 @@ func TestRetryPolicyCustomDelays(t *testing.T) {
 			InitialDelay: time.Second,
 			MaxDelay:     time.Second,
 		}
+
 		assert.Equal(t, time.Second, fixed.NextDelay(time.Second))
 	})
 
@@ -179,6 +189,7 @@ func TestRetryPolicyCustomDelays(t *testing.T) {
 			InitialDelay: time.Millisecond,
 			MaxDelay:     5 * time.Millisecond,
 		}
+
 		assert.Equal(t, 4*time.Millisecond, odd.NextDelay(2*time.Millisecond))
 	})
 }

@@ -36,6 +36,7 @@ type policyTx struct {
 // EnsureDecision records that reconciliation requested a stable decision identity.
 func (p *policyTx) EnsureDecision(context.Context, string) error {
 	p.ensured = true
+
 	return nil
 }
 
@@ -48,6 +49,7 @@ func (p *policyTx) Source(context.Context, string, model.SourceKind) (model.Sour
 func (p *policyTx) PutSource(_ context.Context, _ string, source model.Source) error {
 	p.written = source
 	p.currentSources = []model.Source{source}
+
 	return nil
 }
 
@@ -66,6 +68,7 @@ func (p *policyTx) SaveDecision(_ context.Context, _, next model.Decision, _ []m
 	p.saved = next
 	p.savedChanged = changed
 	p.savedTargets = append([]string(nil), targets...)
+
 	return nil
 }
 
@@ -146,6 +149,7 @@ func TestReconcileDecisionTransaction(t *testing.T) {
 
 		expected := previous
 		expected.ExpiresAt = previous.ExpiresAt.UTC()
+
 		assert.Equal(t, expected, next)
 		assert.False(t, tx.savedChanged)
 	})
@@ -159,6 +163,7 @@ func (p *policyTx) DecisionByID(context.Context, string) (model.Decision, error)
 // DeleteSources clears all reasons inside the test transaction.
 func (p *policyTx) DeleteSources(context.Context, string) error {
 	p.currentSources = nil
+
 	return nil
 }
 

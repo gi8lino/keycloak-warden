@@ -22,6 +22,7 @@ func NewPrinter(format *string, quiet *bool, writer io.Writer) Encoder {
 		}
 
 		fallback := FormatYAML
+
 		return encode(&fallback, writer, value)
 	}
 }
@@ -46,5 +47,6 @@ func writeConfirmation(writer io.Writer, batch Batch) error {
 			return err
 		}
 	}
+
 	return nil
 }

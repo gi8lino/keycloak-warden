@@ -30,6 +30,7 @@ func TestFinishIgnoresStaleDeliveryFailure(t *testing.T) {
 
 	first, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(time.Hour), "investigation", now, []string{"edge"})
 	require.NoError(t, err)
+
 	job, err := store.Next(ctx, now)
 	require.NoError(t, err)
 	require.NotNil(t, job)
@@ -42,13 +43,16 @@ func TestFinishIgnoresStaleDeliveryFailure(t *testing.T) {
 
 	// A failed attempt against revision 1 must not postpone revision 2.
 	require.NoError(t, store.Finish(ctx, *job, errors.New("provider failure"), retry.DefaultMaxAttempts, now, retry.DefaultRetryPolicy().NextDelay(job.PreviousDelay)))
+
 	pending, err := store.Next(ctx, now)
 	require.NoError(t, err)
 	require.NotNil(t, pending)
 	assert.Equal(t, second.Decision, pending.Decision)
+
 	record, err := store.GetDecision(ctx, first.Decision.ID, now)
 	require.NoError(t, err)
 	require.Len(t, record.DeliveryHistory, 2)
+
 	old := record.DeliveryHistory[1]
 	assert.Equal(t, model.DeliverySuperseded, old.Status)
 	assert.Equal(t, second.Decision.Revision, old.SupersededByRevision)
@@ -59,22 +63,27 @@ func TestFinishIgnoresStaleDeliveryFailure(t *testing.T) {
 
 func TestDeliveryAttemptsSurviveRetryAndRestart(t *testing.T) {
 	t.Parallel()
+
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "history.db")
 	store, _ := openStore(t, path, "slack")
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	record, err := bans.ApplyManualBan(ctx, store, "192.0.2.5", now.Add(time.Hour), "test", now, []string{"slack"})
 	require.NoError(t, err)
+
 	job, err := store.Next(ctx, now)
 	require.NoError(t, err)
 	require.NotNil(t, job)
 	require.NoError(t, store.Finish(ctx, *job, errors.New("not_authed"), retry.DefaultMaxAttempts, now, retry.DefaultRetryPolicy().NextDelay(job.PreviousDelay)))
+
 	retryView, err := store.GetDecision(ctx, record.Decision.ID, now)
 	require.NoError(t, err)
 	require.Len(t, retryView.DeliveryHistory, 1)
+
 	delivery := retryView.DeliveryHistory[0]
 	assert.Equal(t, model.DeliveryRetrying, delivery.Status)
 	require.NotNil(t, delivery.NextAttemptAt)
+
 	next := *delivery.NextAttemptAt
 	require.NoError(t, store.Finish(ctx, *job, nil, retry.DefaultMaxAttempts, next, 0))
 	require.NoError(t, store.Close())
@@ -84,6 +93,7 @@ func TestDeliveryAttemptsSurviveRetryAndRestart(t *testing.T) {
 	result, err := reopened.GetDecision(ctx, record.Decision.ID, next)
 	require.NoError(t, err)
 	require.Len(t, result.DeliveryHistory, 1)
+
 	delivery = result.DeliveryHistory[0]
 	assert.Equal(t, model.DeliveryDelivered, delivery.Status)
 	assert.Equal(t, model.DecisionBanned, delivery.DesiredState)
@@ -114,11 +124,13 @@ func TestFinishRetryDelay(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		_, err = bans.ApplyManualBan(ctx, store, "203.0.113.91", now.Add(time.Hour), "incident", now, []string{"edge"})
 		require.NoError(t, err)
+
 		job, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, job)
 
 		err = store.Finish(ctx, *job, errors.New("failure"), retry.DefaultMaxAttempts, now, 0)
+
 		require.ErrorContains(t, err, "retry delay")
 
 		var attempts int
@@ -139,6 +151,7 @@ func TestFinishRetryDelay(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		_, err = bans.ApplyManualBan(ctx, store, "203.0.113.92", now.Add(time.Hour), "incident", now, []string{"edge"})
 		require.NoError(t, err)
+
 		job, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, job)
@@ -152,6 +165,7 @@ func TestFinishRetryDelay(t *testing.T) {
 		).Scan(&millis, &retryAt))
 		assert.Equal(t, delay.Milliseconds(), millis)
 		assert.Equal(t, now.Add(delay).UnixMilli(), retryAt)
+
 		next, err := store.Next(ctx, now.Add(delay))
 		require.NoError(t, err)
 		require.NotNil(t, next)
@@ -169,8 +183,10 @@ func TestDestinationBackoff(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	_, err := processDecision(processor, ctx, failed("one"), now)
 	require.NoError(t, err)
+
 	_, err = processDecision(processor, ctx, failed("two"), now)
 	require.NoError(t, err)
+
 	job, err := store.Next(ctx, now)
 	require.NoError(t, err)
 	require.NotNil(t, job)
@@ -183,7 +199,9 @@ func TestDestinationBackoff(t *testing.T) {
 		_, err = processDecision(processor, ctx, event, now)
 		require.NoError(t, err)
 	}
+
 	require.NoError(t, store.Close())
+
 	store, _ = openStore(t, path, "edge")
 	require.NoError(t, store.ReconcileAttemptLimit(ctx, "edge", 10))
 
@@ -191,18 +209,23 @@ func TestDestinationBackoff(t *testing.T) {
 		due := now.Add(time.Duration(seconds) * time.Second)
 		_, err = bans.ExpireSources(ctx, store, due.Add(-time.Millisecond), []string{"edge"})
 		require.NoError(t, err)
+
 		pending, err := store.Next(ctx, due.Add(-time.Millisecond))
 		require.NoError(t, err)
 		require.Nil(t, pending)
+
 		now = due
 		job, err = store.Next(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, job)
+
 		if seconds == 10 {
 			assert.Equal(t, "203.0.113.2", job.Decision.IP)
 		}
+
 		require.NoError(t, store.Finish(ctx, *job, errors.New("provider failure"), 10, now, retry.DefaultRetryPolicy().NextDelay(job.PreviousDelay)))
 	}
+
 	now = now.Add(5 * time.Minute)
 	job, err = store.Next(ctx, now)
 	require.NoError(t, err)
@@ -215,6 +238,7 @@ func TestDestinationBackoff(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, job)
 	require.NoError(t, store.Finish(ctx, *job, errors.New("provider failure"), 10, now, retry.DefaultRetryPolicy().NextDelay(job.PreviousDelay)))
+
 	pending, err := store.Next(ctx, now.Add(10*time.Second))
 	require.NoError(t, err)
 	require.NotNil(t, pending)
@@ -230,8 +254,10 @@ func TestWorkerSchedule(t *testing.T) {
 		now := time.Now()
 		store, processor := openStore(t, filepath.Join(t.TempDir(), "state.db"), "receiver")
 		defer store.Close() //nolint:errcheck
+
 		_, err := processDecision(processor, ctx, failed("one"), now)
 		require.NoError(t, err)
+
 		rollback := errors.New("rollback")
 		err = store.TransactObservation(ctx, func(tx ingestion.Transaction) error {
 			err := bans.ExtendSource(ctx, tx, "203.0.113.2", model.Source{
@@ -240,17 +266,23 @@ func TestWorkerSchedule(t *testing.T) {
 			if err == nil {
 				_, _, err = bans.ReconcileDecision(ctx, tx, "203.0.113.2", now, []string{"receiver"})
 			}
+
 			require.NoError(t, err)
+
 			return rollback
 		})
+
 		require.ErrorIs(t, err, rollback)
+
 		select {
 		case <-store.Changes():
 			require.FailNow(t, "unexpected wake before decision commit")
 		default:
 		}
+
 		_, err = processDecision(processor, ctx, failed("two"), now)
 		require.NoError(t, err)
+
 		select {
 		case <-store.Changes():
 		default:
@@ -267,26 +299,33 @@ func TestWorkerSchedule(t *testing.T) {
 		store, _ := openStore(t, path, "receiver")
 		_, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(8*time.Second), "test", now, []string{"receiver"})
 		require.NoError(t, err)
+
 		job, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, job)
 		require.NoError(t, store.Finish(ctx, *job, errors.New("provider failure"), retry.DefaultMaxAttempts, now, retry.DefaultRetryPolicy().NextDelay(job.PreviousDelay)))
 		require.NoError(t, store.Close())
+
 		store, _ = openStore(t, path, "receiver")
 		defer store.Close() //nolint:errcheck
+
 		due, err := store.NextDeadline(ctx)
 		require.NoError(t, err)
 		require.True(t, now.Add(8*time.Second).Equal(due))
+
 		_, err = bans.ExpireSources(ctx, store, due, []string{"receiver"})
 		require.NoError(t, err)
+
 		due, err = store.NextDeadline(ctx)
 		require.NoError(t, err)
 		require.True(t, now.Add(10*time.Second).Equal(due))
+
 		job, err = store.Next(ctx, due)
 		require.NoError(t, err)
 		require.NotNil(t, job)
 		assert.Equal(t, model.DecisionUnbanned, job.Decision.State)
 		require.NoError(t, store.Finish(ctx, *job, nil, retry.DefaultMaxAttempts, due, 0))
+
 		due, err = store.NextDeadline(ctx)
 		require.NoError(t, err)
 		assert.True(t, due.IsZero())
@@ -295,32 +334,39 @@ func TestWorkerSchedule(t *testing.T) {
 
 func TestAttemptBudget(t *testing.T) {
 	t.Parallel()
+
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "budget.db")
 	store, _ := openStore(t, path, "receiver")
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	record, err := bans.ApplyManualBan(ctx, store, "192.0.2.1", now.Add(time.Hour), "test", now, []string{"receiver"})
 	require.NoError(t, err)
+
 	for range 3 {
 		job, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, job)
 		require.NoError(t, store.Finish(ctx, *job, errors.New("unavailable"), retry.DefaultMaxAttempts, now, retry.DefaultRetryPolicy().NextDelay(job.PreviousDelay)))
+
 		now = now.Add(time.Minute)
 	}
+
 	require.NoError(t, store.Close())
 
 	store, _ = openStore(t, path, "receiver")
 	job, err := store.Next(ctx, now)
 	require.NoError(t, err)
 	assert.Nil(t, job)
+
 	inspected, err := store.GetDecision(ctx, record.Decision.ID, now)
 	require.NoError(t, err)
 	require.Len(t, inspected.DeliveryHistory, 1)
+
 	delivery := inspected.DeliveryHistory[0]
 	assert.Equal(t, model.DeliveryExhausted, delivery.Status)
 	assert.Nil(t, delivery.NextAttemptAt)
 	assert.Len(t, delivery.Attempts, 3)
+
 	due, err := store.NextDeadline(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, record.Decision.ExpiresAt, due.UTC())
@@ -329,12 +375,15 @@ func TestAttemptBudget(t *testing.T) {
 	store, _ = openStore(t, path, "receiver")
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	require.NoError(t, store.ReconcileAttemptLimit(ctx, "receiver", 4))
+
 	job, err = store.Next(ctx, now)
 	require.NoError(t, err)
 	require.NotNil(t, job)
 	require.NoError(t, store.Finish(ctx, *job, errors.New("still unavailable"), 4, now, retry.DefaultRetryPolicy().NextDelay(job.PreviousDelay)))
+
 	_, err = bans.ReleaseAllSources(ctx, store, record.Decision.ID, now, []string{"receiver"})
 	require.NoError(t, err)
+
 	job, err = store.Next(ctx, now.Add(5*time.Minute))
 	require.NoError(t, err)
 	require.NotNil(t, job)
@@ -353,6 +402,7 @@ func TestFinishIgnoresStaleDeliverySuccess(t *testing.T) {
 
 	first, err := bans.ApplyManualBan(ctx, store, "203.0.113.67", now.Add(time.Hour), "initial", now, []string{"edge"})
 	require.NoError(t, err)
+
 	job, err := store.Next(ctx, now)
 	require.NoError(t, err)
 	require.NotNil(t, job)
@@ -389,6 +439,7 @@ func TestRapidBanReleaseBanWithInflightDelivery(t *testing.T) {
 
 	first, err := bans.ApplyManualBan(ctx, store, "203.0.113.68", now.Add(time.Hour), "initial", now, []string{"edge"})
 	require.NoError(t, err)
+
 	inFlight, err := store.Next(ctx, now)
 	require.NoError(t, err)
 	require.NotNil(t, inFlight)
@@ -433,6 +484,7 @@ func TestDeliveryHistoryPaging(t *testing.T) {
 	for i := 1; i <= 20; i++ {
 		ban, err := bans.ApplyManualBan(ctx, store, "203.0.113.69", now.Add(time.Duration(i)*time.Hour), "extended", now, []string{"edge", "notifications"})
 		require.NoError(t, err)
+
 		id = ban.Decision.ID
 	}
 
@@ -452,6 +504,7 @@ func TestDeliveryHistoryPaging(t *testing.T) {
 
 	_, err = bans.ApplyManualBan(ctx, store, "203.0.113.69", now.Add(21*time.Hour), "new revision between pages", now, []string{"edge", "notifications"})
 	require.NoError(t, err)
+
 	second, err := store.GetDecisionPage(ctx, id, now, testHistoryPage(t, 2, first.Decision.Revision))
 	require.NoError(t, err)
 	assert.Equal(t, 3, second.HistoryNextPage)
@@ -461,10 +514,13 @@ func TestDeliveryHistoryPaging(t *testing.T) {
 	for _, page := range []model.Record{first, second, third} {
 		for _, item := range page.DeliveryHistory {
 			key := fmt.Sprintf("%d/%s", item.Revision, item.Destination)
+
 			assert.False(t, seen[key], "history must not repeat entries across pages")
+
 			seen[key] = true
 		}
 	}
+
 	assert.Len(t, seen, 40)
 
 	beyond, err := store.GetDecisionPage(ctx, id, now, testHistoryPage(t, 100, 0))
@@ -486,6 +542,7 @@ func TestDeliveryAttemptHistoryBounded(t *testing.T) {
 
 	record, err := bans.ApplyManualBan(ctx, store, "203.0.113.70", now.Add(time.Hour), "incident", now, []string{"edge"})
 	require.NoError(t, err)
+
 	job, err := store.Next(ctx, now)
 	require.NoError(t, err)
 	require.NotNil(t, job)
@@ -506,7 +563,9 @@ func TestDeliveryAttemptHistoryBounded(t *testing.T) {
 // testHistoryPage constructs application-validated bounds for storage tests.
 func testHistoryPage(t *testing.T, number int, throughRevision int64) bans.HistoryPage {
 	t.Helper()
+
 	page, err := bans.NewHistoryPage(number, throughRevision)
 	require.NoError(t, err)
+
 	return page
 }

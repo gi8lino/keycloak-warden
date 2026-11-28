@@ -59,6 +59,7 @@ LIMIT ? OFFSET ?
 	if err != nil {
 		return result, err
 	}
+
 	for rows.Next() {
 		var item model.Revision
 		var expires, changed int64
@@ -80,17 +81,22 @@ LIMIT ? OFFSET ?
 			result.NextPage = bounds.Page + 1
 			break
 		}
+
 		item.ExpiresAt = time.UnixMilli(expires).UTC()
 		item.ChangedAt = time.UnixMilli(changed).UTC()
+
 		if err := json.Unmarshal([]byte(sources), &item.Sources); err != nil {
 			_ = rows.Close()
 			return result, err
 		}
+
 		if item.Sources == nil {
 			item.Sources = []model.Source{}
 		}
+
 		result.Items = append(result.Items, item)
 	}
+
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
 		return result, err
@@ -98,6 +104,7 @@ LIMIT ? OFFSET ?
 	if err := rows.Close(); err != nil {
 		return result, err
 	}
+
 	return result, tx.Commit()
 }
 
@@ -170,6 +177,7 @@ LIMIT ? OFFSET ?
 	if err != nil {
 		return result, err
 	}
+
 	for rows.Next() {
 		var item model.DeliveryOverview
 		var changed, last, next sql.NullInt64
@@ -195,16 +203,21 @@ LIMIT ? OFFSET ?
 			result.NextPage = bounds.Page + 1
 			break
 		}
+
 		item.ChangedAt = optionalTime(changed)
 		item.LastAttemptAt = optionalTime(last)
+
 		if next.Valid && next.Int64 > 0 {
 			item.NextAttemptAt = optionalTime(next)
 		}
+
 		if diagnostic.Valid {
 			item.LastError = diagnostic.String
 		}
+
 		result.Items = append(result.Items, item)
 	}
+
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
 		return result, err
@@ -212,5 +225,6 @@ LIMIT ? OFFSET ?
 	if err := rows.Close(); err != nil {
 		return result, err
 	}
+
 	return result, tx.Commit()
 }

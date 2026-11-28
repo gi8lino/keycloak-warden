@@ -11,6 +11,7 @@ import (
 func (t *transaction) CountMatches(ctx context.Context, criteria detection.MatchQuery) (count int, err error) {
 	query, args := matchQuery(criteria)
 	err = t.tx.QueryRowContext(ctx, query, args...).Scan(&count)
+
 	return count, err
 }
 
@@ -22,7 +23,9 @@ func matchQuery(criteria detection.MatchQuery) (string, []any) {
 		if len(values) == 0 {
 			return
 		}
+
 		where = append(where, column+" IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(values)), ", ")+")")
+
 		for _, value := range values {
 			args = append(args, value)
 		}
@@ -30,9 +33,11 @@ func matchQuery(criteria detection.MatchQuery) (string, []any) {
 	appendSelector("event_type", criteria.Events)
 	appendSelector("operation_type", criteria.Operations)
 	appendSelector("resource_type", criteria.Resources)
+
 	if criteria.SuccessOnly {
 		where = append(where, "event_error = ''")
 	}
+
 	key, realm := criteria.Key, criteria.IdentityRealm
 	switch criteria.GroupBy {
 	case detection.GroupUser:
@@ -45,9 +50,11 @@ func matchQuery(criteria detection.MatchQuery) (string, []any) {
 		where = append(where, "ip = ?")
 		args = append(args, key)
 	}
+
 	if criteria.EligibleOnly {
 		where = append(where, "ban_eligible = 1")
 	}
+
 	if criteria.CurrentGeneration {
 		where = append(where, `generation = COALESCE((
             SELECT failure_generation
@@ -56,10 +63,12 @@ func matchQuery(criteria detection.MatchQuery) (string, []any) {
         ), 0)`)
 		args = append(args, criteria.Key)
 	}
+
 	if criteria.ExcludeEventID != "" {
 		where = append(where, "event_id <> ?")
 		args = append(args, criteria.ExcludeEventID)
 	}
+
 	projection := "1"
 	switch criteria.Distinct {
 	case detection.GroupIP:
@@ -69,6 +78,7 @@ func matchQuery(criteria detection.MatchQuery) (string, []any) {
 		projection = "DISTINCT identity_realm, user_id"
 		where = append(where, "identity_realm <> ''", "user_id <> ''")
 	}
+
 	query := `
 SELECT COUNT(*)
 FROM (
@@ -77,5 +87,6 @@ FROM (
     WHERE ` + strings.Join(where, "\n        AND ") + `
 )
 `
+
 	return query, args
 }

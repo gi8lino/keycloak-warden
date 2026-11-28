@@ -27,26 +27,32 @@ func TestValidateTargets(t *testing.T) {
 
 	t.Run("keeps managed targets", func(t *testing.T) {
 		t.Parallel()
+
 		err := ValidateTargets(t.Context(), fixedTargetReader{names: []string{"edge"}}, []string{"edge", "other"})
 		require.NoError(t, err)
 	})
 
 	t.Run("rejects abandoned managed targets", func(t *testing.T) {
 		t.Parallel()
+
 		err := ValidateTargets(t.Context(), fixedTargetReader{names: []string{"edge"}}, []string{"other"})
+
 		require.ErrorContains(t, err, `destination "edge" has managed decisions`)
 	})
 
 	t.Run("accepts empty ownership", func(t *testing.T) {
 		t.Parallel()
+
 		err := ValidateTargets(t.Context(), fixedTargetReader{}, nil)
 		require.NoError(t, err)
 	})
 
 	t.Run("returns persistence errors", func(t *testing.T) {
 		t.Parallel()
+
 		want := errors.New("database error")
 		err := ValidateTargets(t.Context(), fixedTargetReader{err: want}, nil)
+
 		assert.ErrorIs(t, err, want)
 	})
 }

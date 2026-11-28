@@ -12,5 +12,6 @@ func newTestServer(config server.Config) appkithttpserver.Handlers {
 	if config.Metrics == nil {
 		config.Metrics = metrics.NewRegistry(false, "test")
 	}
+
 	return server.New(config)
 }

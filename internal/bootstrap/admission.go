@@ -51,5 +51,6 @@ func ValidateAdmission(ctx context.Context, state AdmissionState, policy bans.Po
 			return fmt.Errorf("release and reconcile existing ban %s before enabling protection or observation mode", record.Decision.IP)
 		}
 	}
+
 	return nil
 }

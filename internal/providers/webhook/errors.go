@@ -146,5 +146,6 @@ func webhookNetworkError(err error) error {
 	if _, ok := errors.AsType[*net.OpError](err); ok {
 		return errors.New(transportErrorPrefix + ": connection error")
 	}
+
 	return nil
 }

@@ -27,6 +27,7 @@ func RetryDelivery(service RetryOperations, logger *slog.Logger) http.HandlerFun
 		if !decodeAdminPayload(w, r, &request, "Invalid retry request.", "Retry request is too large.") {
 			return
 		}
+
 		err := service.Retry(r.Context(), request, time.Now())
 		switch {
 		case errors.Is(err, enforcement.ErrRetryInvalid):
@@ -57,6 +58,7 @@ func DeliveryHealth(service OperationalQueries, logger *slog.Logger) http.Handle
 		if writeOverviewError(w, logger, err) {
 			return
 		}
+
 		httpresponse.Respond(w, http.StatusOK, result)
 	}
 }
@@ -68,6 +70,7 @@ func DecisionTimeline(service OperationalQueries, logger *slog.Logger) http.Hand
 		if !ok {
 			return
 		}
+
 		result, err := service.Timeline(r.Context(), r.PathValue("id"), page)
 		if errors.Is(err, overview.ErrTimelineNotFound) {
 			httpresponse.Problem(w, http.StatusNotFound, "Decision not found.")
@@ -76,6 +79,7 @@ func DecisionTimeline(service OperationalQueries, logger *slog.Logger) http.Hand
 		if writeOverviewError(w, logger, err) {
 			return
 		}
+
 		httpresponse.Respond(w, http.StatusOK, result)
 	}
 }
@@ -88,10 +92,12 @@ func Incidents(service OperationalQueries, logger *slog.Logger) http.HandlerFunc
 			httpresponse.Problem(w, http.StatusBadRequest, "Invalid incident query.")
 			return
 		}
+
 		result, err := service.Incidents(r.Context(), query)
 		if writeOverviewError(w, logger, err) {
 			return
 		}
+
 		httpresponse.Respond(w, http.StatusOK, result)
 	}
 }
@@ -108,6 +114,7 @@ func parseIncidentQuery(raw string) (overview.IncidentQuery, error) {
 		if len(entries) != 1 {
 			return overview.IncidentQuery{}, errors.New("duplicate incident selector")
 		}
+
 		switch key {
 		case "before-id":
 			query.BeforeID, err = strconv.ParseInt(entries[0], 10, 64)
@@ -122,5 +129,6 @@ func parseIncidentQuery(raw string) (overview.IncidentQuery, error) {
 			return overview.IncidentQuery{}, errors.New("unsupported incident selector")
 		}
 	}
+
 	return query, nil
 }

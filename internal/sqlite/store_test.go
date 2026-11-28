@@ -58,6 +58,7 @@ func processDecision(
 	now time.Time,
 ) (*model.Decision, error) {
 	result, err := processor.Process(ctx, event, func() time.Time { return now })
+
 	return result.Decision, err
 }
 
@@ -89,6 +90,7 @@ func TestOpen(t *testing.T) {
 		_, err := processDecision(processor, ctx, failed("one"), now)
 
 		require.NoError(t, err)
+
 		decision, err := processDecision(processor, ctx, failed("two"), now)
 
 		require.NoError(t, err)
@@ -97,6 +99,7 @@ func TestOpen(t *testing.T) {
 
 		store, processor = openStore(t, path, "a", "b")
 		defer store.Close() // nolint:errcheck
+
 		a, err := store.Next(ctx, now)
 
 		require.NoError(t, err)
@@ -104,12 +107,14 @@ func TestOpen(t *testing.T) {
 		assert.Equal(t, "a", a.Destination)
 		assert.Zero(t, a.PreviousDelay)
 		require.NoError(t, store.Finish(ctx, *a, errors.New("provider failure"), retry.DefaultMaxAttempts, now, retry.DefaultRetryPolicy().NextDelay(a.PreviousDelay)))
+
 		b, err := store.Next(ctx, now)
 
 		require.NoError(t, err)
 		require.NotNil(t, b)
 		assert.Equal(t, "b", b.Destination)
 		require.NoError(t, store.Finish(ctx, *b, nil, retry.DefaultMaxAttempts, now, 0))
+
 		retryJob, err := store.Next(ctx, now.Add(11*time.Second))
 
 		require.NoError(t, err)
@@ -126,16 +131,19 @@ func TestOpen(t *testing.T) {
 		assert.Equal(t, decision.ID, extended.ID)
 		assert.Equal(t, int64(2), extended.Revision)
 		require.NoError(t, store.Finish(ctx, *a, nil, retry.DefaultMaxAttempts, later, 0))
+
 		pending, err := store.Next(ctx, later)
 
 		require.NoError(t, err)
 		require.NotNil(t, pending)
 		assert.Equal(t, *extended, pending.Decision)
+
 		active, err := store.ListActive(ctx, later)
 
 		require.NoError(t, err)
 		require.Len(t, active, 1)
 		assert.Equal(t, extended, &active[0].Decision)
+
 		view, err := store.GetDecision(ctx, extended.ID, later)
 
 		require.NoError(t, err)
@@ -150,6 +158,7 @@ func TestOpen(t *testing.T) {
 
 		_, err = bans.ExpireSources(ctx, store, now, []string{"a", "b"})
 		require.NoError(t, err)
+
 		firstRelease, err := store.Next(ctx, now)
 
 		require.NoError(t, err)
@@ -193,13 +202,16 @@ func TestAdditionalFailureDoesNotReviseUnchangedBan(t *testing.T) {
 
 	store, processor := openStore(t, filepath.Join(t.TempDir(), "state.db"), "receiver")
 	defer store.Close() //nolint:errcheck
+
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	_, err := processDecision(processor, ctx, failed("first"), now)
 	require.NoError(t, err)
+
 	original, err := processDecision(processor, ctx, failed("second"), now)
 	require.NoError(t, err)
 	require.NotNil(t, original)
+
 	job, err := store.Next(ctx, now)
 	require.NoError(t, err)
 	require.NotNil(t, job)
@@ -209,9 +221,11 @@ func TestAdditionalFailureDoesNotReviseUnchangedBan(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ingestion.OutcomeUnchanged, latest.Outcome)
 	assert.Nil(t, latest.Decision, "an extra observation must not be reported as a new decision")
+
 	record, err := store.GetDecision(ctx, original.ID, now)
 	require.NoError(t, err)
 	assert.Equal(t, *original, record.Decision)
+
 	next, err := store.Next(ctx, now)
 	require.NoError(t, err)
 	assert.Nil(t, next, "an unchanged ban must not be delivered again")
@@ -222,8 +236,10 @@ func TestOpenValidation(t *testing.T) {
 
 	t.Run("rejects missing database directory", func(t *testing.T) {
 		t.Parallel()
+
 		path := filepath.Join(t.TempDir(), "missing-directory", "state.db")
 		store, err := sqlite.Open(path)
+
 		require.Error(t, err)
 		assert.Nil(t, store)
 	})
@@ -237,11 +253,17 @@ func TestStoreClosedErrors(t *testing.T) {
 
 	assert.Error(t, store.Ping(t.Context()))
 	assert.Error(t, store.Prune(t.Context(), time.Now(), time.Now()))
+
 	_, err := store.Next(t.Context(), time.Now())
+
 	assert.Error(t, err)
+
 	_, err = store.NextDeadline(t.Context())
+
 	assert.Error(t, err)
+
 	_, err = bans.ExpireSources(t.Context(), store, time.Now(), nil)
+
 	assert.Error(t, err)
 	assert.Error(t, store.TransactObservation(t.Context(), func(ingestion.Transaction) error {
 		return errors.New("should not be invoked")

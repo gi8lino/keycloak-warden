@@ -38,8 +38,10 @@ ORDER BY q.destination
 		if err := rows.Scan(&name); err != nil {
 			return nil, err
 		}
+
 		names = append(names, name)
 	}
+
 	return names, rows.Err()
 }
 
@@ -51,9 +53,11 @@ func (s *Store) BindTargetIdentities(ctx context.Context, identities map[string]
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+
 	if err := bindTargetIdentities(ctx, tx, identities); err != nil {
 		return err
 	}
+
 	return tx.Commit()
 }
 
@@ -63,6 +67,7 @@ func bindTargetIdentities(ctx context.Context, tx *sql.Tx, identities map[string
 	if err != nil {
 		return err
 	}
+
 	for _, name := range managed {
 		var previous string
 		err := tx.QueryRowContext(ctx, "SELECT identity FROM target_identities WHERE name = ?", name).Scan(&previous)
@@ -76,6 +81,7 @@ func bindTargetIdentities(ctx context.Context, tx *sql.Tx, identities map[string
 			return fmt.Errorf("destination %q has changed identity; reconcile its obligations first", name)
 		}
 	}
+
 	for _, name := range slices.Sorted(maps.Keys(identities)) {
 		if identities[name] == "" {
 			return fmt.Errorf("destination %q has no identity", name)
@@ -93,5 +99,6 @@ ON CONFLICT (name) DO UPDATE SET identity = excluded.identity
 			return err
 		}
 	}
+
 	return nil
 }

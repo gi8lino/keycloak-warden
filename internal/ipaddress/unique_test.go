@@ -29,6 +29,7 @@ func TestUniqueAddressValidation(t *testing.T) {
 		t.Parallel()
 
 		_, err := Unique([]string{""})
+
 		require.ErrorContains(t, err, "invalid IP address")
 	})
 
@@ -36,6 +37,7 @@ func TestUniqueAddressValidation(t *testing.T) {
 		t.Parallel()
 
 		_, err := Unique([]string{"example.org"})
+
 		require.ErrorContains(t, err, "invalid IP address")
 	})
 
@@ -43,6 +45,7 @@ func TestUniqueAddressValidation(t *testing.T) {
 		t.Parallel()
 
 		_, err := Unique([]string{"0.0.0.0"})
+
 		require.ErrorContains(t, err, "invalid IP address")
 	})
 
@@ -50,6 +53,7 @@ func TestUniqueAddressValidation(t *testing.T) {
 		t.Parallel()
 
 		_, err := Unique([]string{"::ffff:0.0.0.0"})
+
 		require.ErrorContains(t, err, "invalid IP address")
 	})
 
@@ -57,6 +61,7 @@ func TestUniqueAddressValidation(t *testing.T) {
 		t.Parallel()
 
 		_, err := Unique([]string{"::ffff:224.0.0.1"})
+
 		require.ErrorContains(t, err, "invalid IP address")
 	})
 
@@ -64,6 +69,7 @@ func TestUniqueAddressValidation(t *testing.T) {
 		t.Parallel()
 
 		_, err := Unique([]string{"ff02::1"})
+
 		require.ErrorContains(t, err, "invalid IP address")
 	})
 
@@ -71,6 +77,7 @@ func TestUniqueAddressValidation(t *testing.T) {
 		t.Parallel()
 
 		_, err := Unique([]string{"fe80::1%eth0"})
+
 		require.ErrorContains(t, err, "invalid IP address")
 	})
 }

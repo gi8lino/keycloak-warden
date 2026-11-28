@@ -277,6 +277,7 @@ func TestInsecureHTTPOptionRequests(t *testing.T) {
 		_, err = api.List(t.Context())
 
 		require.ErrorContains(t, err, "application HTTP 307")
+
 		select {
 		case <-redirected:
 			t.Fatal("administrative client followed a redirect")

@@ -30,7 +30,9 @@ WHERE ip = ?
 	if err != nil {
 		return model.Source{}, false, err
 	}
+
 	source.ExpiresAt = time.UnixMilli(expires).UTC()
+
 	return source, true, nil
 }
 
@@ -63,6 +65,7 @@ ON CONFLICT (ip, kind) DO UPDATE SET
 	if err == nil {
 		t.changed = true
 	}
+
 	return err
 }
 
@@ -77,10 +80,12 @@ func (t *transaction) DeleteSources(ctx context.Context, ip string) error {
 	if err != nil {
 		return err
 	}
+
 	count, err := result.RowsAffected()
 	if err == nil && count > 0 {
 		t.changed = true
 	}
+
 	return err
 }
 
@@ -98,6 +103,7 @@ WHERE expires <= ?
 	if err != nil {
 		return nil, err
 	}
+
 	var ips []string
 	for rows.Next() {
 		var ip string
@@ -105,12 +111,15 @@ WHERE expires <= ?
 			_ = rows.Close()
 			return nil, err
 		}
+
 		ips = append(ips, ip)
 	}
+
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
 		return nil, err
 	}
+
 	return ips, rows.Close()
 }
 
@@ -127,10 +136,12 @@ WHERE expires <= ?
 	if err != nil {
 		return err
 	}
+
 	count, err := result.RowsAffected()
 	if err == nil && count > 0 {
 		t.changed = true
 	}
+
 	return err
 }
 

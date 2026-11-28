@@ -38,6 +38,7 @@ func (r *fakeStore) TransactDecision(ctx context.Context, apply func(bans.Mutati
 // EnsureDecision records the canonical address used by the workflow.
 func (r *fakeStore) EnsureDecision(_ context.Context, ip string) error {
 	r.ip = ip
+
 	return nil
 }
 
@@ -51,6 +52,7 @@ func (r *fakeStore) PutSource(_ context.Context, ip string, source model.Source)
 	r.ip = ip
 	r.until = source.ExpiresAt
 	r.reason = source.Reason
+
 	return nil
 }
 
@@ -64,18 +66,21 @@ func (r *fakeStore) Sources(context.Context, string, time.Time) ([]model.Source,
 	if r.released || r.until.IsZero() {
 		return nil, nil
 	}
+
 	return []model.Source{{Kind: model.SourceManual, ExpiresAt: r.until, Reason: r.reason}}, nil
 }
 
 // SaveDecision records the target names supplied to the transaction.
 func (r *fakeStore) SaveDecision(_ context.Context, _, _ model.Decision, _ []model.Source, _ model.ChangeCause, _ bool, targets []string) error {
 	r.targets = append([]string(nil), targets...)
+
 	return nil
 }
 
 // DecisionByID returns an active decision eligible for manual release.
 func (r *fakeStore) DecisionByID(_ context.Context, id string) (model.Decision, error) {
 	r.id = id
+
 	return model.Decision{
 		ID: id, IP: "203.0.113.1", State: model.DecisionBanned,
 		ExpiresAt: time.Now().Add(24 * time.Hour),
@@ -85,6 +90,7 @@ func (r *fakeStore) DecisionByID(_ context.Context, id string) (model.Decision, 
 // DeleteSources records removal of the independent ban reasons.
 func (r *fakeStore) DeleteSources(context.Context, string) error {
 	r.released = true
+
 	return nil
 }
 
@@ -112,6 +118,7 @@ func (r *fakeStore) ListActive(context.Context, time.Time) ([]model.Record, erro
 // GetDecision records a requested stable decision ID.
 func (r *fakeStore) GetDecision(_ context.Context, id string, _ time.Time) (model.Record, error) {
 	r.id = id
+
 	return model.Record{}, nil
 }
 
@@ -141,10 +148,12 @@ func TestAdminServiceBanManual(t *testing.T) {
 
 	invalid := func(t *testing.T, request bans.ManualBanRequest) {
 		t.Helper()
+
 		store := &fakeStore{}
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 
 		require.NoError(t, err)
+
 		_, err = service.BanManual(t.Context(), request, time.Now())
 
 		require.ErrorIs(t, err, bans.ErrInvalid)
@@ -200,6 +209,7 @@ func TestAdminServiceBanManual(t *testing.T) {
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 
 		require.NoError(t, err)
+
 		now := time.Now()
 		_, err = service.BanManual(t.Context(), bans.ManualBanRequest{
 			IP:       "::ffff:203.0.113.1",
@@ -223,6 +233,7 @@ func TestAdminServiceRelease(t *testing.T) {
 		service, err := bans.NewAdminService(&fakeStore{}, nil, bans.Policy{})
 
 		require.NoError(t, err)
+
 		_, err = service.Release(t.Context(), " ", time.Now())
 
 		require.ErrorIs(t, err, bans.ErrInvalid)
@@ -235,6 +246,7 @@ func TestAdminServiceRelease(t *testing.T) {
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 
 		require.NoError(t, err)
+
 		_, err = service.Release(t.Context(), "decision-one", time.Now())
 
 		require.NoError(t, err)
@@ -251,6 +263,7 @@ func TestAdminServiceListActive(t *testing.T) {
 		service, err := bans.NewAdminService(&fakeStore{}, nil, bans.Policy{})
 
 		require.NoError(t, err)
+
 		views, err := service.ListActive(t.Context(), time.Now())
 
 		require.NoError(t, err)
@@ -267,6 +280,7 @@ func TestAdminServiceGetDecision(t *testing.T) {
 		service, err := bans.NewAdminService(&fakeStore{}, nil, bans.Policy{})
 
 		require.NoError(t, err)
+
 		_, err = service.GetDecision(t.Context(), " ", time.Now())
 
 		require.ErrorIs(t, err, bans.ErrInvalid)
@@ -279,6 +293,7 @@ func TestAdminServiceGetDecision(t *testing.T) {
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 
 		require.NoError(t, err)
+
 		_, err = service.GetDecision(t.Context(), "decision-one", time.Now())
 
 		require.NoError(t, err)
@@ -326,6 +341,7 @@ func TestAdminServiceTargets(t *testing.T) {
 func (r *fakeStore) GetDecisionPage(_ context.Context, id string, _ time.Time, page bans.HistoryPage) (model.Record, error) {
 	r.id = id
 	r.historyPage = page.Number
+
 	return model.Record{}, nil
 }
 
@@ -334,6 +350,7 @@ func TestAdminServiceGetDecisionPage(t *testing.T) {
 
 	t.Run("passes page 100 to persistence", func(t *testing.T) {
 		t.Parallel()
+
 		store := &fakeStore{}
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 		require.NoError(t, err)
@@ -346,11 +363,13 @@ func TestAdminServiceGetDecisionPage(t *testing.T) {
 
 	t.Run("rejects an invalid page before persistence", func(t *testing.T) {
 		t.Parallel()
+
 		store := &fakeStore{}
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 		require.NoError(t, err)
 
 		_, err = service.GetDecisionPage(t.Context(), "one", time.Now(), 0, 0)
+
 		require.ErrorIs(t, err, bans.ErrInvalid)
 		assert.Empty(t, store.id)
 	})

@@ -49,9 +49,11 @@ LIMIT ?
 		); err != nil {
 			return nil, err
 		}
+
 		entry.ExpiresAt = time.UnixMilli(expires).UTC()
 		entry.ChangedAt = time.UnixMilli(changedAt).UTC()
 		changes = append(changes, entry)
 	}
+
 	return changes, rows.Err()
 }

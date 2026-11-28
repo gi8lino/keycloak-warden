@@ -23,11 +23,13 @@ func TestBanAdmission(t *testing.T) {
 
 	t.Run("protects automatic and manual bans", func(t *testing.T) {
 		t.Parallel()
+
 		ctx := t.Context()
 		store, _ := openStore(t, filepath.Join(t.TempDir(), "protected.db"), "edge")
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		protection, err := bans.NewProtection([]string{"203.0.113.0/24"})
 		require.NoError(t, err)
+
 		policy := bans.Policy{Protection: protection}
 		processor, err := ingestion.New(store, []detection.Rule{{
 			Name: "brute-force",
@@ -45,6 +47,7 @@ func TestBanAdmission(t *testing.T) {
 			},
 		}}, []string{"edge"}, policy)
 		require.NoError(t, err)
+
 		now := time.Now().UTC()
 		event := failed("protected")
 		event.User.IP = "::ffff:203.0.113.1"
@@ -52,13 +55,18 @@ func TestBanAdmission(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, ingestion.OutcomeProtected, result.Outcome)
 		assert.Nil(t, result.Decision)
+
 		admin, err := bans.NewAdminService(store, []string{"edge"}, policy)
 		require.NoError(t, err)
+
 		_, err = admin.BanManual(ctx, bans.ManualBanRequest{IP: event.User.IP, Duration: time.Hour, Reason: "test"}, now)
+
 		require.ErrorIs(t, err, bans.ErrProtected)
+
 		active, err := store.ListActive(ctx, now)
 		require.NoError(t, err)
 		assert.Empty(t, active)
+
 		job, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		assert.Nil(t, job)
@@ -66,6 +74,7 @@ func TestBanAdmission(t *testing.T) {
 
 	t.Run("observe-only persists deduplicated hypothetical outcomes without decisions", func(t *testing.T) {
 		t.Parallel()
+
 		ctx := t.Context()
 		store, _ := openStore(t, filepath.Join(t.TempDir(), "observed.db"))
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
@@ -86,19 +95,24 @@ func TestBanAdmission(t *testing.T) {
 			},
 		}}, nil, policy)
 		require.NoError(t, err)
+
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		result, err := processor.Process(ctx, failed("one"), func() time.Time { return now })
 		require.NoError(t, err)
 		assert.Equal(t, ingestion.OutcomeBelowThreshold, result.Outcome)
+
 		result, err = processor.Process(ctx, failed("two"), func() time.Time { return now })
 		require.NoError(t, err)
 		assert.Equal(t, ingestion.OutcomeObserved, result.Outcome)
 		assert.Nil(t, result.Decision)
+
 		result, err = processor.Process(ctx, failed("two"), func() time.Time { return now })
 		require.NoError(t, err)
 		assert.Equal(t, ingestion.OutcomeDuplicate, result.Outcome)
+
 		service, err := overview.NewService(store)
 		require.NoError(t, err)
+
 		incidents, err := service.Incidents(ctx, overview.IncidentQuery{})
 		require.NoError(t, err)
 		require.Len(t, incidents.Items, 1)
@@ -108,17 +122,23 @@ func TestBanAdmission(t *testing.T) {
 		assert.Equal(t, now.Add(time.Hour), *incidents.Items[0].BanUntil)
 		assert.Equal(t, 2, incidents.Items[0].Count)
 		assert.Equal(t, 2, incidents.Items[0].Threshold)
+
 		admin, err := bans.NewAdminService(store, nil, policy)
 		require.NoError(t, err)
+
 		_, err = admin.BanManual(ctx, bans.ManualBanRequest{IP: "203.0.113.1", Duration: time.Hour, Reason: "test"}, now)
+
 		require.ErrorIs(t, err, bans.ErrObserveOnly)
+
 		active, err := store.ListActive(ctx, now)
 		require.NoError(t, err)
 		assert.Empty(t, active)
+
 		job, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		assert.Nil(t, job)
 		require.NoError(t, store.Prune(ctx, now, now))
+
 		incidents, err = service.Incidents(ctx, overview.IncidentQuery{})
 		require.NoError(t, err)
 		assert.Empty(t, incidents.Items)
@@ -130,30 +150,38 @@ func TestExplicitDeliveryRetry(t *testing.T) {
 
 	t.Run("preserves history and restores a fresh attempt budget for a failed unban", func(t *testing.T) {
 		t.Parallel()
+
 		ctx := t.Context()
 		path := filepath.Join(t.TempDir(), "retry.db")
 		store, _ := openStore(t, path, "edge")
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		record, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(time.Hour), "investigation", now, []string{"edge"})
 		require.NoError(t, err)
+
 		job, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, job)
 		require.NoError(t, store.Finish(ctx, *job, nil, 1, now, 0))
+
 		released, err := bans.ReleaseAllSources(ctx, store, record.Decision.ID, now, []string{"edge"})
 		require.NoError(t, err)
+
 		job, err = store.Next(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, job)
 		require.NoError(t, store.Finish(ctx, *job, errors.New("bad credentials"), 1, now, 10*time.Second))
+
 		operations, err := overview.NewService(store)
 		require.NoError(t, err)
+
 		health, err := operations.Health(ctx)
 		require.NoError(t, err)
 		require.Len(t, health, 1)
 		assert.EqualValues(t, 1, health[0].ExhaustedUnbans)
+
 		retry, err := enforcement.NewRetryService(store, []string{"edge"})
 		require.NoError(t, err)
+
 		request := model.RetryRequest{DecisionID: released.Decision.ID, Revision: released.Decision.Revision, Destination: "edge", Actor: "operator"}
 		stale := request
 		stale.Revision = record.Decision.Revision
@@ -165,19 +193,23 @@ func TestExplicitDeliveryRetry(t *testing.T) {
 		store, _ = openStore(t, path, "edge")
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		require.NoError(t, store.ReconcileAttemptLimit(ctx, "edge", 2))
+
 		job, err = store.Next(ctx, now.Add(11*time.Second))
 		require.NoError(t, err)
 		require.NotNil(t, job)
 		assert.Equal(t, released.Decision.Revision, job.Decision.Revision)
 		require.NoError(t, store.Finish(ctx, *job, errors.New("still unavailable"), 2, now.Add(11*time.Second), 10*time.Second))
 		require.NoError(t, store.ReconcileAttemptLimit(ctx, "edge", 2))
+
 		current, err := store.GetDecision(ctx, released.Decision.ID, now.Add(11*time.Second))
 		require.NoError(t, err)
 		assert.Equal(t, model.DeliveryRetrying, current.CurrentDeliveries[0].Status)
+
 		job, err = store.Next(ctx, now.Add(22*time.Second))
 		require.NoError(t, err)
 		require.NotNil(t, job)
 		require.NoError(t, store.Finish(ctx, *job, nil, 2, now.Add(22*time.Second), 0))
+
 		current, err = store.GetDecision(ctx, released.Decision.ID, now.Add(22*time.Second))
 		require.NoError(t, err)
 		assert.Equal(t, released.Decision.Revision, current.Decision.Revision)
@@ -185,12 +217,15 @@ func TestExplicitDeliveryRetry(t *testing.T) {
 		assert.EqualValues(t, 1, current.DeliveryHistory[0].Attempts[0].Number)
 		assert.EqualValues(t, 3, current.DeliveryHistory[0].Attempts[2].Number)
 		assert.Equal(t, model.DeliveryDelivered, current.CurrentDeliveries[0].Status)
+
 		operations, err = overview.NewService(store)
 		require.NoError(t, err)
+
 		timeline, err := operations.Timeline(ctx, released.Decision.ID, 1)
 		require.NoError(t, err)
 		assert.Equal(t, "203.0.113.1", timeline.IP)
 		assert.Contains(t, timeline.Items, model.TimelineEvent{Kind: "retry", Action: "requested", Revision: released.Decision.Revision, Destination: "edge", Actor: "operator", At: now.Add(time.Second)})
+
 		health, err = operations.Health(ctx)
 		require.NoError(t, err)
 		require.Len(t, health, 1)
@@ -200,16 +235,19 @@ func TestExplicitDeliveryRetry(t *testing.T) {
 
 	t.Run("does not retry an expired ban", func(t *testing.T) {
 		t.Parallel()
+
 		ctx := t.Context()
 		store, _ := openStore(t, filepath.Join(t.TempDir(), "expired.db"), "edge")
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		now := time.Now().UTC()
 		record, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(time.Second), "test", now, []string{"edge"})
 		require.NoError(t, err)
+
 		job, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, job)
 		require.NoError(t, store.Finish(ctx, *job, errors.New("failure"), 1, now, 10*time.Second))
+
 		service, err := enforcement.NewRetryService(store, []string{"edge"})
 		require.NoError(t, err)
 		require.ErrorIs(t, service.Retry(ctx, model.RetryRequest{DecisionID: record.Decision.ID, Revision: record.Decision.Revision, Destination: "edge", Actor: "operator"}, now.Add(2*time.Second)), enforcement.ErrRetryConflict)

@@ -35,6 +35,7 @@ import (
 // processDecision extracts the effective decision for server-storage integration tests.
 func processDecision(processor *ingestion.Service, ctx context.Context, envelope events.Envelope, now time.Time) (*model.Decision, error) {
 	result, err := processor.Process(ctx, envelope, func() time.Time { return now })
+
 	return result.Decision, err
 }
 
@@ -64,20 +65,25 @@ func (noOpBanAdministration) GetDecisionPage(context.Context, string, time.Time,
 // adminRequest sends one authenticated application request for a single subtest.
 func adminRequest(application http.Handler, method, path, token, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
+
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
+
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
+
 	rec := httptest.NewRecorder()
 	application.ServeHTTP(rec, req)
+
 	return rec
 }
 
 // liveBanHandlers constructs a fresh SQLite store for each isolated subtest.
 func liveBanHandlers(t *testing.T) (http.Handler, http.Handler) {
 	t.Helper()
+
 	store, err := sqlite.Open(filepath.Join(t.TempDir(), "warden.db"))
 
 	require.NoError(t, err)
@@ -85,6 +91,7 @@ func liveBanHandlers(t *testing.T) (http.Handler, http.Handler) {
 	service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 
 	require.NoError(t, err)
+
 	h := newTestServer(server.Config{
 		Logger:     slog.Default(),
 		Secret:     "snitch-secret",
@@ -93,12 +100,14 @@ func liveBanHandlers(t *testing.T) (http.Handler, http.Handler) {
 		Processor:  noopProcessor{},
 		BanAdmin:   service,
 	})
+
 	return h.Application, h.Management
 }
 
 // awaitDecision bounds how long the signed-delivery integration test waits.
 func awaitDecision(t *testing.T, received <-chan model.Decision) model.Decision {
 	t.Helper()
+
 	select {
 	case decision := <-received:
 		return decision
@@ -166,24 +175,29 @@ func TestNewApplication(t *testing.T) {
 		)
 
 		require.Equal(t, http.StatusOK, created.Code, created.Body.String())
+
 		var view model.Record
 
 		require.NoError(t, json.Unmarshal(created.Body.Bytes(), &view))
 		assert.Equal(t, model.DecisionBanned, view.Decision.State)
 		require.Len(t, view.Sources, 1)
 		assert.Equal(t, model.SourceManual, view.Sources[0].Kind)
+
 		listed := adminRequest(application, http.MethodGet, "/bans", "admin-token", "")
 
 		require.Equal(t, http.StatusOK, listed.Code)
+
 		var all []model.Record
 
 		require.NoError(t, json.Unmarshal(listed.Body.Bytes(), &all))
 		require.Len(t, all, 1)
 		assert.Equal(t, view.Decision.ID, all[0].Decision.ID)
+
 		id := view.Decision.ID
 		get := adminRequest(application, http.MethodGet, "/bans/"+id, "admin-token", "")
 
 		assert.Equal(t, http.StatusOK, get.Code)
+
 		removed := adminRequest(application, http.MethodDelete, "/bans/"+id, "admin-token", "")
 
 		require.Equal(t, http.StatusOK, removed.Code, removed.Body.String())
@@ -191,6 +205,7 @@ func TestNewApplication(t *testing.T) {
 		assert.Equal(t, model.DecisionUnbanned, view.Decision.State)
 		assert.Empty(t, view.Sources)
 		assert.Len(t, view.Deliveries, 1)
+
 		duplicate := adminRequest(application, http.MethodDelete, "/bans/"+id, "admin-token", "")
 
 		assert.Equal(t, http.StatusNotFound, duplicate.Code)
@@ -221,6 +236,7 @@ func TestNewApplication(t *testing.T) {
 		ingest, err := ingestion.New(store, []detection.Rule{rule}, []string{"edge"}, bans.Policy{})
 
 		require.NoError(t, err)
+
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		input := func(id string) events.Envelope {
 			return events.Envelope{
@@ -238,13 +254,16 @@ func TestNewApplication(t *testing.T) {
 		_, err = processDecision(ingest, t.Context(), input("first"), now)
 
 		require.NoError(t, err)
+
 		auto, err := processDecision(ingest, t.Context(), input("second"), now)
 
 		require.NoError(t, err)
 		require.NotNil(t, auto)
+
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 
 		require.NoError(t, err)
+
 		application := newTestServer(server.Config{
 			Secret:     "snitch",
 			AdminToken: "admin-token",
@@ -257,6 +276,7 @@ func TestNewApplication(t *testing.T) {
 		listed := adminRequest(application, http.MethodGet, "/bans", "admin-token", "")
 
 		require.Equal(t, http.StatusOK, listed.Code, listed.Body.String())
+
 		var all []model.Record
 
 		require.NoError(t, json.Unmarshal(listed.Body.Bytes(), &all))
@@ -267,11 +287,13 @@ func TestNewApplication(t *testing.T) {
 		removed := adminRequest(application, http.MethodDelete, "/bans/"+auto.ID, "admin-token", "")
 
 		require.Equal(t, http.StatusOK, removed.Code, removed.Body.String())
+
 		var view model.Record
 
 		require.NoError(t, json.Unmarshal(removed.Body.Bytes(), &view))
 		assert.Equal(t, model.DecisionUnbanned, view.Decision.State)
 		assert.Empty(t, view.Sources)
+
 		job, err := store.Next(t.Context(), time.Now())
 
 		require.NoError(t, err)
@@ -386,15 +408,18 @@ func TestNewApplication(t *testing.T) {
 			}
 
 			assert.Equal(t, "expected", r.Header.Get("X-API-Key"))
+
 			var d model.Decision
 			if !assert.NoError(t, json.Unmarshal(body, &d)) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
+
 			received <- d
 			w.WriteHeader(http.StatusNoContent)
 		}))
 		defer target.Close()
+
 		rule := detection.Rule{
 			Name: "brute-force",
 			Selector: detection.Selector{
@@ -414,6 +439,7 @@ func TestNewApplication(t *testing.T) {
 
 		require.NoError(t, err)
 		defer store.Close() //nolint:errcheck
+
 		destinations := map[string]enforcement.Target{
 			"notify": {
 				Provider: webhook.Provider[model.Decision]{
@@ -424,8 +450,10 @@ func TestNewApplication(t *testing.T) {
 		}
 		expirer, err := bans.NewExpiryService(store, []string{"notify"})
 		require.NoError(t, err)
+
 		runner := enforcement.Start(t.Context(), store, expirer, destinations, retry.DefaultRetryPolicy(), slog.Default())
 		defer func() { require.NoError(t, runner.Close()) }()
+
 		body := `{"schemaVersion":2,"id":"real-format","source":"keycloak","timestamp":"2026-11-05T00:00:00Z","kind":"user","user":{"type":"LOGIN_ERROR","ipAddress":"203.0.113.8"}}`
 		req := httptest.NewRequest(http.MethodPost, "/events", strings.NewReader(body))
 		ts := strconv.FormatInt(time.Now().Unix(), 10)
@@ -435,6 +463,7 @@ func TestNewApplication(t *testing.T) {
 		processor, err := ingestion.New(store, []detection.Rule{rule}, []string{"notify"}, bans.Policy{})
 
 		require.NoError(t, err)
+
 		rec := httptest.NewRecorder()
 		newTestServer(server.Config{
 			Secret:    "inbound",
@@ -444,9 +473,11 @@ func TestNewApplication(t *testing.T) {
 		}).Application.ServeHTTP(rec, req)
 
 		require.Equal(t, http.StatusNoContent, rec.Code)
+
 		block := awaitDecision(t, received)
 
 		assert.Equal(t, model.DecisionBanned, block.State)
+
 		release := awaitDecision(t, received)
 
 		assert.Equal(t, model.DecisionUnbanned, release.State)
@@ -490,12 +521,14 @@ func TestCreateBanRequestIsolation(t *testing.T) {
 				if !assert.Equal(t, http.StatusOK, result.Code) {
 					return
 				}
+
 				var view model.Record
 				if assert.NoError(t, json.Unmarshal(result.Body.Bytes(), &view)) {
 					assert.Equal(t, ip, view.Decision.IP)
 				}
 			})
 		}
+
 		requests.Wait()
 	})
 
@@ -520,6 +553,7 @@ func TestIncidentsRoute(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
 	operations, err := overview.NewService(store)
 	require.NoError(t, err)
+
 	processor, err := ingestion.New(store, []detection.Rule{{
 		Name: "admin-audit",
 		Selector: detection.Selector{
@@ -532,6 +566,7 @@ func TestIncidentsRoute(t *testing.T) {
 		},
 	}}, nil, bans.Policy{})
 	require.NoError(t, err)
+
 	application := newTestServer(server.Config{
 		Logger:     slog.Default(),
 		Secret:     "snitch-secret",
@@ -549,13 +584,17 @@ func TestIncidentsRoute(t *testing.T) {
 	request.Header.Set("X-Snitch-Signature", signing.Signature("snitch-secret", now, []byte(body)))
 	response := httptest.NewRecorder()
 	application.ServeHTTP(response, request)
+
 	require.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
 
 	assert.Equal(t, http.StatusNotFound, adminRequest(application, http.MethodGet, "/observations", "admin-token", "").Code)
 	assert.Equal(t, http.StatusUnauthorized, adminRequest(application, http.MethodGet, "/incidents", "", "").Code)
 	assert.Equal(t, http.StatusBadRequest, adminRequest(application, http.MethodGet, "/incidents?before-id=0", "admin-token", "").Code)
+
 	response = adminRequest(application, http.MethodGet, "/incidents?kind=admin", "admin-token", "")
+
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+
 	var page model.IncidentPage
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &page))
 	require.Len(t, page.Items, 1)
