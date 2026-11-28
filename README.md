@@ -50,6 +50,18 @@ Full documentation is available at **[gi8lino.github.io/keycloak-warden](https:/
 - [Deployment](https://gi8lino.github.io/keycloak-warden/deployment/)
 - [Operations](https://gi8lino.github.io/keycloak-warden/operations/)
 
+## Web UI
+
+[Warden Web UI](https://github.com/gi8lino/keycloak-warden-webui) is an optional, authenticated administration interface for Warden.
+
+It provides a browser-based interface for managing bans, investigating security incidents, monitoring deliveries, retrying failed deliveries, and performing database maintenance.
+
+![Warden Web UI](https://gi8lino.github.io/keycloak-warden-webui/assets/screenshots/light/dashboard.png)
+
+- [Repository](https://github.com/gi8lino/keycloak-warden-webui)
+- [Documentation](https://gi8lino.github.io/keycloak-warden-webui/)
+- [Screenshots](https://gi8lino.github.io/keycloak-warden-webui/screenshots/)
+
 ## License
 
 Licensed under the [Apache License, Version 2.0](LICENSE).
