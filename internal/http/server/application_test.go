@@ -3,6 +3,7 @@ package server_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -15,21 +16,24 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
+	appkithttpserver "github.com/containeroo/appkit/httpserver"
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/application/detection"
 	"github.com/gi8lino/keycloak-warden/internal/application/enforcement"
 	"github.com/gi8lino/keycloak-warden/internal/application/events"
 	"github.com/gi8lino/keycloak-warden/internal/application/ingestion"
+	"github.com/gi8lino/keycloak-warden/internal/application/notifications"
 	"github.com/gi8lino/keycloak-warden/internal/application/overview"
 	"github.com/gi8lino/keycloak-warden/internal/http/server"
+	"github.com/gi8lino/keycloak-warden/internal/maintenance"
+	"github.com/gi8lino/keycloak-warden/internal/metrics"
 	"github.com/gi8lino/keycloak-warden/internal/providers/webhook"
 	"github.com/gi8lino/keycloak-warden/internal/retry"
 	"github.com/gi8lino/keycloak-warden/internal/signing"
 	"github.com/gi8lino/keycloak-warden/internal/sqlite"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // processDecision extracts the effective decision for server-storage integration tests.
@@ -602,4 +606,322 @@ func TestIncidentsRoute(t *testing.T) {
 	assert.Equal(t, events.KindAdmin, page.Items[0].EventKind)
 	assert.Empty(t, page.Items[0].EventType)
 	assert.Equal(t, "master", page.Items[0].ActorRealmID)
+}
+
+// testMaintenance responds to maintenance API requests without a database.
+type testMaintenance struct{}
+
+// Snapshot returns a predictable test status.
+func (testMaintenance) Snapshot() model.Maintenance { return model.Maintenance{} }
+
+// Trigger accepts an administrative maintenance request.
+func (testMaintenance) Trigger(context.Context, maintenance.Operation) error { return nil }
+
+// assertMaintenanceRoute verifies one independently configured HTTP route.
+func assertMaintenanceRoute(t *testing.T, method, path, token, provided string, want int) {
+	t.Helper()
+
+	handlers := server.New(server.Config{
+		AdminToken:  token,
+		Maintenance: testMaintenance{},
+		Logger:      slog.Default(),
+	})
+
+	request := httptest.NewRequest(method, path, nil)
+
+	if provided != "" {
+		request.Header.Set("Authorization", "Bearer "+provided)
+	}
+
+	response := httptest.NewRecorder()
+	handlers.Application.ServeHTTP(response, request)
+
+	assert.Equal(t, want, response.Code)
+}
+
+func TestMaintenanceRouteAuth(t *testing.T) {
+	t.Parallel()
+
+	t.Run("status route disabled without admin token", func(t *testing.T) {
+		t.Parallel()
+
+		assertMaintenanceRoute(t, http.MethodGet, "/maintenance", "", "", http.StatusNotFound)
+	})
+
+	t.Run("prune route disabled without admin token", func(t *testing.T) {
+		t.Parallel()
+
+		assertMaintenanceRoute(t, http.MethodPost, "/maintenance/prune", "", "", http.StatusNotFound)
+	})
+
+	t.Run("optimize route disabled without admin token", func(t *testing.T) {
+		t.Parallel()
+
+		assertMaintenanceRoute(t, http.MethodPost, "/maintenance/optimize", "", "", http.StatusNotFound)
+	})
+
+	t.Run("status rejects missing credential", func(t *testing.T) {
+		t.Parallel()
+
+		assertMaintenanceRoute(t, http.MethodGet, "/maintenance", "admin", "", http.StatusUnauthorized)
+	})
+
+	t.Run("prune rejects missing credential", func(t *testing.T) {
+		t.Parallel()
+
+		assertMaintenanceRoute(t, http.MethodPost, "/maintenance/prune", "admin", "", http.StatusUnauthorized)
+	})
+
+	t.Run("optimize rejects missing credential", func(t *testing.T) {
+		t.Parallel()
+
+		assertMaintenanceRoute(t, http.MethodPost, "/maintenance/optimize", "admin", "", http.StatusUnauthorized)
+	})
+
+	t.Run("status rejects invalid credential", func(t *testing.T) {
+		t.Parallel()
+
+		assertMaintenanceRoute(t, http.MethodGet, "/maintenance", "admin", "wrong", http.StatusUnauthorized)
+	})
+
+	t.Run("prune rejects invalid credential", func(t *testing.T) {
+		t.Parallel()
+
+		assertMaintenanceRoute(t, http.MethodPost, "/maintenance/prune", "admin", "wrong", http.StatusUnauthorized)
+	})
+
+	t.Run("optimize rejects invalid credential", func(t *testing.T) {
+		t.Parallel()
+
+		assertMaintenanceRoute(t, http.MethodPost, "/maintenance/optimize", "admin", "wrong", http.StatusUnauthorized)
+	})
+
+	t.Run("status accepts valid credential", func(t *testing.T) {
+		t.Parallel()
+
+		assertMaintenanceRoute(t, http.MethodGet, "/maintenance", "admin", "admin", http.StatusOK)
+	})
+
+	t.Run("prune accepts valid credential", func(t *testing.T) {
+		t.Parallel()
+
+		assertMaintenanceRoute(t, http.MethodPost, "/maintenance/prune", "admin", "admin", http.StatusOK)
+	})
+
+	t.Run("optimize accepts valid credential", func(t *testing.T) {
+		t.Parallel()
+
+		assertMaintenanceRoute(t, http.MethodPost, "/maintenance/optimize", "admin", "admin", http.StatusOK)
+	})
+}
+
+// notificationAPI supplies deterministic history and retry results.
+type notificationAPI struct {
+	// retryErr simulates rejected retry admission.
+	retryErr error
+}
+
+// Deliveries returns one retained occurrence.
+func (notificationAPI) Deliveries(context.Context, int64) (model.NotificationPage, error) {
+	return model.NotificationPage{Items: []model.NotificationDelivery{{ID: 42}}}, nil
+}
+
+// Attempts returns the known outbound sends.
+func (notificationAPI) Attempts(context.Context, int64, int64) (model.NotificationAttemptPage, error) {
+	return model.NotificationAttemptPage{Items: []model.NotificationAttempt{{Number: 3}}}, nil
+}
+
+// Retry returns the configured admission outcome.
+func (a notificationAPI) Retry(context.Context, int64, string, time.Time) error { return a.retryErr }
+
+func TestNotificationRoutes(t *testing.T) {
+	t.Parallel()
+
+	t.Run("requires administrator authentication", func(t *testing.T) {
+		t.Parallel()
+
+		handlers := newTestServer(server.Config{
+			AdminToken:    "secret",
+			Notifications: notificationAPI{},
+			Logger:        slog.Default(),
+		})
+		response := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/notifications", nil))
+
+		assert.Equal(t, http.StatusUnauthorized, response.Code)
+	})
+
+	t.Run("returns retained delivery history", func(t *testing.T) {
+		t.Parallel()
+
+		handlers := newTestServer(server.Config{
+			AdminToken:    "secret",
+			Notifications: notificationAPI{},
+			Logger:        slog.Default(),
+		})
+		request := httptest.NewRequest(http.MethodGet, "/notifications?before-id=50", nil)
+		request.Header.Set("Authorization", "Bearer secret")
+		response := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(response, request)
+
+		require.Equal(t, http.StatusOK, response.Code)
+		assert.Contains(t, response.Body.String(), `"id":42`)
+	})
+
+	t.Run("rejects duplicate attempt cursors", func(t *testing.T) {
+		t.Parallel()
+
+		handlers := newTestServer(server.Config{
+			AdminToken:    "secret",
+			Notifications: notificationAPI{},
+			Logger:        slog.Default(),
+		})
+		request := httptest.NewRequest(http.MethodGet, "/notifications/42/attempts?before-number=2&before-number=3", nil)
+		request.Header.Set("Authorization", "Bearer secret")
+		response := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(response, request)
+
+		assert.Equal(t, http.StatusBadRequest, response.Code)
+	})
+
+	t.Run("rejects ineligible explicit retries", func(t *testing.T) {
+		t.Parallel()
+
+		handlers := newTestServer(server.Config{
+			AdminToken:        "secret",
+			NotificationRetry: notificationAPI{retryErr: notifications.ErrRetryConflict},
+			Logger:            slog.Default(),
+		})
+		request := httptest.NewRequest(http.MethodPost, "/notifications/42/retry", strings.NewReader(`{"actor":"operator"}`))
+		request.Header.Set("Authorization", "Bearer secret")
+		request.Header.Set("Content-Type", "application/json")
+		response := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(response, request)
+
+		assert.Equal(t, http.StatusConflict, response.Code)
+	})
+}
+
+// testWorkerStatus supplies deterministic worker state without opening SQLite.
+type testWorkerStatus struct {
+	// err simulates a worker snapshot failure.
+	err error
+}
+
+// Snapshot provides one sample enforcement and maintenance worker report.
+func (s testWorkerStatus) Snapshot(context.Context) (model.Workers, error) {
+	if s.err != nil {
+		return model.Workers{}, s.err
+	}
+
+	return model.Workers{
+		Enforcement: model.EnforcementWorker{
+			RuntimeStatus: model.RuntimeStatus{
+				State:     model.WorkerIdle,
+				StartedAt: time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC),
+			},
+			QueueStats: model.QueueStats{
+				PendingDeliveries: 2,
+			},
+		},
+		Maintenance: model.Maintenance{
+			State: model.WorkerIdle,
+		},
+	}, nil
+}
+
+// TestWorkersRoute verifies admin authentication and the serialized status contract.
+func TestWorkersRoute(t *testing.T) {
+	t.Parallel()
+
+	t.Run("disabled without an admin token", func(t *testing.T) {
+		t.Parallel()
+
+		handlers := newTestServer(server.Config{
+			Workers: testWorkerStatus{},
+			Logger:  slog.Default(),
+		})
+		response := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/workers", nil))
+
+		assert.Equal(t, http.StatusNotFound, response.Code)
+	})
+
+	t.Run("rejects anonymous requests", func(t *testing.T) {
+		t.Parallel()
+
+		handlers := newTestServer(server.Config{
+			AdminToken: "secret",
+			Workers:    testWorkerStatus{},
+			Logger:     slog.Default(),
+		})
+		response := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/workers", nil))
+
+		assert.Equal(t, http.StatusUnauthorized, response.Code)
+	})
+
+	t.Run("returns all workers to an administrator", func(t *testing.T) {
+		t.Parallel()
+
+		handlers := newTestServer(server.Config{
+			AdminToken: "secret",
+			Workers:    testWorkerStatus{},
+			Logger:     slog.Default(),
+		})
+		request := httptest.NewRequest(http.MethodGet, "/workers", nil)
+		request.Header.Set("Authorization", "Bearer secret")
+		response := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(response, request)
+
+		require.Equal(t, http.StatusOK, response.Code)
+		assert.Contains(t, response.Body.String(), `"pendingDeliveries":2`)
+		assert.Contains(t, response.Body.String(), `"maintenance"`)
+		assert.Contains(t, response.Body.String(), `"enforcement"`)
+		assert.Contains(t, response.Body.String(), `"notifications"`)
+		assert.Contains(t, response.Body.String(), `"state":"idle"`)
+	})
+
+	t.Run("respects the application route prefix", func(t *testing.T) {
+		t.Parallel()
+
+		handlers := newTestServer(server.Config{
+			AdminToken:  "secret",
+			RoutePrefix: "/warden",
+			Workers:     testWorkerStatus{},
+			Logger:      slog.Default(),
+		})
+		request := httptest.NewRequest(http.MethodGet, "/warden/workers", nil)
+		request.Header.Set("Authorization", "Bearer secret")
+		response := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(response, request)
+
+		assert.Equal(t, http.StatusOK, response.Code)
+	})
+
+	t.Run("does not reveal storage errors", func(t *testing.T) {
+		t.Parallel()
+
+		handlers := newTestServer(server.Config{
+			AdminToken: "secret",
+			Workers:    testWorkerStatus{err: errors.New("private database diagnostic")},
+			Logger:     slog.Default(),
+		})
+		request := httptest.NewRequest(http.MethodGet, "/workers", nil)
+		request.Header.Set("Authorization", "Bearer secret")
+		response := httptest.NewRecorder()
+		handlers.Application.ServeHTTP(response, request)
+
+		assert.Equal(t, http.StatusInternalServerError, response.Code)
+		assert.NotContains(t, response.Body.String(), "private database diagnostic")
+	})
+}
+
+// newTestServer supplies a disabled metrics registry unless the test configures one.
+func newTestServer(config server.Config) appkithttpserver.Handlers {
+	if config.Metrics == nil {
+		config.Metrics = metrics.NewRegistry(false, "test")
+	}
+
+	return server.New(config)
 }

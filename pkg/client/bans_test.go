@@ -8,10 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
 func TestGetPage(t *testing.T) {
@@ -88,5 +87,31 @@ func TestBan(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "one", result.Decision.ID)
 		assert.Equal(t, model.DecisionBanned, result.Decision.State)
+	})
+}
+
+func TestPublicResponseTypes(t *testing.T) {
+	t.Parallel()
+
+	t.Run("decisions and acknowledgements retain the wire fields", func(t *testing.T) {
+		t.Parallel()
+
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			assert.Equal(t, "Bearer secret", r.Header.Get("Authorization"))
+
+			_, _ = w.Write([]byte(`[{"decision":{"id":"one","revision":4,"ipAddress":"203.0.113.1","state":"banned"},"sources":[{"kind":"manual","reason":"test"}],"deliveries":[{"destination":"webhook.edge","acknowledgedRevision":3}]}]`))
+		}))
+		defer server.Close()
+
+		api, err := New(server.URL, "secret")
+		require.NoError(t, err)
+
+		records, err := api.List(t.Context())
+		require.NoError(t, err)
+		require.Len(t, records, 1)
+		assert.Equal(t, "203.0.113.1", records[0].Decision.IP)
+		assert.Equal(t, model.DecisionBanned, records[0].Decision.State)
+		assert.Equal(t, model.SourceManual, records[0].Sources[0].Kind)
+		assert.Equal(t, int64(3), records[0].Deliveries[0].Revision)
 	})
 }

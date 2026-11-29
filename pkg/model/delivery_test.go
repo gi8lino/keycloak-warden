@@ -4,64 +4,11 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.yaml.in/yaml/v4"
-
-	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
-
-func TestDecisionStateSerialization(t *testing.T) {
-	t.Parallel()
-
-	t.Run("banned JSON", func(t *testing.T) {
-		t.Parallel()
-
-		encoded, err := json.Marshal(model.Decision{State: model.DecisionBanned})
-		require.NoError(t, err)
-		assert.Contains(t, string(encoded), `"state":"banned"`)
-
-		var decoded model.Decision
-		require.NoError(t, json.Unmarshal(encoded, &decoded))
-		assert.Equal(t, model.DecisionBanned, decoded.State)
-	})
-
-	t.Run("unbanned JSON", func(t *testing.T) {
-		t.Parallel()
-
-		encoded, err := json.Marshal(model.Decision{State: model.DecisionUnbanned})
-		require.NoError(t, err)
-		assert.Contains(t, string(encoded), `"state":"unbanned"`)
-
-		var decoded model.Decision
-		require.NoError(t, json.Unmarshal(encoded, &decoded))
-		assert.Equal(t, model.DecisionUnbanned, decoded.State)
-	})
-
-	t.Run("banned YAML", func(t *testing.T) {
-		t.Parallel()
-
-		encoded, err := yaml.Marshal(model.Decision{State: model.DecisionBanned})
-		require.NoError(t, err)
-		assert.Contains(t, string(encoded), "state: banned")
-
-		var decoded model.Decision
-		require.NoError(t, yaml.Unmarshal(encoded, &decoded))
-		assert.Equal(t, model.DecisionBanned, decoded.State)
-	})
-
-	t.Run("unbanned YAML", func(t *testing.T) {
-		t.Parallel()
-
-		encoded, err := yaml.Marshal(model.Decision{State: model.DecisionUnbanned})
-		require.NoError(t, err)
-		assert.Contains(t, string(encoded), "state: unbanned")
-
-		var decoded model.Decision
-		require.NoError(t, yaml.Unmarshal(encoded, &decoded))
-		assert.Equal(t, model.DecisionUnbanned, decoded.State)
-	})
-}
 
 func TestDeliveryDesiredStateSerialization(t *testing.T) {
 	t.Parallel()

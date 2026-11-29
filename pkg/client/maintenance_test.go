@@ -8,10 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
 func TestMaintenance(t *testing.T) {
@@ -140,5 +139,26 @@ func TestMaintenanceTimeout(t *testing.T) {
 
 		_, err := client.OptimizeDatabase(t.Context())
 		require.NoError(t, err)
+	})
+}
+
+func TestMaintenanceResponseTypes(t *testing.T) {
+	t.Parallel()
+
+	t.Run("maintenance retains task timestamps", func(t *testing.T) {
+		t.Parallel()
+
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"prune":{"lastSuccessAt":"2026-11-12T12:00:00Z"},"optimize":{},"pruneInterval":"1h0m0s"}`))
+		}))
+		defer server.Close()
+
+		api, err := New(server.URL, "secret")
+		require.NoError(t, err)
+
+		status, err := api.MaintenanceStatus(t.Context())
+		require.NoError(t, err)
+		require.NotNil(t, status.Prune.LastSuccessAt)
+		assert.Equal(t, time.Date(2026, 11, 12, 12, 0, 0, 0, time.UTC), *status.Prune.LastSuccessAt)
 	})
 }
