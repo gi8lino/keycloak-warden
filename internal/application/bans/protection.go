@@ -3,6 +3,7 @@ package bans
 import (
 	"fmt"
 	"net/netip"
+	"slices"
 	"strings"
 )
 
@@ -63,13 +64,10 @@ func (p Protection) Empty() bool { return len(p.prefixes) == 0 }
 
 // Contains reports whether an address is protected, including mapped IPv4 addresses.
 func (p Protection) Contains(addr netip.Addr) bool {
-	for _, prefix := range p.prefixes {
-		if prefix.Contains(addr.Unmap()) {
-			return true
-		}
-	}
-
-	return false
+	addr = addr.Unmap()
+	return slices.ContainsFunc(p.prefixes, func(prefix netip.Prefix) bool {
+		return prefix.Contains(addr)
+	})
 }
 
 // Policy controls whether new bans may be created.

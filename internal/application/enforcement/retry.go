@@ -68,14 +68,14 @@ func (s *RetryService) Retry(ctx context.Context, request model.RetryRequest, no
 
 // validDecisionReference reports whether the decision ID and revision are valid.
 func validDecisionReference(id string, revision int64) bool {
-	return strings.TrimSpace(id) != "" &&
-		len(id) <= 128 &&
-		revision > 0
+	return strings.TrimSpace(id) != "" && // Reject empty or whitespace-only IDs.
+		len(id) <= 128 && // Limit the ID to 128 bytes.
+		revision > 0 // Require a positive revision.
 }
 
 // validActor reports whether the actor is nonempty, bounded and free of forbidden characters.
 func validActor(actor string) bool {
-	return len(actor) > 0 &&
-		len(actor) <= 512 &&
-		!strings.ContainsAny(actor, "\x00\r\n\t")
+	return len(actor) > 0 && // Reject empty actors.
+		len(actor) <= 512 && // Limit the actor to 512 bytes.
+		!strings.ContainsAny(actor, "\x00\r\n\t") // Reject NUL, CR, LF and tab characters.
 }
