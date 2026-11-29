@@ -99,7 +99,7 @@ func Run(parent context.Context, options Options) (err error) {
 	ctx, stop := grace.SignalContext(parent)
 	defer stop()
 
-	store, err := sqlite.Open(options.Database)
+	store, err := sqlite.Open(ctx, options.Database)
 	if err != nil {
 		return err
 	}

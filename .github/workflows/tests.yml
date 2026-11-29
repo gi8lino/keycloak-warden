@@ -12,6 +12,7 @@ on:
       - "internal/**"
       - "pkg/**"
       - "test/**"
+      - "scripts/**"
       - "go.mod"
       - "go.sum"
       - "Makefile"

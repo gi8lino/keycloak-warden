@@ -111,7 +111,7 @@ func TestRun(t *testing.T) {
 
 		require.ErrorContains(t, err, "address already in use")
 
-		store, err := sqlite.Open(options.Database)
+		store, err := sqlite.Open(t.Context(), options.Database)
 		require.NoError(t, err)
 		require.NoError(t, store.Close())
 	})

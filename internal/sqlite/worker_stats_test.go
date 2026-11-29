@@ -15,7 +15,7 @@ func TestWorkerStats(t *testing.T) {
 	t.Run("empty database has zero work", func(t *testing.T) {
 		t.Parallel()
 
-		store, err := Open(t.TempDir() + "/warden.db")
+		store, err := Open(t.Context(), t.TempDir()+"/warden.db")
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 
@@ -32,7 +32,7 @@ func TestWorkerStats(t *testing.T) {
 	t.Run("counts only current revisions and unexpired sources", func(t *testing.T) {
 		t.Parallel()
 
-		store, err := Open(t.TempDir() + "/warden.db")
+		store, err := Open(t.Context(), t.TempDir()+"/warden.db")
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 

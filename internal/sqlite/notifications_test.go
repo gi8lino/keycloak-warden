@@ -24,7 +24,7 @@ func TestNotificationQueue(t *testing.T) {
 		ctx := t.Context()
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		path := filepath.Join(t.TempDir(), "warden.db")
-		store, err := Open(path)
+		store, err := Open(t.Context(), path)
 		require.NoError(t, err)
 		t.Cleanup(func() {
 			if store != nil {
@@ -73,7 +73,7 @@ func TestNotificationQueue(t *testing.T) {
 
 		store = nil
 
-		reopened, err := Open(path)
+		reopened, err := Open(t.Context(), path)
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
 		require.NoError(t, reopened.BindNotificationIdentities(ctx, identities))

@@ -23,7 +23,7 @@ func TestRevisionJournal(t *testing.T) {
 	t.Run("captures reasons and release as separate immutable revisions", func(t *testing.T) {
 		t.Parallel()
 
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "history.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"webhook.receiver"}, bans.Policy{})
@@ -59,7 +59,7 @@ func TestRevisionJournal(t *testing.T) {
 	t.Run("does not record a revision for an unchanged extension", func(t *testing.T) {
 		t.Parallel()
 
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "history.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
@@ -89,7 +89,7 @@ func TestDeliveryOverview(t *testing.T) {
 	t.Run("includes an exhausted release and its last provider failure", func(t *testing.T) {
 		t.Parallel()
 
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "deliveries.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "deliveries.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"webhook.receiver"}, bans.Policy{})
@@ -127,7 +127,7 @@ func TestDeliveryOverview(t *testing.T) {
 	t.Run("excludes superseded revisions from the current overview", func(t *testing.T) {
 		t.Parallel()
 
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "deliveries.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "deliveries.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
@@ -156,7 +156,7 @@ func TestRevisionJournalAtomicity(t *testing.T) {
 	t.Run("rolls back decision and sources when journal insert fails", func(t *testing.T) {
 		t.Parallel()
 
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "atomic.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "atomic.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		viewer, err := overview.NewService(store)
@@ -194,7 +194,7 @@ func TestRevisionJournalPagination(t *testing.T) {
 	t.Run("bounds each page to twenty changes", func(t *testing.T) {
 		t.Parallel()
 
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "pagination.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "pagination.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
@@ -232,7 +232,7 @@ func TestSourceChangeJournal(t *testing.T) {
 	t.Run("records edits without revising the effective decision", func(t *testing.T) {
 		t.Parallel()
 
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "source-audit.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "source-audit.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 
@@ -269,7 +269,7 @@ func TestSourceChangeJournal(t *testing.T) {
 	t.Run("rolls back source events when the decision transaction fails", func(t *testing.T) {
 		t.Parallel()
 
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "source-rollback.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "source-rollback.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
@@ -311,7 +311,7 @@ func TestCurrentDeliveriesNotLimitedByHistoryPage(t *testing.T) {
 			targets = append(targets, fmt.Sprintf("webhook.receiver-%02d", i))
 		}
 
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "current-deliveries.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "current-deliveries.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, targets, bans.Policy{})
@@ -338,7 +338,7 @@ func TestRevisionJournalStablePagination(t *testing.T) {
 	t.Run("does not shift older pages after a new revision is committed", func(t *testing.T) {
 		t.Parallel()
 
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "pinned-revisions.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "pinned-revisions.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})

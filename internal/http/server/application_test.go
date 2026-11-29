@@ -84,7 +84,7 @@ func adminRequest(application http.Handler, method, path, token, body string) *h
 func liveBanHandlers(t *testing.T) (http.Handler, http.Handler) {
 	t.Helper()
 
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "warden.db"))
+	store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "warden.db"))
 
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
@@ -229,7 +229,7 @@ func TestNewApplication(t *testing.T) {
 				Ban: time.Minute,
 			},
 		}
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "warden.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "warden.db"))
 
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, store.Close()) })
@@ -435,7 +435,7 @@ func TestNewApplication(t *testing.T) {
 				Ban: 3 * time.Second,
 			},
 		}
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "warden.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "warden.db"))
 
 		require.NoError(t, err)
 		defer store.Close() //nolint:errcheck
@@ -548,7 +548,7 @@ func TestCreateBanRequestIsolation(t *testing.T) {
 func TestIncidentsRoute(t *testing.T) {
 	t.Parallel()
 
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "warden.db"))
+	store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "warden.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
 	operations, err := overview.NewService(store)

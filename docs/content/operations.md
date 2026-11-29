@@ -76,6 +76,8 @@ The first target generates and validates a candidate baseline without modifying 
 
 Back up persistent databases before replacing migration files and keep the previous migrations available through Git history.
 
+The Go migration tests discover the embedded migration versions and any `*_baseline.sql` automatically. `make verify` includes the Python consolidation regression tests; the application schema tests do not depend on historical migration filenames.
+
 ## Logs and investigation
 
 Enable request logs with `--access-log` and additional diagnostics with `--debug`. Choose `--log-format=json` (default) or `--log-format=text`. Inspect a decision and its destination acknowledgements with:

@@ -21,7 +21,7 @@ func TestValidateTargets(t *testing.T) {
 
 		ctx := t.Context()
 		path := filepath.Join(t.TempDir(), "warden.db")
-		store, err := sqlite.Open(path)
+		store, err := sqlite.Open(t.Context(), path)
 		require.NoError(t, err)
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
@@ -29,7 +29,7 @@ func TestValidateTargets(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, store.Close())
 
-		reopened, err := sqlite.Open(path)
+		reopened, err := sqlite.Open(t.Context(), path)
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
 
@@ -47,7 +47,7 @@ func TestValidateTargets(t *testing.T) {
 
 		ctx := t.Context()
 		path := filepath.Join(t.TempDir(), "warden.db")
-		store, err := sqlite.Open(path)
+		store, err := sqlite.Open(t.Context(), path)
 		require.NoError(t, err)
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
@@ -58,7 +58,7 @@ func TestValidateTargets(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, store.Close())
 
-		reopened, err := sqlite.Open(path)
+		reopened, err := sqlite.Open(t.Context(), path)
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
 
@@ -78,7 +78,7 @@ func TestBindTargetIdentities(t *testing.T) {
 	t.Run("rejects reassignment while a ban is outstanding", func(t *testing.T) {
 		t.Parallel()
 
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "warden.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "warden.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, store.Close()) })
 
@@ -96,7 +96,7 @@ func TestBindTargetIdentities(t *testing.T) {
 	t.Run("allows reassignment without obligations", func(t *testing.T) {
 		t.Parallel()
 
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "warden.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "warden.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, store.Close()) })
 

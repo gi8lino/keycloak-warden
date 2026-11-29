@@ -18,7 +18,7 @@ import (
 func openAtomicityStore(t *testing.T) *Store {
 	t.Helper()
 
-	store, err := Open(filepath.Join(t.TempDir(), "warden.db"))
+	store, err := Open(t.Context(), filepath.Join(t.TempDir(), "warden.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
 

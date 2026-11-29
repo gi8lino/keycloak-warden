@@ -1,4 +1,3 @@
-
 .DEFAULT_GOAL := help
 
 ## Tool Versions
@@ -119,7 +118,7 @@ cleanup-migrations: merge-migrations $(MIGRATION_CLEANUP) ## Replace old SQL mig
 
 .PHONY: test-migrations
 test-migrations: ## Run SQLite baseline generation and cleanup regression tests.
-	python3 -m unittest discover -s scripts/db -p 'test_*.py'
+	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/db -p 'test_*.py'
 
 ##@ Development
 
@@ -265,7 +264,7 @@ lint-fix: golangci-lint ## Run golangci-lint and apply fixes.
 	$(call run-tool,$(GOLANGCI_LINT),run --fix)
 
 .PHONY: check
-check: check-format vet test-race ## Run local formatting, vet and race checks.
+check: check-format vet test-race test-migrations ## Run formatting, vet, race, and migration checks.
 
 .PHONY: verify
 verify: check lint ## Run all local checks.

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Generate and install verified SQLite migration baselines for Warden."""
+"""Generate and install verified SQLite migration baselines for SQLite applications."""
+
+from __future__ import annotations
 
 import argparse
 import os
@@ -42,8 +44,12 @@ def migrations_in(directory: Path) -> list[tuple[int, Path]]:
     baselines = [(version, path) for version, path in migrations if path.name.endswith("_baseline.sql")]
     if len(baselines) > 1:
         raise BaselineError("Multiple baseline migrations found")
-    if baselines and baselines[0][0] != migrations[0][0]:
-        raise BaselineError("Existing baseline must be the earliest migration")
+    if baselines:
+        version, path = baselines[0]
+        if version != migrations[0][0]:
+            raise BaselineError("Existing baseline must be the earliest migration")
+        if baseline_replaces_through(path.read_text(encoding="utf-8")) != version - 1:
+            raise BaselineError(f"Baseline must replace through version {version - 1}")
     return migrations
 
 
@@ -91,7 +97,7 @@ def render_baseline(connection: sqlite3.Connection, replaces_through: int) -> st
         if statement.strip() not in ("BEGIN TRANSACTION;", "COMMIT;")
     ]
     return (
-        "-- Consolidated SQLite schema and seed data for Keycloak Warden.\n"
+        "-- Consolidated SQLite schema and seed data.\n"
         f"{BASELINE_MARKER}{replaces_through}\n\n"
         + "\n".join(statements)
         + "\n"
@@ -99,7 +105,7 @@ def render_baseline(connection: sqlite3.Connection, replaces_through: int) -> st
 
 
 def baseline_replaces_through(sql: str) -> int:
-    """Validate the baseline version marker consumed by Warden's Go loader."""
+    """Validate the baseline version marker consumed by the Go migration loader."""
     for line in sql.splitlines():
         if line.startswith(BASELINE_MARKER):
             value = line.removeprefix(BASELINE_MARKER)

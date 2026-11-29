@@ -89,7 +89,7 @@ func TestPrune(t *testing.T) {
 				Ban: time.Minute,
 			},
 		}
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "state.db"))
+		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "state.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, store.Close()) })
 		processor, err := ingestion.New(store, []detection.Rule{rule}, nil, bans.Policy{})

@@ -18,7 +18,7 @@ import (
 type Store struct {
 	// db owns the single SQLite connection used for state changes.
 	db *sql.DB
-	// lock holds exclusive Warden ownership until the SQLite connection closes.
+	// lock holds exclusive database ownership until the SQLite connection closes.
 	lock *flock.Flock
 	// changes coalesces committed decision changes until the worker observes them.
 	changes chan struct{}
@@ -27,35 +27,43 @@ type Store struct {
 }
 
 // Open opens or creates the database and runs embedded, versioned migrations.
-func Open(path string) (*Store, error) {
+func Open(ctx context.Context, path string) (*Store, error) {
+	if path == "" {
+		return nil, errors.New("database path is required")
+	}
+
 	absolute, err := filepath.Abs(path)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("resolve database path: %w", err)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(absolute), 0o700); err != nil {
+		return nil, fmt.Errorf("create database directory: %w", err)
 	}
 
 	file, err := os.OpenFile(absolute, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open database file: %w", err)
 	}
 	if err := file.Close(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("close database file: %w", err)
 	}
 
 	canonical, err := filepath.EvalSymlinks(absolute)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("resolve database symlinks: %w", err)
 	}
 
 	lock := flock.New(canonical+".lock", flock.SetPermissions(0o600))
 	acquired, err := lock.TryLock()
 	if err != nil {
-		return nil, fmt.Errorf("lock Warden database %q: %w", canonical, err)
+		return nil, errors.Join(fmt.Errorf("lock database %q: %w", canonical, err), lock.Close())
 	}
 	if !acquired {
-		return nil, fmt.Errorf("another Warden instance owns database %q", canonical)
+		return nil, errors.Join(fmt.Errorf("another instance owns database %q", canonical), lock.Close())
 	}
 
-	db, err := openDatabase(canonical)
+	db, err := openDatabase(ctx, canonical)
 	if err != nil {
 		return nil, errors.Join(err, lock.Close())
 	}
@@ -68,36 +76,31 @@ func Open(path string) (*Store, error) {
 	}, nil
 }
 
-// openDatabase initializes SQLite after the caller has acquired exclusive Warden ownership.
-func openDatabase(path string) (*sql.DB, error) {
+// openDatabase initializes SQLite after the caller has acquired exclusive ownership.
+func openDatabase(ctx context.Context, path string) (*sql.DB, error) {
 	location := url.URL{Scheme: "file", Path: path}
 	// Configure every connection, including replacements opened by database/sql.
 	location.RawQuery = url.Values{
 		"_pragma": {"busy_timeout(5000)", "foreign_keys(1)"},
 	}.Encode()
+
 	db, err := sql.Open("sqlite", location.String())
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("connect database: %w", err)
 	}
-
 	db.SetMaxOpenConns(1)
 
 	// WAL persists in the database and allows readers alongside a writer.
-	if _, err := db.Exec("PRAGMA journal_mode = WAL"); err != nil {
-		_ = db.Close()
-		return nil, err
+	if _, err := db.ExecContext(ctx, "PRAGMA journal_mode = WAL"); err != nil {
+		return nil, errors.Join(fmt.Errorf("configure sqlite database: %w", err), db.Close())
 	}
 
-	if err := migrate(context.Background(), db); err != nil {
-		_ = db.Close()
-		return nil, err
+	if err := migrate(ctx, db); err != nil {
+		return nil, errors.Join(fmt.Errorf("migrate sqlite database: %w", err), db.Close())
 	}
 
-	// Include every table after opening the connection; later calls use SQLite's
-	// lightweight default optimize mode to avoid unnecessary ANALYZE work.
-	if _, err := db.ExecContext(context.Background(), "PRAGMA optimize = 0x10002"); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("optimize sqlite database: %w", err)
+	if _, err := db.ExecContext(ctx, "PRAGMA optimize = 0x10002"); err != nil {
+		return nil, errors.Join(fmt.Errorf("optimize sqlite database: %w", err), db.Close())
 	}
 
 	return db, nil
@@ -106,7 +109,7 @@ func openDatabase(path string) (*sql.DB, error) {
 // Ping confirms that the underlying store can answer a query.
 func (s *Store) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
 
-// Close releases the database after HTTP handlers and dispatch have stopped.
+// Close releases the database and ownership after HTTP listeners have stopped.
 func (s *Store) Close() error { return errors.Join(s.db.Close(), s.lock.Close()) }
 
 // Changes signals that a committed decision may have changed the worker's next deadline.

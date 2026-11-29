@@ -103,7 +103,7 @@ func assertCorruptedBanRow(t *testing.T, update string) {
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
 
-	store, err = sqlite.Open(path)
+	store, err = sqlite.Open(t.Context(), path)
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
 
