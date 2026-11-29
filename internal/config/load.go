@@ -9,7 +9,7 @@ import (
 )
 
 // Load reads one strict YAML document containing detection rules and action destinations.
-func Load(path string) (cfg Config, err error) {
+func Load(path string) (Config, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return Config{}, err

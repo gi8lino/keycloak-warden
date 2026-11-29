@@ -176,6 +176,7 @@ func deliver(ctx context.Context, queue Queue, targets map[string]Target, policy
 	}
 
 	var sendErr error
+	// Preserve lifetime attempt numbering while enforcing the latest retry budget.
 	if job.Attempts-job.RetryBaseline < target.MaxAttempts {
 		sendErr = target.Provider.Deliver(ctx, job.Incident)
 	} else {
@@ -186,6 +187,7 @@ func deliver(ctx context.Context, queue Queue, targets map[string]Target, policy
 		return ctx.Err()
 	}
 
+	// Persist the outcome only after the send returns and cancellation has been checked.
 	completion := Complete(job, sendErr, target.MaxAttempts, time.Now(), policy.NextDelay(job.Delay))
 
 	if err := queue.FinishNotification(ctx, job, completion); err != nil {

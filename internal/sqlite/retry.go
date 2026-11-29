@@ -18,6 +18,7 @@ func (s *Store) RetryDelivery(ctx context.Context, request model.RetryRequest, n
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	// Admit only an exhausted, unacknowledged current revision; expired bans cannot be retried.
 	var ip string
 	var completed int64
 	err = tx.QueryRowContext(

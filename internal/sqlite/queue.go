@@ -15,6 +15,7 @@ func (s *Store) Next(ctx context.Context, now time.Time) (*enforcement.Job, erro
 	var job enforcement.Job
 	var expires int64
 	var previousDelayMillis int64
+	// Select only the current unacknowledged revision, after both retry gates open.
 	decision := &job.Decision
 	err := s.db.QueryRowContext(
 		ctx,
@@ -43,6 +44,7 @@ LIMIT 1
 `,
 		now.UnixMilli(),
 		now.UnixMilli(),
+		// Releases remain eligible after expiry; expired bans must not be sent.
 		model.DecisionUnbanned,
 		now.UnixMilli(),
 	).Scan(
@@ -167,9 +169,9 @@ ON CONFLICT (destination) DO UPDATE SET
 }
 
 // NextDeadline returns the earliest source expiry or eligible delivery time, or zero when idle.
-func (s *Store) NextDeadline(ctx context.Context) (deadline time.Time, err error) {
+func (s *Store) NextDeadline(ctx context.Context) (time.Time, error) {
 	var due sql.NullInt64
-	err = s.db.QueryRowContext(ctx, `
+	err := s.db.QueryRowContext(ctx, `
 SELECT MIN(deadline)
 FROM (
     SELECT MIN(expires) AS deadline

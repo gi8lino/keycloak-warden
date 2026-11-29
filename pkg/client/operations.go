@@ -34,11 +34,11 @@ func (c *Client) DecisionTimeline(ctx context.Context, id string, page int) (mod
 
 // validDecisionID reports whether the ID is safe to use as a URL path segment.
 func validDecisionID(id string) bool {
-	return id != "" &&
-		id != "." &&
-		id != ".." &&
-		len(id) <= 128 &&
-		!strings.ContainsAny(id, "/%\\?#")
+	return id != "" && // Require a nonempty path segment.
+		id != "." && // Reject the current-directory segment.
+		id != ".." && // Reject the parent-directory segment.
+		len(id) <= 128 && // Limit the ID to 128 bytes.
+		!strings.ContainsAny(id, "/%\\?#") // Reject separators, escapes and query or fragment delimiters.
 }
 
 // RetryDelivery queues one exhausted delivery without revising its decision.

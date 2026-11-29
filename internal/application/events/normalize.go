@@ -87,9 +87,9 @@ func validEnvelope(p Envelope) bool {
 		return false
 	}
 
-	return strings.TrimSpace(p.ID) != "" &&
-		len(p.ID) <= 128 &&
-		!p.Timestamp.IsZero()
+	return strings.TrimSpace(p.ID) != "" && // Reject blank event IDs.
+		len(p.ID) <= 128 && // Bound the deduplication key to 128 bytes.
+		!p.Timestamp.IsZero() // Require a producer timestamp.
 }
 
 // validUser checks the native type and bounded user metadata.
@@ -98,8 +98,8 @@ func validUser(p UserEvent) bool {
 		return false
 	}
 
-	return validIdentity(p.RealmID, p.UserID, p.ClientID) &&
-		len(p.Error) <= 512
+	return validIdentity(p.RealmID, p.UserID, p.ClientID) && // Bound realm, user and client metadata.
+		len(p.Error) <= 512 // Limit the native error code to 512 bytes.
 }
 
 // validAdmin checks the target realm, operation, resource and actor metadata.
@@ -112,6 +112,7 @@ func validAdmin(p AdminEvent) bool {
 		return false
 	}
 
+	// An event without actor metadata is valid; bound identity fields when present.
 	return p.Actor == nil || validIdentity(p.Actor.RealmID, p.Actor.UserID, p.Actor.ClientID)
 }
 
@@ -121,8 +122,8 @@ func validAdminLengths(p AdminEvent) bool {
 		return false
 	}
 
-	return len(p.ResourcePath) <= 2048 &&
-		len(p.Error) <= 512
+	return len(p.ResourcePath) <= 2048 && // Bound the resource path to 2048 bytes.
+		len(p.Error) <= 512 // Limit the native error code to 512 bytes.
 }
 
 // validIdentity bounds realm-scoped identity metadata.
@@ -136,6 +137,7 @@ func ValidIdentifier(value string) bool {
 		return false
 	}
 
+	// Native identifiers must start with an ASCII uppercase letter.
 	if value[0] < 'A' || value[0] > 'Z' {
 		return false
 	}

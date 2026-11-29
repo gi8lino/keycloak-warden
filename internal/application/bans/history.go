@@ -32,6 +32,7 @@ type HistoryPage struct {
 
 // NewHistoryPage validates the requested range and supplies the inspection read policy.
 func NewHistoryPage(page int, throughRevision int64) (HistoryPage, error) {
+	// Validate one-based pages before multiplying the SQL offset to avoid overflow.
 	if page < 1 || int64(page-1) > math.MaxInt64/HistoryPageSize {
 		return HistoryPage{}, fmt.Errorf("%w: history page must be a positive number within range", ErrInvalid)
 	}

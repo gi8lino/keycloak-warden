@@ -215,11 +215,11 @@ func resolveWebhookURL(
 
 // allowedWebhook checks webhook-specific URL restrictions and the shared transport policy.
 func allowedWebhook(u *url.URL) bool {
-	return u != nil &&
-		u.Hostname() != "" &&
-		u.User == nil &&
-		u.Fragment == "" &&
-		urlpolicy.AllowedTransport(u)
+	return u != nil && // Require a parsed URL.
+		u.Hostname() != "" && // Require a destination host.
+		u.User == nil && // Reject embedded credentials.
+		u.Fragment == "" && // Reject fragments, which are not sent to the receiver.
+		urlpolicy.AllowedTransport(u) // Require HTTPS or explicitly allowed loopback HTTP.
 }
 
 // resolveWebhookHeaders resolves and validates configured HTTP headers.

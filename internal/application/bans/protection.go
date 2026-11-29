@@ -49,10 +49,12 @@ func parseProtectedPrefix(value string) (netip.Prefix, error) {
 	}
 
 	if prefix.Addr().Is4In6() {
+		// A shorter prefix extends outside the IPv4-mapped IPv6 address range.
 		if prefix.Bits() < 96 {
 			return netip.Prefix{}, fmt.Errorf("ambiguous mapped IPv4 CIDR %q", value)
 		}
 
+		// Remove the 96-bit mapped IPv6 prefix to obtain the equivalent IPv4 CIDR.
 		prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-96)
 	}
 

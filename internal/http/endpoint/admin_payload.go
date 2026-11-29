@@ -36,6 +36,7 @@ func decodeAdminPayload(w http.ResponseWriter, r *http.Request, target any, inva
 		return false
 	}
 
+	// A second decode must reach EOF; reject trailing values and malformed suffixes.
 	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
 		writeAdminDecodeError(w, err, "Expected exactly one JSON object.", largeMessage)
 		return false

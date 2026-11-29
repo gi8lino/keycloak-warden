@@ -55,6 +55,7 @@ func New(repository Repository, rules []detection.Rule, targets []string, policy
 	}
 
 	rules = slices.Clone(rules)
+	// Clone nested slices so caller mutations cannot change the live rule set.
 	for i := range rules {
 		rules[i].Selector.Events = slices.Clone(rules[i].Selector.Events)
 		rules[i].Selector.Operations = slices.Clone(rules[i].Selector.Operations)
@@ -77,13 +78,17 @@ func (s *Service) Process(
 	ctx context.Context,
 	envelope events.Envelope,
 	clock func() time.Time,
-) (result Result, err error) {
+) (Result, error) {
 	event, err := events.Normalize(envelope)
 	if err != nil {
 		return Result{}, err
 	}
 
-	result = Result{Outcome: OutcomeIgnored, IP: event.Address()}
+	result := Result{
+		Outcome: OutcomeIgnored,
+		IP:      event.Address(),
+	}
+
 	matching := make([]detection.Rule, 0, len(s.rules))
 	protected := s.policy.Protection.Contains(event.IPAddress())
 	excluded := false
@@ -93,6 +98,7 @@ func (s *Service) Process(
 			continue
 		}
 
+		// Exclude the whole ban rule; independent monitoring rules can still match.
 		if rule.Actions.Ban > 0 && protected {
 			excluded = true
 			continue
@@ -102,17 +108,19 @@ func (s *Service) Process(
 	}
 
 	if len(matching) == 0 {
-		if excluded {
+		switch {
+		case excluded:
 			result.Outcome = OutcomeProtected
-		} else if s.missingIP(event) {
+		case s.missingIP(event):
 			result.Reason = "missing_ip"
-		} else {
+		default:
 			result.Reason = "unsupported_event_type"
 		}
 
 		return result, nil
 	}
 
+	// Sample the processing clock inside the transaction, after acquiring the write connection.
 	err = s.repository.TransactObservation(ctx, func(tx Transaction) error {
 		var processErr error
 		result, processErr = s.processMatches(ctx, tx, event, matching, clock(), !protected)
@@ -202,6 +210,7 @@ func (s *Service) processMatches(
 			}
 		}
 
+		// Already-triggered rules may renew bans even without a new threshold crossing.
 		if rule.Actions.Ban > longest {
 			longest = rule.Actions.Ban
 		}
@@ -217,6 +226,7 @@ func (s *Service) processMatches(
 
 	for i := range result.Incidents {
 		incident := &result.Incidents[i]
+		// Only ban incidents carry the longest requested expiry and resulting decision reference.
 		if incident.BanUntil != nil && longest > 0 {
 			expiry := now.Add(longest).UTC()
 			incident.EffectiveBanUntil = &expiry

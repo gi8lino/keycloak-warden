@@ -49,6 +49,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		return nil, fmt.Errorf("close database file: %w", err)
 	}
 
+	// Resolve aliases before deriving the lock path so symlinks share the same ownership lock.
 	canonical, err := filepath.EvalSymlinks(absolute)
 	if err != nil {
 		return nil, fmt.Errorf("resolve database symlinks: %w", err)

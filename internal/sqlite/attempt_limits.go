@@ -75,6 +75,7 @@ GROUP BY h.ip, h.revision
 		return err
 	}
 
+	// Collect updates before writing so the active query can be closed first.
 	var updates []attemptStatusUpdate
 	for rows.Next() {
 		var ip string

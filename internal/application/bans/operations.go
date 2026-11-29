@@ -171,6 +171,7 @@ func expireSources(
 			return nil, err
 		}
 
+		// Expiring one source is not a release while another active source still requires the ban.
 		if changed && decision.State == model.DecisionUnbanned {
 			released = append(released, decision)
 		}

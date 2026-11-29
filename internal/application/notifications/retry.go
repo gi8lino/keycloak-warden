@@ -53,8 +53,8 @@ func (s *RetryService) Retry(ctx context.Context, id int64, actor string, now ti
 
 // isValidRetryInput reports whether the notification ID and actor are valid.
 func isValidRetryInput(id int64, actor string) bool {
-	return id >= 1 &&
-		actor != "" &&
-		len(actor) <= 512 &&
-		!strings.ContainsAny(actor, "\x00\r\n\t")
+	return id >= 1 && // Require a positive occurrence ID.
+		actor != "" && // Require an actor after trimming.
+		len(actor) <= 512 && // Limit the actor to 512 bytes.
+		!strings.ContainsAny(actor, "\x00\r\n\t") // Reject NUL, CR, LF and tab characters.
 }

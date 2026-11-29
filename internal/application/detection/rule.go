@@ -102,11 +102,13 @@ func (r Rule) Validate() error {
 
 // validDuration checks the minimum and storage precision of a duration.
 func validDuration(d time.Duration) bool {
+	// Reject subsecond windows and durations that lose precision in SQLite.
 	return d >= time.Second && d%time.Millisecond == 0
 }
 
 // Matches reports whether a normalized envelope satisfies the selectors and aggregation keys.
 func (r Rule) Matches(e events.Envelope) bool {
+	// An event must supply both counting keys when distinct aggregation is enabled.
 	return r.Selector.Matches(e) && hasGroup(r.Aggregation.GroupBy, e) && hasGroup(r.Aggregation.Distinct, e)
 }
 
@@ -260,6 +262,7 @@ func hasGroup(group string, e events.Envelope) bool {
 	case GroupIP:
 		return e.IPAddress().IsValid()
 	case GroupUser:
+		// User identifiers are scoped to their identity realm, not the affected realm.
 		return e.UserID() != "" && e.IdentityRealm() != ""
 	case GroupRealm:
 		return e.RealmID() != ""

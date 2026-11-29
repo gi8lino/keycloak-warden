@@ -41,6 +41,7 @@ func parseApplicationURL(address string, allowInsecureHTTP bool) (*url.URL, erro
 		return nil, errors.New("application-url must have a host and no credentials, query, fragment, or encoded path")
 	}
 
+	// The opt-in permits remote HTTP only, never other unsupported schemes.
 	if !urlpolicy.AllowedTransport(parsed) && (!allowInsecureHTTP || parsed.Scheme != "http") {
 		return nil, errors.New("application-url requires HTTPS unless connecting to loopback")
 	}
@@ -56,12 +57,12 @@ func parseApplicationURL(address string, allowInsecureHTTP bool) (*url.URL, erro
 
 // isValidBaseURL rejects URL components unrelated to the administrative API base path.
 func isValidBaseURL(u *url.URL) bool {
-	return u.Hostname() != "" &&
-		u.User == nil &&
-		u.Opaque == "" &&
-		u.Fragment == "" &&
-		u.RawQuery == "" &&
-		!u.ForceQuery &&
-		u.RawPath == "" &&
-		u.EscapedPath() == u.Path
+	return u.Hostname() != "" && // Require a destination host.
+		u.User == nil && // Reject embedded credentials.
+		u.Opaque == "" && // Require a hierarchical URL.
+		u.Fragment == "" && // Reject a client-side fragment.
+		u.RawQuery == "" && // Reject a base query.
+		!u.ForceQuery && // Reject even an empty explicit query marker.
+		u.RawPath == "" && // Reject a separate encoded path representation.
+		u.EscapedPath() == u.Path // Reject paths that require escaping.
 }

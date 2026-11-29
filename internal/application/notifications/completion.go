@@ -44,6 +44,7 @@ func Complete(job Job, deliveryErr error, limit int, now time.Time, delay time.D
 		NextAt:   now,
 	}
 
+	// Subtract the retry baseline to count only attempts against the current budget.
 	if job.Attempts-job.RetryBaseline < limit {
 		result.Attempts++
 		result.Attempted = true
@@ -54,6 +55,7 @@ func Complete(job Job, deliveryErr error, limit int, now time.Time, delay time.D
 	}
 
 	switch {
+	// A budget reconciliation without a send cannot acknowledge delivery.
 	case result.Attempted && deliveryErr == nil:
 		result.State = Delivered
 	case result.Attempts-job.RetryBaseline >= limit:

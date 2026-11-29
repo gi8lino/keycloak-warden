@@ -53,6 +53,7 @@ func (p RetryPolicy) NextDelay(previous time.Duration) time.Duration {
 		return p.InitialDelay
 	}
 
+	// Check before doubling to avoid duration overflow and cap the next delay.
 	if previous > p.MaxDelay/2 {
 		return p.MaxDelay
 	}

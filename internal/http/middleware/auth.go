@@ -58,6 +58,7 @@ func AuthenticateSnitch(secret string) func(http.Handler) http.Handler {
 				return
 			}
 
+			// Restore the exact verified bytes for the downstream JSON decoder.
 			r.Body = io.NopCloser(bytes.NewReader(body))
 			next.ServeHTTP(w, r)
 		})

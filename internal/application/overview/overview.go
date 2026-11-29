@@ -36,6 +36,7 @@ type Query struct {
 
 // NewQuery validates offset calculations before database access.
 func NewQuery(page int) (Query, error) {
+	// Validate one-based pages before multiplying the SQL offset to avoid overflow.
 	if page < 1 || int64(page-1) > math.MaxInt64/PageSize {
 		return Query{}, fmt.Errorf("%w: page must be positive and within range", ErrInvalid)
 	}
@@ -132,9 +133,9 @@ func (s *Service) Deliveries(
 		return model.DeliveryOverviewPage{}, fmt.Errorf("%w: unsupported delivery status", ErrInvalid)
 	}
 
-	if len(destination) > MaxDestinationLength ||
-		strings.TrimSpace(destination) != destination ||
-		strings.ContainsAny(destination, "\x00\r\n\t") {
+	if len(destination) > MaxDestinationLength || // Reject oversized destination filters.
+		strings.TrimSpace(destination) != destination || // Require exact names without surrounding whitespace.
+		strings.ContainsAny(destination, "\x00\r\n\t") { // Reject NUL, CR, LF and tab characters.
 		return model.DeliveryOverviewPage{}, fmt.Errorf("%w: invalid destination", ErrInvalid)
 	}
 

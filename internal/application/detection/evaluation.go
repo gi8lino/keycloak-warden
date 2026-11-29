@@ -24,6 +24,7 @@ func Crossed(ctx context.Context, counter Counter, rule Rule, query MatchQuery, 
 		return true, nil
 	}
 
+	// Compare against the count before the triggering event, including distinct counts.
 	query.ExcludeEventID = id
 	previous, err := counter.CountMatches(ctx, query)
 

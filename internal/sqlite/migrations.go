@@ -117,6 +117,7 @@ func parseMigration(files fs.FS, name string) (migration, error) {
 	if err != nil {
 		return migration{}, fmt.Errorf("migration %q: %w", name, err)
 	}
+	// The baseline must immediately follow the last historical version it replaces.
 	if item.replacesThrough != item.version-1 {
 		return migration{}, fmt.Errorf("migration %q: baseline must replace through version %d", name, item.version-1)
 	}

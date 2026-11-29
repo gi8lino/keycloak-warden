@@ -7,16 +7,19 @@ import (
 	"github.com/gi8lino/keycloak-warden/internal/application/detection"
 )
 
-// CountMatches counts observations with the same selectors and aggregation key.
-func (t *transaction) CountMatches(ctx context.Context, criteria detection.MatchQuery) (count int, err error) {
+// CountMatches counts observations matching the supplied criteria.
+func (t *transaction) CountMatches(ctx context.Context, criteria detection.MatchQuery) (int, error) {
 	query, args := matchQuery(criteria)
-	err = t.tx.QueryRowContext(ctx, query, args...).Scan(&count)
+
+	var count int
+	err := t.tx.QueryRowContext(ctx, query, args...).Scan(&count)
 
 	return count, err
 }
 
 // matchQuery builds a parameterized count for a validated rule and matching event.
 func matchQuery(criteria detection.MatchQuery) (string, []any) {
+	// Use an exclusive lower and inclusive upper receive-time boundary.
 	where := []string{"received > ?", "received <= ?", "source = ?", "event_kind = ?"}
 	args := []any{criteria.Since.UnixMilli(), criteria.Through.UnixMilli(), criteria.Source, criteria.Kind}
 	appendSelector := func(column string, values []string) {
@@ -51,10 +54,12 @@ func matchQuery(criteria detection.MatchQuery) (string, []any) {
 		args = append(args, key)
 	}
 
+	// Do not turn observations collected from protected addresses into future bans.
 	if criteria.EligibleOnly {
 		where = append(where, "ban_eligible = 1")
 	}
 
+	// Manual release resets ban counting without deleting replay-protection observations.
 	if criteria.CurrentGeneration {
 		where = append(where, `generation = COALESCE((
             SELECT failure_generation
@@ -75,6 +80,7 @@ func matchQuery(criteria detection.MatchQuery) (string, []any) {
 		projection = "DISTINCT ip"
 		where = append(where, "ip <> ''")
 	case detection.GroupUser:
+		// Count realm-scoped identities, not globally unique user IDs.
 		projection = "DISTINCT identity_realm, user_id"
 		where = append(where, "identity_realm <> ''", "user_id <> ''")
 	}
