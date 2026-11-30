@@ -759,7 +759,7 @@ func TestNotificationRoutes(t *testing.T) {
 			Notifications: notificationAPI{},
 			Logger:        slog.Default(),
 		})
-		request := httptest.NewRequest(http.MethodGet, "/notifications?before-id=50", nil)
+		request := httptest.NewRequest(http.MethodGet, "/notifications?before-id=018f1234-5678-7000-8000-000000000050", nil)
 		request.Header.Set("Authorization", "Bearer secret")
 		response := httptest.NewRecorder()
 		handlers.Application.ServeHTTP(response, request)
