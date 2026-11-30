@@ -25,16 +25,12 @@ func TestNotifications(t *testing.T) {
 			TemplateVars: map[string]string{"channel": "example"},
 		}
 		notificationTargets, err := Notifications(config.Notifications{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{"ops": settings},
-			},
+			Webhook: map[string]config.WebhookTarget{"ops": settings},
 		})
 		require.NoError(t, err)
 
 		enforcementTargets, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{"ops": settings},
-			},
+			Webhook: map[string]config.WebhookTarget{"ops": settings},
 		})
 		require.NoError(t, err)
 
@@ -50,12 +46,10 @@ func TestNotifications(t *testing.T) {
 		t.Parallel()
 
 		_, err := Notifications(config.Notifications{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"ops": {
-						URL:          "https://example.org/hook",
-						BodyTemplate: `literal:{"state": {{ .Payload.State | json }}}`,
-					},
+			Webhook: map[string]config.WebhookTarget{
+				"ops": {
+					URL:          "https://example.org/hook",
+					BodyTemplate: `literal:{"state": {{ .Payload.State | json }}}`,
 				},
 			},
 		})
@@ -109,13 +103,11 @@ func assertBanTemplate(t *testing.T, name string, vars map[string]string) {
 	t.Helper()
 
 	_, _, err := Destinations(config.Enforcements{
-		Delivery: config.Delivery{
-			Webhook: map[string]config.WebhookTarget{
-				"example": {
-					URL:          "https://example.org/hook",
-					BodyTemplate: "file:" + filepath.Join("..", "..", "deploy", "kubernetes", "templates", name),
-					TemplateVars: vars,
-				},
+		Webhook: map[string]config.WebhookTarget{
+			"example": {
+				URL:          "https://example.org/hook",
+				BodyTemplate: "file:" + filepath.Join("..", "..", "deploy", "kubernetes", "templates", name),
+				TemplateVars: vars,
 			},
 		},
 	})
@@ -127,13 +119,11 @@ func assertIncidentTemplate(t *testing.T, name string, vars map[string]string) {
 	t.Helper()
 
 	_, err := Notifications(config.Notifications{
-		Delivery: config.Delivery{
-			Webhook: map[string]config.WebhookTarget{
-				"example": {
-					URL:          "https://example.org/hook",
-					BodyTemplate: "file:" + filepath.Join("..", "..", "deploy", "kubernetes", "templates", name),
-					TemplateVars: vars,
-				},
+		Webhook: map[string]config.WebhookTarget{
+			"example": {
+				URL:          "https://example.org/hook",
+				BodyTemplate: "file:" + filepath.Join("..", "..", "deploy", "kubernetes", "templates", name),
+				TemplateVars: vars,
 			},
 		},
 	})

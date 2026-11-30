@@ -91,6 +91,14 @@ MANAGEMENT_LISTEN_ADDRESS ?= 127.0.0.1:$(WARDEN_MANAGEMENT_ASSIGNED_PORT)
 DATABASE ?= warden.db
 RUN_ARGS ?=
 
+.PHONY: modernize
+modernize: ## Show Go code modernization opportunities.
+	go fix -diff ./...
+
+.PHONY: modernize-fix
+modernize-fix: ## Apply Go code modernization fixes.
+	go fix ./...
+
 ## SQLite Migration Consolidation
 
 MIGRATION_DIR := internal/sqlite/migrations

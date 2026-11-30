@@ -17,12 +17,10 @@ func TestNotificationsValidate(t *testing.T) {
 		t.Parallel()
 
 		cfg := Notifications{
-			Delivery: Delivery{
-				Webhook: map[string]WebhookTarget{
-					"slack-security":         {URL: "https://example.org/security"},
-					"slack-operations":       {URL: "https://example.org/operations"},
-					"msteams-administrators": {URL: "https://example.org/teams"},
-				},
+			Webhook: map[string]WebhookTarget{
+				"slack-security":         {URL: "https://example.org/security"},
+				"slack-operations":       {URL: "https://example.org/operations"},
+				"msteams-administrators": {URL: "https://example.org/teams"},
 			},
 		}
 		rules := detection.Rules{"audit": {Actions: detection.Actions{Notify: []string{"slack-security", "slack-operations", "msteams-administrators"}}}}
@@ -42,9 +40,7 @@ func TestNotificationsValidate(t *testing.T) {
 		t.Parallel()
 
 		cfg := Notifications{
-			Delivery: Delivery{
-				Webhook: map[string]WebhookTarget{"slack-ops": {URL: "https://example.org"}},
-			},
+			Webhook: map[string]WebhookTarget{"slack-ops": {URL: "https://example.org"}},
 		}
 		rules := detection.Rules{"audit": {Actions: detection.Actions{Notify: []string{"slack-ops", "slack-ops"}}}}
 
@@ -55,10 +51,8 @@ func TestNotificationsValidate(t *testing.T) {
 		t.Parallel()
 
 		cfg := Notifications{
-			Delivery: Delivery{
-				RetryInitialDelay: time.Minute,
-				RetryMaxDelay:     time.Second,
-			},
+			RetryInitialDelay: time.Minute,
+			RetryMaxDelay:     time.Second,
 		}
 
 		assert.ErrorContains(t, cfg.Validate(nil), "retry-max-delay")
@@ -103,9 +97,7 @@ notifications:
 		t.Parallel()
 
 		cfg := Notifications{
-			Delivery: Delivery{
-				Webhook: map[string]WebhookTarget{"ops": {URL: "https://example.org"}},
-			},
+			Webhook: map[string]WebhookTarget{"ops": {URL: "https://example.org"}},
 		}
 		rules := detection.Rules{"audit": {Actions: detection.Actions{Notify: []string{"webhook.ops"}}}}
 

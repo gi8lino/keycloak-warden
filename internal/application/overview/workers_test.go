@@ -123,18 +123,14 @@ func TestWorkerSnapshot(t *testing.T) {
 		nextDeadline := startedAt.Add(time.Hour)
 
 		status := model.EnforcementWorker{
-			RuntimeStatus: model.RuntimeStatus{
-				State:     model.WorkerIdle,
-				StartedAt: startedAt,
-			},
-			QueueStats: model.QueueStats{
-				PendingDeliveries:   2,
-				RetryingDeliveries:  3,
-				ExhaustedDeliveries: 1,
-				ActiveBans:          4,
-				LastAttemptAt:       &lastAttemptAt,
-			},
-			NextDeadline: &nextDeadline,
+			State:               model.WorkerIdle,
+			StartedAt:           startedAt,
+			PendingDeliveries:   2,
+			RetryingDeliveries:  3,
+			ExhaustedDeliveries: 1,
+			ActiveBans:          4,
+			LastAttemptAt:       &lastAttemptAt,
+			NextDeadline:        &nextDeadline,
 		}
 
 		encoded, err := json.Marshal(status)

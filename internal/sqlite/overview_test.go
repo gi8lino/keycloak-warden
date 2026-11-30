@@ -207,7 +207,7 @@ func TestRevisionJournalPagination(t *testing.T) {
 
 		// Seed one decision with a series of real revisions. These are fixture
 		// operations, not generated test cases; the test remains one explicit subtest.
-		for i := 0; i < 21; i++ {
+		for i := range 21 {
 			_, err := service.BanManual(t.Context(), bans.ManualBanRequest{
 				IP: "203.0.113.60", Duration: time.Duration(i+1) * time.Hour, Reason: "extension",
 			}, now)
@@ -307,7 +307,7 @@ func TestCurrentDeliveriesNotLimitedByHistoryPage(t *testing.T) {
 		t.Parallel()
 
 		targets := make([]string, 0, 20)
-		for i := 0; i < 20; i++ {
+		for i := range 20 {
 			targets = append(targets, fmt.Sprintf("webhook.receiver-%02d", i))
 		}
 
@@ -349,7 +349,7 @@ func TestRevisionJournalStablePagination(t *testing.T) {
 
 		now := time.Now().UTC()
 
-		for i := 0; i < 21; i++ {
+		for i := range 21 {
 			_, err := service.BanManual(t.Context(), bans.ManualBanRequest{
 				IP: "203.0.113.66", Duration: time.Duration(i+1) * time.Hour, Reason: "extension",
 			}, now)

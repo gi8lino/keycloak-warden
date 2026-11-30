@@ -50,14 +50,10 @@ func TestWorkersJSON(t *testing.T) {
 		t.Parallel()
 
 		worker := EnforcementWorker{
-			RuntimeStatus: RuntimeStatus{
-				State:     WorkerIdle,
-				StartedAt: time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC),
-			},
-			QueueStats: QueueStats{
-				PendingDeliveries: 3,
-				ActiveBans:        2,
-			},
+			State:             WorkerIdle,
+			StartedAt:         time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC),
+			PendingDeliveries: 3,
+			ActiveBans:        2,
 		}
 
 		encoded, err := json.Marshal(worker)

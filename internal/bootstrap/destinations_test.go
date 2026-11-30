@@ -26,11 +26,9 @@ func TestDestinations(t *testing.T) {
 		t.Parallel()
 
 		providers, names, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"edge": {URL: "https://example.org/a"},
-					"ops":  {URL: "https://example.org/b"},
-				},
+			Webhook: map[string]config.WebhookTarget{
+				"edge": {URL: "https://example.org/a"},
+				"ops":  {URL: "https://example.org/b"},
 			},
 			Cloudflare: map[string]config.CloudflareTarget{
 				"edge": {ZoneID: strings.Repeat("a", 32), APIToken: "token"},
@@ -46,11 +44,9 @@ func TestDestinations(t *testing.T) {
 		t.Parallel()
 
 		providers, names, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"custom-name-a": {URL: "https://example.org/a"},
-					"custom-name-b": {URL: "https://example.org/b"},
-				},
+			Webhook: map[string]config.WebhookTarget{
+				"custom-name-a": {URL: "https://example.org/a"},
+				"custom-name-b": {URL: "https://example.org/b"},
 			},
 			Cloudflare: map[string]config.CloudflareTarget{
 				"primary-domain": {ZoneID: strings.Repeat("a", 32), APIToken: "token"},
@@ -100,10 +96,8 @@ func TestDestinations(t *testing.T) {
 		t.Parallel()
 
 		providers, names, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"ops/alerts": {URL: "https://example.org/events"},
-				},
+			Webhook: map[string]config.WebhookTarget{
+				"ops/alerts": {URL: "https://example.org/events"},
 			},
 		})
 		require.NoError(t, err)
@@ -128,10 +122,8 @@ func assertInvalidWebhookTargetName(t *testing.T, name string) {
 	t.Helper()
 
 	_, _, err := Destinations(config.Enforcements{
-		Delivery: config.Delivery{
-			Webhook: map[string]config.WebhookTarget{
-				name: {URL: "https://example.org"},
-			},
+		Webhook: map[string]config.WebhookTarget{
+			name: {URL: "https://example.org"},
 		},
 	})
 
@@ -163,10 +155,8 @@ func TestResolveWebhookURL(t *testing.T) {
 		t.Parallel()
 
 		_, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"edge": {URL: "htps://example.org/events"},
-				},
+			Webhook: map[string]config.WebhookTarget{
+				"edge": {URL: "htps://example.org/events"},
 			},
 		})
 
@@ -179,10 +169,8 @@ func assertResolvedWebhookURL(t *testing.T, reference, want string) {
 	t.Helper()
 
 	providers, _, err := Destinations(config.Enforcements{
-		Delivery: config.Delivery{
-			Webhook: map[string]config.WebhookTarget{
-				"edge": {URL: reference},
-			},
+		Webhook: map[string]config.WebhookTarget{
+			"edge": {URL: reference},
 		},
 	})
 	require.NoError(t, err)
@@ -264,15 +252,13 @@ func TestDestinationsValueResolution(t *testing.T) {
 	require.NoError(t, os.WriteFile(headerFile, []byte("file-header-value\n"), 0o600))
 
 	providers, names, err := Destinations(config.Enforcements{
-		Delivery: config.Delivery{
-			Webhook: map[string]config.WebhookTarget{
-				"notification": {
-					URL: "env:WARDEN_TEST_WEBHOOK_URL",
-					Headers: map[string]string{
-						"Authorization": "env:WARDEN_TEST_WEBHOOK_HEADER",
-						"X-API-Key":     "secret:" + headerFile,
-						"X-Source":      "literal:custom:source",
-					},
+		Webhook: map[string]config.WebhookTarget{
+			"notification": {
+				URL: "env:WARDEN_TEST_WEBHOOK_URL",
+				Headers: map[string]string{
+					"Authorization": "env:WARDEN_TEST_WEBHOOK_HEADER",
+					"X-API-Key":     "secret:" + headerFile,
+					"X-Source":      "literal:custom:source",
 				},
 			},
 		},
@@ -419,10 +405,8 @@ func assertInvalidWebhookURL(t *testing.T, reference string) {
 	t.Helper()
 
 	_, _, err := Destinations(config.Enforcements{
-		Delivery: config.Delivery{
-			Webhook: map[string]config.WebhookTarget{
-				"receiver": {URL: reference},
-			},
+		Webhook: map[string]config.WebhookTarget{
+			"receiver": {URL: reference},
 		},
 	})
 
@@ -434,10 +418,8 @@ func assertInvalidWebhookHeader(t *testing.T, reference string) {
 	t.Helper()
 
 	_, _, err := Destinations(config.Enforcements{
-		Delivery: config.Delivery{
-			Webhook: map[string]config.WebhookTarget{
-				"receiver": {URL: "https://example.org/events", Headers: map[string]string{"X-API-Key": reference}},
-			},
+		Webhook: map[string]config.WebhookTarget{
+			"receiver": {URL: "https://example.org/events", Headers: map[string]string{"X-API-Key": reference}},
 		},
 	})
 
@@ -472,10 +454,8 @@ func TestDestinationsProviderValidation(t *testing.T) {
 		t.Parallel()
 
 		_, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"receiver": {URL: "http://remote.example/events"},
-				},
+			Webhook: map[string]config.WebhookTarget{
+				"receiver": {URL: "http://remote.example/events"},
 			},
 		})
 
@@ -506,12 +486,10 @@ func TestWebhookHeaderValueValidation(t *testing.T) {
 		t.Parallel()
 
 		providers, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"edge": {URL: "https://example.org", Headers: map[string]string{
-						"Host": "example.org", "Content-Length": "123", "Transfer-Encoding": "chunked",
-					}},
-				},
+			Webhook: map[string]config.WebhookTarget{
+				"edge": {URL: "https://example.org", Headers: map[string]string{
+					"Host": "example.org", "Content-Length": "123", "Transfer-Encoding": "chunked",
+				}},
 			},
 		})
 		require.NoError(t, err)
@@ -527,12 +505,10 @@ func TestWebhookHeaderValueValidation(t *testing.T) {
 		t.Parallel()
 
 		_, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"edge": {
-						URL:     "https://example.org",
-						Headers: map[string]string{"X-Key": "abc\tdef"},
-					},
+			Webhook: map[string]config.WebhookTarget{
+				"edge": {
+					URL:     "https://example.org",
+					Headers: map[string]string{"X-Key": "abc\tdef"},
 				},
 			},
 		})
@@ -542,12 +518,10 @@ func TestWebhookHeaderValueValidation(t *testing.T) {
 	t.Run("validates resolved header value", func(t *testing.T) {
 		t.Setenv("WARDEN_TEST_BAD_HEADER_VALUE", "oops\r\nInjected: yes")
 		_, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"edge": {
-						URL:     "https://example.org",
-						Headers: map[string]string{"X-Key": "env:WARDEN_TEST_BAD_HEADER_VALUE"},
-					},
+			Webhook: map[string]config.WebhookTarget{
+				"edge": {
+					URL:     "https://example.org",
+					Headers: map[string]string{"X-Key": "env:WARDEN_TEST_BAD_HEADER_VALUE"},
 				},
 			},
 		})
@@ -559,12 +533,10 @@ func TestWebhookHeaderValueValidation(t *testing.T) {
 		t.Parallel()
 
 		_, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"edge": {
-						URL:     "https://example.org",
-						Headers: map[string]string{"Content-Type": "text/plain"},
-					},
+			Webhook: map[string]config.WebhookTarget{
+				"edge": {
+					URL:     "https://example.org",
+					Headers: map[string]string{"Content-Type": "text/plain"},
 				},
 			},
 		})
@@ -578,12 +550,10 @@ func assertInvalidHeaderValue(t *testing.T, value string) {
 	t.Helper()
 
 	_, _, err := Destinations(config.Enforcements{
-		Delivery: config.Delivery{
-			Webhook: map[string]config.WebhookTarget{
-				"edge": {
-					URL:     "https://example.org",
-					Headers: map[string]string{"X-API-Key": value},
-				},
+		Webhook: map[string]config.WebhookTarget{
+			"edge": {
+				URL:     "https://example.org",
+				Headers: map[string]string{"X-API-Key": value},
 			},
 		},
 	})
@@ -605,15 +575,13 @@ func TestDeterministicDestinations(t *testing.T) {
 		t.Parallel()
 
 		targets := config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"zeta": {
-						URL: "bad://example.org",
-					},
-					"alpha": {
-						URL:     "https://example.org",
-						Headers: map[string]string{"X-Key": "env:WARDEN_TEST_UNKNOWN_ALPHA_201"},
-					},
+			Webhook: map[string]config.WebhookTarget{
+				"zeta": {
+					URL: "bad://example.org",
+				},
+				"alpha": {
+					URL:     "https://example.org",
+					Headers: map[string]string{"X-Key": "env:WARDEN_TEST_UNKNOWN_ALPHA_201"},
 				},
 			},
 		}
@@ -626,14 +594,12 @@ func TestDeterministicDestinations(t *testing.T) {
 		t.Parallel()
 
 		targets := config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"ops": {
-						URL: "https://example.org",
-						Headers: map[string]string{
-							"Z-Key": "env:WARDEN_TEST_UNKNOWN_Z_202",
-							"A-Key": "env:WARDEN_TEST_UNKNOWN_A_203",
-						},
+			Webhook: map[string]config.WebhookTarget{
+				"ops": {
+					URL: "https://example.org",
+					Headers: map[string]string{
+						"Z-Key": "env:WARDEN_TEST_UNKNOWN_Z_202",
+						"A-Key": "env:WARDEN_TEST_UNKNOWN_A_203",
 					},
 				},
 			},
@@ -654,12 +620,10 @@ func TestWebhookBodyTemplate(t *testing.T) {
 		require.NoError(t, os.WriteFile(path, []byte(`{"text": {{ json .Payload.IP }}}`), 0o600))
 
 		providers, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"slack": {
-						URL:          "https://example.org/webhook",
-						BodyTemplate: "file:" + path,
-					},
+			Webhook: map[string]config.WebhookTarget{
+				"slack": {
+					URL:          "https://example.org/webhook",
+					BodyTemplate: "file:" + path,
 				},
 			},
 		})
@@ -685,12 +649,10 @@ func TestWebhookBodyTemplate(t *testing.T) {
 		t.Parallel()
 
 		providers, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"slack": {
-						URL:          "https://example.org/webhook",
-						BodyTemplate: `literal:{"text": {{ json .Payload.IP }}}`,
-					},
+			Webhook: map[string]config.WebhookTarget{
+				"slack": {
+					URL:          "https://example.org/webhook",
+					BodyTemplate: `literal:{"text": {{ json .Payload.IP }}}`,
 				},
 			},
 		})
@@ -708,10 +670,8 @@ func TestWebhookBodyTemplate(t *testing.T) {
 		t.Parallel()
 
 		providers, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"plain": {URL: "https://example.org/webhook"},
-				},
+			Webhook: map[string]config.WebhookTarget{
+				"plain": {URL: "https://example.org/webhook"},
 			},
 		})
 		require.NoError(t, err)
@@ -722,12 +682,10 @@ func TestWebhookBodyTemplate(t *testing.T) {
 		t.Parallel()
 
 		_, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"slack": {
-						URL:          "https://example.org/webhook",
-						BodyTemplate: "file:" + filepath.Join(t.TempDir(), "missing.tmpl"),
-					},
+			Webhook: map[string]config.WebhookTarget{
+				"slack": {
+					URL:          "https://example.org/webhook",
+					BodyTemplate: "file:" + filepath.Join(t.TempDir(), "missing.tmpl"),
 				},
 			},
 		})
@@ -740,12 +698,10 @@ func TestWebhookBodyTemplate(t *testing.T) {
 		t.Parallel()
 
 		_, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"slack": {
-						URL:          "https://example.org/webhook",
-						BodyTemplate: `literal:{{ if .Payload.IP }}`,
-					},
+			Webhook: map[string]config.WebhookTarget{
+				"slack": {
+					URL:          "https://example.org/webhook",
+					BodyTemplate: `literal:{{ if .Payload.IP }}`,
 				},
 			},
 		})
@@ -757,12 +713,10 @@ func TestWebhookBodyTemplate(t *testing.T) {
 		t.Parallel()
 
 		_, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"slack": {
-						URL:          "https://example.org/webhook",
-						BodyTemplate: `literal:{"text":`,
-					},
+			Webhook: map[string]config.WebhookTarget{
+				"slack": {
+					URL:          "https://example.org/webhook",
+					BodyTemplate: `literal:{"text":`,
 				},
 			},
 		})
@@ -775,12 +729,10 @@ func TestWebhookBodyTemplate(t *testing.T) {
 		t.Parallel()
 
 		_, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"slack": {
-						URL:          "https://example.org/webhook",
-						BodyTemplate: "   ",
-					},
+			Webhook: map[string]config.WebhookTarget{
+				"slack": {
+					URL:          "https://example.org/webhook",
+					BodyTemplate: "   ",
 				},
 			},
 		})
@@ -796,10 +748,8 @@ func TestDestinationsResponse(t *testing.T) {
 		t.Parallel()
 
 		providers, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"ops": {URL: "https://example.org/notifications"},
-				},
+			Webhook: map[string]config.WebhookTarget{
+				"ops": {URL: "https://example.org/notifications"},
 			},
 		})
 		require.NoError(t, err)
@@ -879,10 +829,8 @@ func TestWebhookTemplateVars(t *testing.T) {
 		defer server.Close()
 
 		providers, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"slack": {URL: server.URL, BodyTemplate: "file:" + path, TemplateVars: map[string]string{"channel": "env:WARDEN_TEST_CHANNEL"}},
-				},
+			Webhook: map[string]config.WebhookTarget{
+				"slack": {URL: server.URL, BodyTemplate: "file:" + path, TemplateVars: map[string]string{"channel": "env:WARDEN_TEST_CHANNEL"}},
 			},
 		})
 		require.NoError(t, err)
@@ -896,10 +844,8 @@ func TestWebhookTemplateVars(t *testing.T) {
 		t.Parallel()
 
 		_, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"slack": {URL: "https://example.org", BodyTemplate: `literal:{"channel":{{ .Vars.channel | json }}}`, TemplateVars: map[string]string{"channel": "env:WARDEN_TEST_MISSING_SLACK_CHANNEL_42"}},
-				},
+			Webhook: map[string]config.WebhookTarget{
+				"slack": {URL: "https://example.org", BodyTemplate: `literal:{"channel":{{ .Vars.channel | json }}}`, TemplateVars: map[string]string{"channel": "env:WARDEN_TEST_MISSING_SLACK_CHANNEL_42"}},
 			},
 		})
 
@@ -910,10 +856,8 @@ func TestWebhookTemplateVars(t *testing.T) {
 		t.Parallel()
 
 		_, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"slack": {URL: "https://example.org", BodyTemplate: `literal:{"channel":{{ .Vars.channel | json }}}`},
-				},
+			Webhook: map[string]config.WebhookTarget{
+				"slack": {URL: "https://example.org", BodyTemplate: `literal:{"channel":{{ .Vars.channel | json }}}`},
 			},
 		})
 
@@ -929,10 +873,8 @@ func TestDestinationAttemptLimits(t *testing.T) {
 		t.Parallel()
 
 		destinations, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				Webhook: map[string]config.WebhookTarget{
-					"receiver": {URL: "https://example.org/events"},
-				},
+			Webhook: map[string]config.WebhookTarget{
+				"receiver": {URL: "https://example.org/events"},
 			},
 			Cloudflare: map[string]config.CloudflareTarget{
 				"edge": {ZoneID: strings.Repeat("a", 32), APIToken: "token"},
@@ -951,14 +893,12 @@ func TestDestinationAttemptLimits(t *testing.T) {
 		slack := 2
 		edge := 1
 		destinations, _, err := Destinations(config.Enforcements{
-			Delivery: config.Delivery{
-				MaxAttempts: &global,
-				Webhook: map[string]config.WebhookTarget{
-					"receiver": {URL: "https://example.org/events"},
-					"slack": {
-						URL:         "https://example.org/slack",
-						MaxAttempts: &slack,
-					},
+			MaxAttempts: &global,
+			Webhook: map[string]config.WebhookTarget{
+				"receiver": {URL: "https://example.org/events"},
+				"slack": {
+					URL:         "https://example.org/slack",
+					MaxAttempts: &slack,
 				},
 			},
 			Cloudflare: map[string]config.CloudflareTarget{

@@ -51,6 +51,7 @@ func CreateBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc 
 			"ip", record.Decision.IP,
 			"expires_at", record.Decision.ExpiresAt,
 		)
+
 		httpresponse.Respond(w, http.StatusOK, record)
 	}
 }

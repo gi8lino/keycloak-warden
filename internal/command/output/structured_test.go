@@ -31,7 +31,7 @@ func TestNewStructured(t *testing.T) {
 		t.Parallel()
 
 		var output bytes.Buffer
-		require.NoError(t, NewStructured(ptr(FormatJSON), &output)(sampleResult{IP: "203.0.113.10"}))
+		require.NoError(t, NewStructured(new(FormatJSON), &output)(sampleResult{IP: "203.0.113.10"}))
 
 		var result map[string]any
 		require.NoError(t, json.Unmarshal(output.Bytes(), &result))
@@ -43,7 +43,7 @@ func TestNewStructured(t *testing.T) {
 		t.Parallel()
 
 		var output bytes.Buffer
-		require.NoError(t, NewStructured(ptr(FormatYAML), &output)(sampleResult{IP: "203.0.113.10"}))
+		require.NoError(t, NewStructured(new(FormatYAML), &output)(sampleResult{IP: "203.0.113.10"}))
 
 		var result map[string]any
 		require.NoError(t, yaml.Load(output.Bytes(), &result))
@@ -76,13 +76,13 @@ func TestNewStructured(t *testing.T) {
 	t.Run("rejects an unsupported format", func(t *testing.T) {
 		t.Parallel()
 
-		require.ErrorContains(t, NewStructured(ptr("xml"), io.Discard)(sampleResult{}), "unsupported output format")
+		require.ErrorContains(t, NewStructured(new("xml"), io.Discard)(sampleResult{}), "unsupported output format")
 	})
 
 	t.Run("propagates json write errors", func(t *testing.T) {
 		t.Parallel()
 
-		err := NewStructured(ptr(FormatJSON), failingWriter{})(sampleResult{IP: "203.0.113.10"})
+		err := NewStructured(new(FormatJSON), failingWriter{})(sampleResult{IP: "203.0.113.10"})
 
 		require.ErrorContains(t, err, "write failed")
 	})
@@ -90,7 +90,7 @@ func TestNewStructured(t *testing.T) {
 	t.Run("propagates yaml write errors", func(t *testing.T) {
 		t.Parallel()
 
-		err := NewStructured(ptr(FormatYAML), failingWriter{})(sampleResult{IP: "203.0.113.10"})
+		err := NewStructured(new(FormatYAML), failingWriter{})(sampleResult{IP: "203.0.113.10"})
 
 		require.ErrorContains(t, err, "write failed")
 	})
@@ -98,7 +98,7 @@ func TestNewStructured(t *testing.T) {
 	t.Run("rejects text output", func(t *testing.T) {
 		t.Parallel()
 
-		require.ErrorContains(t, NewStructured(ptr("text"), io.Discard)(sampleResult{}), "unsupported output format")
+		require.ErrorContains(t, NewStructured(new("text"), io.Discard)(sampleResult{}), "unsupported output format")
 	})
 }
 
@@ -114,7 +114,7 @@ func TestYAMLIntegerPrecision(t *testing.T) {
 	var output bytes.Buffer
 	input := map[string]int64{"revision": 9007199254740993}
 
-	require.NoError(t, NewStructured(ptr(FormatYAML), &output)(input))
+	require.NoError(t, NewStructured(new(FormatYAML), &output)(input))
 
 	var decoded map[string]int64
 	require.NoError(t, yaml.Load(output.Bytes(), &decoded))
@@ -122,7 +122,9 @@ func TestYAMLIntegerPrecision(t *testing.T) {
 }
 
 // ptr returns a pointer to a format for tests of the flag-bound writer.
-func ptr(format string) *string { return &format }
+//
+//go:fix inline
+func ptr(format string) *string { return new(format) }
 
 func TestBanRecordsYAML(t *testing.T) {
 	t.Parallel()
@@ -152,7 +154,7 @@ func TestBanRecordsYAML(t *testing.T) {
 		}}
 
 		var output bytes.Buffer
-		require.NoError(t, NewStructured(ptr(FormatYAML), &output)(records))
+		require.NoError(t, NewStructured(new(FormatYAML), &output)(records))
 		assert.Contains(t, output.String(), "ipAddress:")
 		assert.Contains(t, output.String(), "acknowledgedRevision:")
 		assert.NotContains(t, output.String(), "failures:")
@@ -171,7 +173,7 @@ func TestBanRecordsYAML(t *testing.T) {
 
 		records := []model.Record{{Decision: model.Decision{ID: "released", State: model.DecisionUnbanned}}}
 		var output bytes.Buffer
-		require.NoError(t, NewStructured(ptr(FormatYAML), &output)(records))
+		require.NoError(t, NewStructured(new(FormatYAML), &output)(records))
 
 		var decoded []model.Record
 		require.NoError(t, yaml.Load(output.Bytes(), &decoded))
@@ -184,7 +186,7 @@ func TestBanRecordsYAML(t *testing.T) {
 
 		records := []model.Record{{Decision: model.Decision{ID: "one"}}, {Decision: model.Decision{ID: "two"}}}
 		var output bytes.Buffer
-		require.NoError(t, NewStructured(ptr(FormatYAML), &output)(records))
+		require.NoError(t, NewStructured(new(FormatYAML), &output)(records))
 
 		var decoded []model.Record
 		require.NoError(t, yaml.Load(output.Bytes(), &decoded))
@@ -197,7 +199,7 @@ func TestBanRecordsYAML(t *testing.T) {
 		t.Parallel()
 
 		var output bytes.Buffer
-		require.NoError(t, NewStructured(ptr(FormatYAML), &output)([]model.Record{}))
+		require.NoError(t, NewStructured(new(FormatYAML), &output)([]model.Record{}))
 
 		var decoded []model.Record
 		require.NoError(t, yaml.Load(output.Bytes(), &decoded))
@@ -210,7 +212,7 @@ func TestSingleBanRecordYAML(t *testing.T) {
 
 	record := model.Record{Decision: model.Decision{ID: "one", IP: "203.0.113.10"}}
 	var output bytes.Buffer
-	require.NoError(t, NewStructured(ptr(FormatYAML), &output)(record))
+	require.NoError(t, NewStructured(new(FormatYAML), &output)(record))
 
 	var decoded model.Record
 	require.NoError(t, yaml.Load(output.Bytes(), &decoded))

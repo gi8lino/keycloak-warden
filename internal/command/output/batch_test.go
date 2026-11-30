@@ -30,7 +30,7 @@ func TestBatchResultYAML(t *testing.T) {
 		}
 
 		var output bytes.Buffer
-		require.NoError(t, NewStructured(ptr(FormatYAML), &output)(batch))
+		require.NoError(t, NewStructured(new(FormatYAML), &output)(batch))
 		assert.Contains(t, output.String(), "ipAddress:")
 		assert.NotContains(t, output.String(), "ipaddress:")
 
@@ -59,7 +59,7 @@ func TestBatchResultYAML(t *testing.T) {
 			Succeeded: 1,
 		}
 		var output bytes.Buffer
-		require.NoError(t, NewStructured(ptr(FormatYAML), &output)(batch))
+		require.NoError(t, NewStructured(new(FormatYAML), &output)(batch))
 		assert.Contains(t, output.String(), "ipAddress:")
 		assert.Contains(t, output.String(), "acknowledgedRevision:")
 
@@ -80,7 +80,7 @@ func TestBatchResultYAML(t *testing.T) {
 			Succeeded: 1,
 		}
 		var output bytes.Buffer
-		require.NoError(t, NewStructured(ptr(FormatYAML), &output)(batch))
+		require.NoError(t, NewStructured(new(FormatYAML), &output)(batch))
 		assert.NotContains(t, output.String(), "ban:")
 		assert.NotContains(t, output.String(), "error:")
 
@@ -97,7 +97,7 @@ func TestOperationJSON(t *testing.T) {
 		t.Parallel()
 
 		var encoded bytes.Buffer
-		err := NewStructured(ptr(FormatJSON), &encoded)(BatchResult{Operation: OperationBan})
+		err := NewStructured(new(FormatJSON), &encoded)(BatchResult{Operation: OperationBan})
 
 		require.NoError(t, err)
 		assert.Contains(t, encoded.String(), `"operation": "ban"`)
@@ -111,7 +111,7 @@ func TestOperationJSON(t *testing.T) {
 		t.Parallel()
 
 		var encoded bytes.Buffer
-		err := NewStructured(ptr(FormatJSON), &encoded)(BatchResult{Operation: OperationUnban})
+		err := NewStructured(new(FormatJSON), &encoded)(BatchResult{Operation: OperationUnban})
 
 		require.NoError(t, err)
 		assert.Contains(t, encoded.String(), `"operation": "unban"`)

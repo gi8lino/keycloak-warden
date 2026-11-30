@@ -127,9 +127,7 @@ func TestTargetsValidate(t *testing.T) {
 
 		limit := 0
 		targets := Enforcements{
-			Delivery: Delivery{
-				MaxAttempts: &limit,
-			},
+			MaxAttempts: &limit,
 		}
 
 		require.ErrorContains(t, targets.Validate(), "max-attempts")
@@ -139,17 +137,15 @@ func TestTargetsValidate(t *testing.T) {
 		t.Parallel()
 
 		targets := Enforcements{
-			Delivery: Delivery{
-				Webhook: map[string]WebhookTarget{
-					"ops": {URL: "env:WEBHOOK_URL", Headers: map[string]string{
-						"Authorization":       "env:WEBHOOK_AUTH",
-						"Host":                "example.org",
-						"Content-Length":      "42",
-						"Transfer-Encoding":   "chunked",
-						"Proxy-Authorization": "token",
-						"X-API_Key":           "literal:custom:value",
-					}},
-				},
+			Webhook: map[string]WebhookTarget{
+				"ops": {URL: "env:WEBHOOK_URL", Headers: map[string]string{
+					"Authorization":       "env:WEBHOOK_AUTH",
+					"Host":                "example.org",
+					"Content-Length":      "42",
+					"Transfer-Encoding":   "chunked",
+					"Proxy-Authorization": "token",
+					"X-API_Key":           "literal:custom:value",
+				}},
 			},
 		}
 		require.NoError(t, targets.Validate())
@@ -159,10 +155,8 @@ func TestTargetsValidate(t *testing.T) {
 		t.Helper()
 
 		targets := Enforcements{
-			Delivery: Delivery{
-				Webhook: map[string]WebhookTarget{
-					"ops": {URL: "https://example.org", Headers: map[string]string{name: "value"}},
-				},
+			Webhook: map[string]WebhookTarget{
+				"ops": {URL: "https://example.org", Headers: map[string]string{name: "value"}},
 			},
 		}
 
@@ -221,10 +215,8 @@ func TestTargetsValidate(t *testing.T) {
 		t.Parallel()
 
 		targets := Enforcements{
-			Delivery: Delivery{
-				Webhook: map[string]WebhookTarget{
-					"ops": {URL: "https://example.org", Headers: map[string]string{"cOnTeNt-TyPe": "text/plain"}},
-				},
+			Webhook: map[string]WebhookTarget{
+				"ops": {URL: "https://example.org", Headers: map[string]string{"cOnTeNt-TyPe": "text/plain"}},
 			},
 		}
 
@@ -235,10 +227,8 @@ func TestTargetsValidate(t *testing.T) {
 		t.Parallel()
 
 		targets := Enforcements{
-			Delivery: Delivery{
-				Webhook: map[string]WebhookTarget{
-					"ops": {URL: "https://example.org", Headers: map[string]string{"x-api-key": "a", "X-API-Key": "b"}},
-				},
+			Webhook: map[string]WebhookTarget{
+				"ops": {URL: "https://example.org", Headers: map[string]string{"x-api-key": "a", "X-API-Key": "b"}},
 			},
 		}
 
@@ -249,9 +239,7 @@ func TestTargetsValidate(t *testing.T) {
 		t.Helper()
 
 		targets := Enforcements{
-			Delivery: Delivery{
-				Webhook: map[string]WebhookTarget{name: {URL: "https://example.org"}},
-			},
+			Webhook: map[string]WebhookTarget{name: {URL: "https://example.org"}},
 		}
 
 		require.ErrorContains(t, targets.Validate(), "name")
@@ -295,9 +283,7 @@ func TestTargetsValidate(t *testing.T) {
 		t.Parallel()
 
 		targets := Enforcements{
-			Delivery: Delivery{
-				Webhook: map[string]WebhookTarget{"ops/alerts": {URL: "https://example.org"}},
-			},
+			Webhook: map[string]WebhookTarget{"ops/alerts": {URL: "https://example.org"}},
 		}
 		require.NoError(t, targets.Validate())
 	})
@@ -315,9 +301,7 @@ func TestTargetsValidate(t *testing.T) {
 		t.Parallel()
 
 		targets := Enforcements{
-			Delivery: Delivery{
-				Webhook: map[string]WebhookTarget{"ops": {}},
-			},
+			Webhook: map[string]WebhookTarget{"ops": {}},
 		}
 
 		assert.ErrorContains(t, targets.Validate(), "url")
@@ -327,10 +311,8 @@ func TestTargetsValidate(t *testing.T) {
 		t.Parallel()
 
 		targets := Enforcements{
-			Delivery: Delivery{
-				Webhook: map[string]WebhookTarget{
-					"ops": {URL: "https://example.org", Headers: map[string]string{"X-Key": " "}},
-				},
+			Webhook: map[string]WebhookTarget{
+				"ops": {URL: "https://example.org", Headers: map[string]string{"X-Key": " "}},
 			},
 		}
 
@@ -357,9 +339,7 @@ func TestTargetsValidate(t *testing.T) {
 		t.Parallel()
 
 		targets := Enforcements{
-			Delivery: Delivery{
-				Webhook: map[string]WebhookTarget{"zeta": {}, "alpha": {}},
-			},
+			Webhook:    map[string]WebhookTarget{"zeta": {}, "alpha": {}},
 			Cloudflare: map[string]CloudflareTarget{"aaa": {}},
 		}
 
@@ -370,10 +350,8 @@ func TestTargetsValidate(t *testing.T) {
 		t.Parallel()
 
 		targets := Enforcements{
-			Delivery: Delivery{
-				Webhook: map[string]WebhookTarget{
-					"ops": {URL: "https://example.org", Headers: map[string]string{"Z-Bad": "", "A-Bad": ""}},
-				},
+			Webhook: map[string]WebhookTarget{
+				"ops": {URL: "https://example.org", Headers: map[string]string{"Z-Bad": "", "A-Bad": ""}},
 			},
 		}
 

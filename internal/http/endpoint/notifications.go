@@ -138,12 +138,15 @@ func notificationIDCursor(w http.ResponseWriter, r *http.Request) (string, bool)
 	if err == nil && len(values) == 0 {
 		return "", true
 	}
+
 	if err == nil && len(values) == 1 && len(values["before-id"]) == 1 {
 		id := values.Get("before-id")
 		if model.ValidID(id) {
 			return id, true
 		}
 	}
+
 	httpresponse.Problem(w, http.StatusBadRequest, "Invalid notification cursor.")
+
 	return "", false
 }
