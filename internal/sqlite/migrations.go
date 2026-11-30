@@ -33,7 +33,18 @@ type migration struct {
 
 // migrate applies each unapplied migration and records its version atomically.
 func migrate(ctx context.Context, db *sql.DB) error {
-	return migrateFrom(ctx, db, migrationFiles)
+	if err := migrateFrom(ctx, db, migrationFiles); err != nil {
+		return err
+	}
+
+	var count int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('notification_deliveries') WHERE name = 'sequence' AND type = 'INTEGER'`).Scan(&count); err != nil {
+		return err
+	}
+	if count != 1 {
+		return fmt.Errorf("incompatible Warden database schema; initialize a fresh database")
+	}
+	return nil
 }
 
 // migrateFrom plans and applies the supplied migrations without changing the database on invalid input.

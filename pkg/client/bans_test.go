@@ -23,7 +23,7 @@ func TestGetPage(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			received <- r.URL.Query().Get("history-page")
 
-			assert.Equal(t, "/warden/bans/id-one", r.URL.Path)
+			assert.Equal(t, "/warden/bans/018f1234-5678-7000-8000-000000000001", r.URL.Path)
 
 			w.Header().Set("Content-Type", "application/json")
 
@@ -34,7 +34,7 @@ func TestGetPage(t *testing.T) {
 		api, err := New(server.URL+"/warden", "secret")
 		require.NoError(t, err)
 
-		record, err := api.GetPage(t.Context(), "id-one", 100)
+		record, err := api.GetPage(t.Context(), "018f1234-5678-7000-8000-000000000001", 100)
 		require.NoError(t, err)
 		assert.Equal(t, "100", <-received)
 		assert.Equal(t, 100, record.HistoryPage)
@@ -46,7 +46,7 @@ func TestGetPage(t *testing.T) {
 		api, err := New("http://127.0.0.1:8080", "secret")
 		require.NoError(t, err)
 
-		_, err = api.GetPage(t.Context(), "id-one", 0)
+		_, err = api.GetPage(t.Context(), "018f1234-5678-7000-8000-000000000001", 0)
 
 		require.ErrorContains(t, err, "history-page")
 	})
@@ -71,7 +71,7 @@ func TestBan(t *testing.T) {
 			}
 
 			assert.JSONEq(t, `{"ipAddress":"203.0.113.42","duration":"15m0s","reason":"Investigation"}`, string(body))
-			assert.NoError(t, json.NewEncoder(w).Encode(model.Record{Decision: model.Decision{ID: "one", State: model.DecisionBanned}}))
+			assert.NoError(t, json.NewEncoder(w).Encode(model.Record{Decision: model.Decision{ID: "018f1234-5678-7000-8000-000000000001", State: model.DecisionBanned}}))
 		}))
 		t.Cleanup(server.Close)
 
@@ -85,7 +85,7 @@ func TestBan(t *testing.T) {
 		})
 
 		require.NoError(t, err)
-		assert.Equal(t, "one", result.Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000001", result.Decision.ID)
 		assert.Equal(t, model.DecisionBanned, result.Decision.State)
 	})
 }
@@ -99,7 +99,7 @@ func TestPublicResponseTypes(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, "Bearer secret", r.Header.Get("Authorization"))
 
-			_, _ = w.Write([]byte(`[{"decision":{"id":"one","revision":4,"ipAddress":"203.0.113.1","state":"banned"},"sources":[{"kind":"manual","reason":"test"}],"deliveries":[{"destination":"webhook.edge","acknowledgedRevision":3}]}]`))
+			_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000001","revision":4,"ipAddress":"203.0.113.1","state":"banned"},"sources":[{"kind":"manual","reason":"test"}],"deliveries":[{"destination":"webhook.edge","acknowledgedRevision":3}]}]`))
 		}))
 		defer server.Close()
 
@@ -113,5 +113,16 @@ func TestPublicResponseTypes(t *testing.T) {
 		assert.Equal(t, model.DecisionBanned, records[0].Decision.State)
 		assert.Equal(t, model.SourceManual, records[0].Sources[0].Kind)
 		assert.Equal(t, int64(3), records[0].Deliveries[0].Revision)
+	})
+}
+
+func TestDecisionIDValidation(t *testing.T) {
+	t.Parallel()
+	t.Run("rejects non UUID before sending a request", func(t *testing.T) {
+		t.Parallel()
+		api, err := New("http://127.0.0.1:8080", "secret")
+		require.NoError(t, err)
+		_, err = api.Get(t.Context(), "decision-one")
+		require.ErrorContains(t, err, "invalid decision ID")
 	})
 }

@@ -17,21 +17,21 @@ import (
 // NotificationQueries exposes read-only occurrence delivery history.
 type NotificationQueries interface {
 	// Deliveries reads one cursor-paginated page of notification deliveries.
-	Deliveries(context.Context, int64) (model.NotificationPage, error)
+	Deliveries(context.Context, string) (model.NotificationPage, error)
 	// Attempts reads one page of completed sends for a notification.
-	Attempts(context.Context, int64, int64) (model.NotificationAttemptPage, error)
+	Attempts(context.Context, string, int64) (model.NotificationAttemptPage, error)
 }
 
 // NotificationRetries exposes explicit retry admission for exhausted occurrences.
 type NotificationRetries interface {
 	// Retry requeues an eligible occurrence with a fresh attempt budget.
-	Retry(context.Context, int64, string, time.Time) error
+	Retry(context.Context, string, string, time.Time) error
 }
 
 // NotificationHistory lists retained occurrence delivery records.
 func NotificationHistory(service NotificationQueries, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		before, ok := notificationCursor(w, r, "before-id")
+		before, ok := notificationIDCursor(w, r)
 		if !ok {
 			return
 		}
@@ -59,6 +59,10 @@ func NotificationAttempts(service NotificationQueries, logger *slog.Logger) http
 		}
 
 		result, err := service.Attempts(r.Context(), id, before)
+		if errors.Is(err, notifications.ErrNotFound) {
+			httpresponse.Problem(w, http.StatusNotFound, "Notification delivery not found.")
+			return
+		}
 		if writeOverviewError(w, logger, err) {
 			return
 		}
@@ -82,6 +86,8 @@ func RetryNotification(service NotificationRetries, logger *slog.Logger) http.Ha
 
 		err := service.Retry(r.Context(), id, request.Actor, time.Now())
 		switch {
+		case errors.Is(err, notifications.ErrNotFound):
+			httpresponse.Problem(w, http.StatusNotFound, "Notification delivery not found.")
 		case errors.Is(err, notifications.ErrRetryInvalid):
 			httpresponse.Problem(w, http.StatusBadRequest, err.Error())
 		case errors.Is(err, notifications.ErrRetryConflict):
@@ -97,11 +103,11 @@ func RetryNotification(service NotificationRetries, logger *slog.Logger) http.Ha
 }
 
 // notificationID validates the delivery path segment.
-func notificationID(w http.ResponseWriter, r *http.Request) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id < 1 {
+func notificationID(w http.ResponseWriter, r *http.Request) (string, bool) {
+	id := r.PathValue("id")
+	if !model.ValidID(id) {
 		httpresponse.Problem(w, http.StatusBadRequest, "Invalid notification delivery ID.")
-		return 0, false
+		return "", false
 	}
 
 	return id, true
@@ -124,4 +130,20 @@ func notificationCursor(w http.ResponseWriter, r *http.Request, key string) (int
 	httpresponse.Problem(w, http.StatusBadRequest, "Invalid notification cursor.")
 
 	return 0, false
+}
+
+// notificationIDCursor validates an optional exclusive UUIDv7 cursor.
+func notificationIDCursor(w http.ResponseWriter, r *http.Request) (string, bool) {
+	values, err := url.ParseQuery(r.URL.RawQuery)
+	if err == nil && len(values) == 0 {
+		return "", true
+	}
+	if err == nil && len(values) == 1 && len(values["before-id"]) == 1 {
+		id := values.Get("before-id")
+		if model.ValidID(id) {
+			return id, true
+		}
+	}
+	httpresponse.Problem(w, http.StatusBadRequest, "Invalid notification cursor.")
+	return "", false
 }

@@ -36,7 +36,7 @@ func TestRun(t *testing.T) {
 		defer server.Close()
 
 		var records []inspection
-		err := Run(t.Context(), server.URL, "admin-secret", []string{"id-two", "id-one"}, 1, false, func(value any) error {
+		err := Run(t.Context(), server.URL, "admin-secret", []string{"018f1234-5678-7000-8000-000000000002", "018f1234-5678-7000-8000-000000000001"}, 1, false, func(value any) error {
 			var ok bool
 			records, ok = value.([]inspection)
 			require.True(t, ok)
@@ -48,12 +48,12 @@ func TestRun(t *testing.T) {
 
 		mu.Lock()
 
-		assert.Equal(t, []string{"/bans/id-two", "/bans/id-one"}, paths)
+		assert.Equal(t, []string{"/bans/018f1234-5678-7000-8000-000000000002", "/bans/018f1234-5678-7000-8000-000000000001"}, paths)
 
 		mu.Unlock()
 		require.Len(t, records, 2)
-		assert.Equal(t, "id-two", records[0].Decision.ID)
-		assert.Equal(t, "id-one", records[1].Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000002", records[0].Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000001", records[1].Decision.ID)
 	})
 
 	t.Run("stops at the first failed request without emitting a partial result", func(t *testing.T) {
@@ -63,23 +63,23 @@ func TestRun(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requests.Add(1)
 
-			if r.URL.Path == "/bans/id-two" {
+			if r.URL.Path == "/bans/018f1234-5678-7000-8000-000000000002" {
 				w.WriteHeader(http.StatusNotFound)
 				return
 			}
 
-			_, _ = w.Write([]byte(`{"decision":{"id":"id-one"},"sources":[],"deliveries":[]}`))
+			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000001"},"sources":[],"deliveries":[]}`))
 		}))
 		defer server.Close()
 
 		encoded := false
-		err := Run(t.Context(), server.URL, "admin-secret", []string{"id-one", "id-two", "id-three"}, 1, false, func(any) error {
+		err := Run(t.Context(), server.URL, "admin-secret", []string{"018f1234-5678-7000-8000-000000000001", "018f1234-5678-7000-8000-000000000002", "018f1234-5678-7000-8000-000000000003"}, 1, false, func(any) error {
 			encoded = true
 
 			return nil
 		})
 
-		require.ErrorContains(t, err, `inspect decision "id-two"`)
+		require.ErrorContains(t, err, `inspect decision "018f1234-5678-7000-8000-000000000002"`)
 		assert.EqualValues(t, 2, requests.Load())
 		assert.False(t, encoded)
 	})
@@ -90,7 +90,7 @@ func TestRun(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		encoded := false
-		err := Run(ctx, "http://127.0.0.1:8080", "admin-secret", []string{"id-one"}, 1, false, func(any) error {
+		err := Run(ctx, "http://127.0.0.1:8080", "admin-secret", []string{"018f1234-5678-7000-8000-000000000001"}, 1, false, func(any) error {
 			encoded = true
 
 			return nil
@@ -104,12 +104,12 @@ func TestRun(t *testing.T) {
 		t.Parallel()
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`{"decision":{"id":"id-one"},"sources":[],"deliveries":[]}`))
+			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000001"},"sources":[],"deliveries":[]}`))
 		}))
 		defer server.Close()
 
 		encodeErr := errors.New("output unavailable")
-		err := Run(t.Context(), server.URL, "admin-secret", []string{"id-one"}, 1, false, func(any) error {
+		err := Run(t.Context(), server.URL, "admin-secret", []string{"018f1234-5678-7000-8000-000000000001"}, 1, false, func(any) error {
 			return encodeErr
 		})
 
@@ -120,7 +120,7 @@ func TestRun(t *testing.T) {
 		t.Parallel()
 
 		encoded := false
-		err := Run(t.Context(), "http://127.0.0.1:8080", "", []string{"one"}, 1, false, func(any) error {
+		err := Run(t.Context(), "http://127.0.0.1:8080", "", []string{"018f1234-5678-7000-8000-000000000001"}, 1, false, func(any) error {
 			encoded = true
 
 			return nil
@@ -134,7 +134,7 @@ func TestRun(t *testing.T) {
 		t.Parallel()
 
 		encoded := false
-		err := Run(t.Context(), "http://warden.example.com", "admin", []string{"one"}, 1, false, func(any) error {
+		err := Run(t.Context(), "http://warden.example.com", "admin", []string{"018f1234-5678-7000-8000-000000000001"}, 1, false, func(any) error {
 			encoded = true
 
 			return nil
@@ -163,7 +163,7 @@ func TestRun(t *testing.T) {
 	t.Run("rejects nonpositive pages", func(t *testing.T) {
 		t.Parallel()
 
-		err := Run(t.Context(), "http://127.0.0.1:8080", "secret", []string{"one"}, 0, false, func(any) error { return nil })
+		err := Run(t.Context(), "http://127.0.0.1:8080", "secret", []string{"018f1234-5678-7000-8000-000000000001"}, 0, false, func(any) error { return nil })
 
 		require.ErrorContains(t, err, "positive")
 	})
@@ -171,7 +171,7 @@ func TestRun(t *testing.T) {
 	t.Run("rejects page selection with all history", func(t *testing.T) {
 		t.Parallel()
 
-		err := Run(t.Context(), "http://127.0.0.1:8080", "secret", []string{"one"}, 2, true, func(any) error { return nil })
+		err := Run(t.Context(), "http://127.0.0.1:8080", "secret", []string{"018f1234-5678-7000-8000-000000000001"}, 2, true, func(any) error { return nil })
 
 		require.ErrorContains(t, err, "cannot be combined")
 	})
@@ -182,12 +182,12 @@ func TestRun(t *testing.T) {
 		requests := make(chan string, 1)
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requests <- r.URL.Query().Get("history-page")
-			_, _ = w.Write([]byte(`{"decision":{"id":"one"},"historyPage":100,"deliveryHistory":[]}`))
+			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000001"},"historyPage":100,"deliveryHistory":[]}`))
 		}))
 		defer server.Close()
 
 		var result []inspection
-		err := Run(t.Context(), server.URL, "secret", []string{"one"}, 100, false, func(value any) error {
+		err := Run(t.Context(), server.URL, "secret", []string{"018f1234-5678-7000-8000-000000000001"}, 100, false, func(value any) error {
 			result = value.([]inspection)
 
 			return nil
@@ -196,7 +196,7 @@ func TestRun(t *testing.T) {
 		assert.Equal(t, "100", <-requests)
 		require.Len(t, result, 1)
 		assert.Equal(t, 100, result[0].HistoryPage)
-		assert.Equal(t, "one", result[0].Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000001", result[0].Decision.ID)
 		assert.Empty(t, result[0].Deliveries)
 	})
 
@@ -215,15 +215,15 @@ func TestRun(t *testing.T) {
 			case "":
 				assert.Empty(t, r.URL.Query().Get("history-through-revision"))
 
-				_, _ = w.Write([]byte(`{"decision":{"id":"one","revision":3},"historyPage":1,"historyNextPage":2,"deliveryHistory":[{"revision":3,"destination":"edge"}]}`))
+				_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000001","revision":3},"historyPage":1,"historyNextPage":2,"deliveryHistory":[{"revision":3,"destination":"edge"}]}`))
 			case "2":
 				assert.Equal(t, "3", r.URL.Query().Get("history-through-revision"))
 
-				_, _ = w.Write([]byte(`{"decision":{"id":"one"},"historyPage":2,"historyNextPage":3,"deliveryHistory":[{"revision":2,"destination":"edge"}]}`))
+				_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000001"},"historyPage":2,"historyNextPage":3,"deliveryHistory":[{"revision":2,"destination":"edge"}]}`))
 			case "3":
 				assert.Equal(t, "3", r.URL.Query().Get("history-through-revision"))
 
-				_, _ = w.Write([]byte(`{"decision":{"id":"one"},"historyPage":3,"deliveryHistory":[{"revision":1,"destination":"edge"}]}`))
+				_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000001"},"historyPage":3,"deliveryHistory":[{"revision":1,"destination":"edge"}]}`))
 			default:
 				w.WriteHeader(http.StatusBadRequest)
 			}
@@ -231,7 +231,7 @@ func TestRun(t *testing.T) {
 		defer server.Close()
 
 		var result []inspection
-		err := Run(t.Context(), server.URL, "secret", []string{"one"}, 1, true, func(value any) error {
+		err := Run(t.Context(), server.URL, "secret", []string{"018f1234-5678-7000-8000-000000000001"}, 1, true, func(value any) error {
 			result = value.([]inspection)
 
 			return nil

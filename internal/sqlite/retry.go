@@ -51,6 +51,13 @@ WHERE d.id = ?
 		now.UnixMilli(),
 	).Scan(&ip, &completed)
 	if errors.Is(err, sql.ErrNoRows) {
+		var exists bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM decisions WHERE id = ?)", request.DecisionID).Scan(&exists); err != nil {
+			return err
+		}
+		if !exists {
+			return enforcement.ErrRetryNotFound
+		}
 		return enforcement.ErrRetryConflict
 	}
 	if err != nil {

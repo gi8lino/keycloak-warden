@@ -12,7 +12,7 @@
 {{- end -}}
 {
   "channel": {{ .Vars.channel | json }},
-  "text": {{ printf "Warden incident #%d" .Payload.ID | json }},
+  "text": {{ printf "Warden incident #%s" .Payload.ID | json }},
   "mrkdwn": false,
   "blocks": [
     {
@@ -26,7 +26,7 @@
     {
       "type": "context",
       "elements": [
-        {"type": "plain_text", "text": {{ printf "Warden incident: %d" .Payload.ID | json }}}
+        {"type": "plain_text", "text": {{ printf "Warden incident: %s" .Payload.ID | json }}}
       ]
     }
   ]

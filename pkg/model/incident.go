@@ -5,7 +5,7 @@ import "time"
 // Incident records a named detection rule reaching its threshold.
 type Incident struct {
 	// ID identifies the persisted incident.
-	ID int64 `json:"id"`
+	ID string `json:"id"`
 	// Rule identifies the matching detection policy.
 	Rule string `json:"rule"`
 	// GroupBy identifies the aggregation field.
@@ -69,5 +69,5 @@ type IncidentPage struct {
 	// Items contains newest incidents first.
 	Items []Incident `json:"items"`
 	// NextBeforeID is the exclusive cursor for the next page, when available.
-	NextBeforeID int64 `json:"nextBeforeId,omitempty"`
+	NextBeforeID string `json:"nextBeforeId,omitempty"`
 }

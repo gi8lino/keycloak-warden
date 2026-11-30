@@ -21,7 +21,7 @@ type Transaction interface {
 	// CountMatches returns observations matching a rule within its window.
 	CountMatches(context.Context, detection.MatchQuery) (int, error)
 	// RecordIncident stores a named threshold hit and queues selected notifications.
-	RecordIncident(context.Context, model.Incident, []string) (int64, error)
+	RecordIncident(context.Context, model.Incident, []string) (string, error)
 	// Ban policy reads and writes share this observation transaction.
 	bans.Transaction
 }
@@ -45,7 +45,12 @@ type Service struct {
 }
 
 // New constructs ingestion with validated named detection rules.
-func New(repository Repository, rules []detection.Rule, targets []string, policy bans.Policy) (*Service, error) {
+func New(
+	repository Repository,
+	rules []detection.Rule,
+	targets []string,
+	policy bans.Policy,
+) (*Service, error) {
 	if repository == nil {
 		return nil, errors.New("ingestion repository is required")
 	}
@@ -277,7 +282,13 @@ func (s *Service) applyBan(
 }
 
 // newIncident snapshots a named rule hit without storing arbitrary event details.
-func newIncident(rule detection.Rule, event events.Envelope, now time.Time, count int, observeOnly bool) model.Incident {
+func newIncident(
+	rule detection.Rule,
+	event events.Envelope,
+	now time.Time,
+	count int,
+	observeOnly bool,
+) model.Incident {
 	query := rule.Query(event, now)
 
 	incident := model.Incident{

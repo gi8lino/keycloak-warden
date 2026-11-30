@@ -2,11 +2,13 @@ package inspect
 
 import (
 	"context"
+	"errors"
 
 	"github.com/containeroo/tinyflags"
 
 	"github.com/gi8lino/keycloak-warden/internal/command/appflags"
 	"github.com/gi8lino/keycloak-warden/internal/command/output"
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
 // Register adds authenticated remote decision inspection and its flags.
@@ -19,6 +21,12 @@ func Register(
 	command.HideEnvs()
 	command.Note("\nFlags can also be set using WARDEN__<FLAG_NAME> environment variables; for example WARDEN__ADMIN_TOKEN.")
 	command.MinPositional(1)
+	command.SetPositionalValidate(func(id string) error {
+		if !model.ValidID(id) {
+			return errors.New("invalid decision ID")
+		}
+		return nil
+	})
 
 	adminFlags := appflags.RegisterAdmin(command, serverFlags)
 	page := command.Int("history-page", 1, "One-based delivery-history page").

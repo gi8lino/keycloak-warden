@@ -140,7 +140,7 @@ func TestRunner(t *testing.T) {
 		targets := map[string]Target{
 			"slack-ops": {
 				Provider: senderFunc(func(_ context.Context, item model.Incident) error {
-					assert.Equal(t, int64(7), item.ID)
+					assert.Equal(t, "018f1234-5678-7000-8000-000000000007", item.ID)
 
 					return errors.New("receiver unavailable")
 				}),
@@ -152,8 +152,8 @@ func TestRunner(t *testing.T) {
 		defer runner.Close()
 
 		q.jobs <- Job{
-			ID:          1,
-			Incident:    model.Incident{ID: 7},
+			ID:          "018f1234-5678-7000-8000-000000000001",
+			Incident:    model.Incident{ID: "018f1234-5678-7000-8000-000000000007"},
 			Destination: "slack-ops",
 		}
 		q.changes <- struct{}{}

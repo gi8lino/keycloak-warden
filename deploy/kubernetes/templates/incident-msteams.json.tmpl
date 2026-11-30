@@ -23,7 +23,7 @@
         "body": [
           {"type": "TextBlock", "text": "Security Incident", "weight": "Bolder", "size": "Medium"},
           {"type": "TextBlock", "text": {{ $message | json }}, "wrap": true},
-          {"type": "TextBlock", "text": {{ printf "Warden incident: %d" .Payload.ID | json }}, "isSubtle": true}
+          {"type": "TextBlock", "text": {{ printf "Warden incident: %s" .Payload.ID | json }}, "isSubtle": true}
         ]
       }
     }

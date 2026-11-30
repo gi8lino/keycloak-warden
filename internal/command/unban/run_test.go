@@ -19,7 +19,7 @@ import (
 func TestRun(t *testing.T) {
 	t.Parallel()
 
-	t.Run("unbans each IP through its stable decision ID", func(t *testing.T) {
+	t.Run("unbans each IP through its 018f1234-5678-7000-8000-000000000003 decision ID", func(t *testing.T) {
 		t.Parallel()
 
 		var deleted []string
@@ -34,7 +34,7 @@ func TestRun(t *testing.T) {
 
 				assert.Equal(t, "/bans", r.URL.Path)
 
-				_, _ = w.Write([]byte(`[{"decision":{"id":"id-10","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"automatic"}],"deliveries":[]},{"decision":{"id":"id-20","ipAddress":"203.0.113.20","state":"banned"},"sources":[{"kind":"manual"}],"deliveries":[]}]`))
+				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000010","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"automatic"}],"deliveries":[]},{"decision":{"id":"018f1234-5678-7000-8000-000000000020","ipAddress":"203.0.113.20","state":"banned"},"sources":[{"kind":"manual"}],"deliveries":[]}]`))
 			case http.MethodDelete:
 				deletedMu.Lock()
 				deleted = append(deleted, r.URL.Path)
@@ -59,7 +59,7 @@ func TestRun(t *testing.T) {
 
 		deletedMu.Lock()
 
-		assert.Equal(t, []string{"/bans/id-10", "/bans/id-20"}, deleted)
+		assert.Equal(t, []string{"/bans/018f1234-5678-7000-8000-000000000010", "/bans/018f1234-5678-7000-8000-000000000020"}, deleted)
 
 		deletedMu.Unlock()
 
@@ -85,13 +85,13 @@ func TestRun(t *testing.T) {
 			switch r.Method {
 			case http.MethodGet:
 				gets.Add(1)
-				_, _ = w.Write([]byte(`[{"decision":{"id":"id-10","ipAddress":"203.0.113.10"}},{"decision":{"id":"id-20","ipAddress":"203.0.113.20"}}]`))
+				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000010","ipAddress":"203.0.113.10"}},{"decision":{"id":"018f1234-5678-7000-8000-000000000020","ipAddress":"203.0.113.20"}}]`))
 			case http.MethodDelete:
 				deletedMu.Lock()
 				deleted = append(deleted, r.URL.Path)
 				deletedMu.Unlock()
 
-				if r.URL.Path == "/bans/id-10" {
+				if r.URL.Path == "/bans/018f1234-5678-7000-8000-000000000010" {
 					w.WriteHeader(http.StatusServiceUnavailable)
 					_, _ = w.Write([]byte("provider unavailable"))
 					return
@@ -118,7 +118,7 @@ func TestRun(t *testing.T) {
 
 		deletedMu.Lock()
 
-		assert.Equal(t, []string{"/bans/id-10", "/bans/id-20"}, deleted)
+		assert.Equal(t, []string{"/bans/018f1234-5678-7000-8000-000000000010", "/bans/018f1234-5678-7000-8000-000000000020"}, deleted)
 
 		deletedMu.Unlock()
 
@@ -141,7 +141,7 @@ func TestRun(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.Method {
 			case http.MethodGet:
-				_, _ = w.Write([]byte(`[{"decision":{"id":"id-20","ipAddress":"203.0.113.20"}}]`))
+				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000020","ipAddress":"203.0.113.20"}}]`))
 			case http.MethodDelete:
 				deletes.Add(1)
 				_, _ = w.Write([]byte(`{"decision":{"state":"unbanned"},"sources":[],"deliveries":[]}`))
@@ -223,11 +223,11 @@ func TestRunFailures(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodGet {
-				_, _ = w.Write([]byte(`[{"decision":{"id":"one","ipAddress":"203.0.113.10"}}]`))
+				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000001","ipAddress":"203.0.113.10"}}]`))
 				return
 			}
 
-			_, _ = w.Write([]byte(`{"decision":{"id":"one","state":"unbanned"}}`))
+			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000001","state":"unbanned"}}`))
 		}))
 		defer server.Close()
 

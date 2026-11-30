@@ -722,17 +722,17 @@ type notificationAPI struct {
 }
 
 // Deliveries returns one retained occurrence.
-func (notificationAPI) Deliveries(context.Context, int64) (model.NotificationPage, error) {
-	return model.NotificationPage{Items: []model.NotificationDelivery{{ID: 42}}}, nil
+func (notificationAPI) Deliveries(context.Context, string) (model.NotificationPage, error) {
+	return model.NotificationPage{Items: []model.NotificationDelivery{{ID: "018f1234-5678-7000-8000-000000000042"}}}, nil
 }
 
 // Attempts returns the known outbound sends.
-func (notificationAPI) Attempts(context.Context, int64, int64) (model.NotificationAttemptPage, error) {
+func (notificationAPI) Attempts(context.Context, string, int64) (model.NotificationAttemptPage, error) {
 	return model.NotificationAttemptPage{Items: []model.NotificationAttempt{{Number: 3}}}, nil
 }
 
 // Retry returns the configured admission outcome.
-func (a notificationAPI) Retry(context.Context, int64, string, time.Time) error { return a.retryErr }
+func (a notificationAPI) Retry(context.Context, string, string, time.Time) error { return a.retryErr }
 
 func TestNotificationRoutes(t *testing.T) {
 	t.Parallel()
@@ -765,7 +765,7 @@ func TestNotificationRoutes(t *testing.T) {
 		handlers.Application.ServeHTTP(response, request)
 
 		require.Equal(t, http.StatusOK, response.Code)
-		assert.Contains(t, response.Body.String(), `"id":42`)
+		assert.Contains(t, response.Body.String(), `"id":"018f1234-5678-7000-8000-000000000042"`)
 	})
 
 	t.Run("rejects duplicate attempt cursors", func(t *testing.T) {
@@ -776,7 +776,7 @@ func TestNotificationRoutes(t *testing.T) {
 			Notifications: notificationAPI{},
 			Logger:        slog.Default(),
 		})
-		request := httptest.NewRequest(http.MethodGet, "/notifications/42/attempts?before-number=2&before-number=3", nil)
+		request := httptest.NewRequest(http.MethodGet, "/notifications/018f1234-5678-7000-8000-000000000042/attempts?before-number=2&before-number=3", nil)
 		request.Header.Set("Authorization", "Bearer secret")
 		response := httptest.NewRecorder()
 		handlers.Application.ServeHTTP(response, request)
@@ -792,7 +792,7 @@ func TestNotificationRoutes(t *testing.T) {
 			NotificationRetry: notificationAPI{retryErr: notifications.ErrRetryConflict},
 			Logger:            slog.Default(),
 		})
-		request := httptest.NewRequest(http.MethodPost, "/notifications/42/retry", strings.NewReader(`{"actor":"operator"}`))
+		request := httptest.NewRequest(http.MethodPost, "/notifications/018f1234-5678-7000-8000-000000000042/retry", strings.NewReader(`{"actor":"operator"}`))
 		request.Header.Set("Authorization", "Bearer secret")
 		request.Header.Set("Content-Type", "application/json")
 		response := httptest.NewRecorder()

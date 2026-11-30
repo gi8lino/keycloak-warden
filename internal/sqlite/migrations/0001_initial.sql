@@ -1,5 +1,4 @@
--- Consolidated SQLite schema and seed data for Keycloak Warden.
--- warden:replaces-through=15
+-- Initial SQLite schema for UUIDv7 entity identifiers.
 
 CREATE TABLE ban_sources (
     ip TEXT NOT NULL REFERENCES decisions (ip) ON DELETE CASCADE,
@@ -79,7 +78,7 @@ CREATE TABLE "event_observations" (
     PRIMARY KEY (source, event_id)
 );
 CREATE TABLE incidents (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL PRIMARY KEY,
     rule TEXT NOT NULL,
     source TEXT NOT NULL,
     event_id TEXT NOT NULL,
@@ -102,15 +101,16 @@ CREATE TABLE incidents (
     observe_only INTEGER NOT NULL CHECK (observe_only IN (0, 1))
 , group_by TEXT NOT NULL DEFAULT '', group_key TEXT NOT NULL DEFAULT '', group_identity_realm TEXT NOT NULL DEFAULT '', distinct_by TEXT NOT NULL DEFAULT '', window TEXT NOT NULL DEFAULT '', effective_ban_until INTEGER, decision_id TEXT NOT NULL DEFAULT '', decision_revision INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE notification_attempts (
-    delivery_id INTEGER NOT NULL REFERENCES notification_deliveries (id) ON DELETE CASCADE,
+    delivery_id TEXT NOT NULL REFERENCES notification_deliveries (id) ON DELETE CASCADE,
     number INTEGER NOT NULL CHECK (number > 0),
     completed_at INTEGER NOT NULL,
     error TEXT,
     PRIMARY KEY (delivery_id, number)
 );
 CREATE TABLE notification_deliveries (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    incident_id INTEGER NOT NULL CHECK (incident_id > 0),
+    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
+    incident_id TEXT NOT NULL,
     destination TEXT NOT NULL REFERENCES notification_identities (name),
     payload TEXT NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
@@ -127,7 +127,7 @@ CREATE TABLE notification_identities (
 );
 CREATE TABLE notification_retries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    delivery_id INTEGER NOT NULL REFERENCES notification_deliveries (id) ON DELETE CASCADE,
+    delivery_id TEXT NOT NULL REFERENCES notification_deliveries (id) ON DELETE CASCADE,
     previous_attempts INTEGER NOT NULL CHECK (previous_attempts >= 0),
     requested_at INTEGER NOT NULL,
     actor TEXT NOT NULL
@@ -218,8 +218,6 @@ CREATE INDEX event_observations_by_time ON event_observations (received);
 CREATE INDEX event_observations_by_user ON event_observations (identity_realm, user_id, received);
 CREATE INDEX event_observations_by_realm ON event_observations (realm_id, received);
 CREATE INDEX incidents_by_time ON incidents (observed_at);
-CREATE INDEX notification_ready ON notification_deliveries (next_at, id) WHERE state = 'pending';
-CREATE INDEX notification_destination ON notification_deliveries (destination, id) WHERE state = 'pending';
+CREATE INDEX notification_ready ON notification_deliveries (next_at, sequence) WHERE state = 'pending';
+CREATE INDEX notification_destination ON notification_deliveries (destination, sequence) WHERE state = 'pending';
 CREATE INDEX notification_completed ON notification_deliveries (completed_at) WHERE state <> 'pending';
-DELETE FROM "sqlite_sequence";
-INSERT INTO "sqlite_sequence" VALUES('decision_revisions',0);

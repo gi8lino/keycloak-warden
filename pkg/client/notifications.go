@@ -10,17 +10,17 @@ import (
 )
 
 // ListNotifications retrieves a page of retained notification deliveries.
-func (c *Client) ListNotifications(ctx context.Context, beforeID int64) (model.NotificationPage, error) {
+func (c *Client) ListNotifications(ctx context.Context, beforeID string) (model.NotificationPage, error) {
 	var result model.NotificationPage
 
-	if beforeID < 0 {
+	if beforeID != "" && !model.ValidID(beforeID) {
 		return result, errors.New("invalid notification cursor")
 	}
 
 	path := "/notifications"
 
-	if beforeID > 0 {
-		path += "?before-id=" + strconv.FormatInt(beforeID, 10)
+	if beforeID != "" {
+		path += "?before-id=" + beforeID
 	}
 
 	err := c.do(ctx, http.MethodGet, path, nil, &result)
@@ -29,14 +29,14 @@ func (c *Client) ListNotifications(ctx context.Context, beforeID int64) (model.N
 }
 
 // NotificationAttempts retrieves a page of completed notification sends.
-func (c *Client) NotificationAttempts(ctx context.Context, id, beforeNumber int64) (model.NotificationAttemptPage, error) {
+func (c *Client) NotificationAttempts(ctx context.Context, id string, beforeNumber int64) (model.NotificationAttemptPage, error) {
 	var result model.NotificationAttemptPage
 
-	if id < 1 || beforeNumber < 0 {
+	if !model.ValidID(id) || beforeNumber < 0 {
 		return result, errors.New("invalid notification attempt selector")
 	}
 
-	path := "/notifications/" + strconv.FormatInt(id, 10) + "/attempts"
+	path := "/notifications/" + id + "/attempts"
 
 	if beforeNumber > 0 {
 		path += "?before-number=" + strconv.FormatInt(beforeNumber, 10)
@@ -48,12 +48,12 @@ func (c *Client) NotificationAttempts(ctx context.Context, id, beforeNumber int6
 }
 
 // RetryNotification requeues one eligible exhausted notification delivery.
-func (c *Client) RetryNotification(ctx context.Context, id int64, request model.NotificationRetryRequest) error {
-	if id < 1 {
+func (c *Client) RetryNotification(ctx context.Context, id string, request model.NotificationRetryRequest) error {
+	if !model.ValidID(id) {
 		return errors.New("invalid notification delivery ID")
 	}
 
 	var result model.RetryResponse
 
-	return c.do(ctx, http.MethodPost, "/notifications/"+strconv.FormatInt(id, 10)+"/retry", request, &result)
+	return c.do(ctx, http.MethodPost, "/notifications/"+id+"/retry", request, &result)
 }

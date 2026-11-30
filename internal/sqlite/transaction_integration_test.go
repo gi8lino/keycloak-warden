@@ -344,7 +344,7 @@ func TestNamedRules(t *testing.T) {
 		assert.Equal(t, now.Add(time.Hour), result.Decision.ExpiresAt)
 		require.Len(t, result.Incidents, 2)
 		assert.Equal(t, "long", result.Incidents[0].Rule)
-		assert.Positive(t, result.Incidents[0].ID)
+		assert.True(t, model.ValidID(result.Incidents[0].ID))
 
 		result, err = service.Process(t.Context(), second, func() time.Time { return now })
 		require.NoError(t, err)

@@ -49,3 +49,7 @@ Use your real Service name and application route prefix if customized. Snitch an
 Check the [release notes](https://github.com/gi8lino/keycloak-warden/releases), back up the database, and deploy one instance at a time. Database migrations run automatically on startup. Warden takes a nonblocking OS lock on `<database>.lock` before migration and holds it until shutdown. Use one database path on a filesystem that supports advisory locks. A second instance using that path exits immediately. The OS releases ownership after a crash; leave the lock file in place. Missing database parent directories are created with owner-only permissions (subject to the process umask).
 
 See [Operations](operations.md) for health endpoints and baseline migration maintenance.
+
+### UUIDv7 schema reset
+
+This breaking schema change requires a new Warden database. The single initial SQL schema does not convert existing databases. Back up the old database, drain pending notifications, release existing bans and reconcile all enforcement destinations before switching to a fresh database path. Do not simply delete a live database: external firewalls may retain active blocks. Upgrade Web UI to a matching Warden client release and update incident templates to format `.Payload.ID` as a string.

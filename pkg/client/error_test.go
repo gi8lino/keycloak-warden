@@ -26,7 +26,7 @@ func TestTypedHTTPError(t *testing.T) {
 		api, err := client.New(server.URL, "private-secret")
 		require.NoError(t, err)
 
-		_, err = api.Get(t.Context(), "unknown")
+		_, err = api.Get(t.Context(), "018f1234-5678-7000-8000-000000000099")
 
 		require.Error(t, err)
 

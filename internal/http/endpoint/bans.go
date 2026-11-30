@@ -123,6 +123,11 @@ func GetBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
 			return
 		}
 
+		if !model.ValidID(r.PathValue("id")) {
+			httpresponse.Problem(w, http.StatusBadRequest, "Invalid decision ID.")
+			return
+		}
+
 		record, err := service.GetDecisionPage(r.Context(), r.PathValue("id"), time.Now(), page, throughRevision)
 		if writeBanError(w, logger, err) {
 			return
@@ -135,6 +140,11 @@ func GetBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
 // DeleteBan clears all active ban sources and resets detection for the decision.
 func DeleteBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if !model.ValidID(r.PathValue("id")) {
+			httpresponse.Problem(w, http.StatusBadRequest, "Invalid decision ID.")
+			return
+		}
+
 		record, err := service.Release(r.Context(), r.PathValue("id"), time.Now())
 		if writeBanError(w, logger, err) {
 			return

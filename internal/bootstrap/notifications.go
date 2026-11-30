@@ -43,7 +43,7 @@ func Notifications(cfg config.Notifications) (map[string]notifications.Target, e
 // incidentSamples covers user and administrative events with optional ban fields.
 func incidentSamples() []model.Incident {
 	user := model.Incident{
-		ID:        1,
+		ID:        "018f1234-5678-7000-8000-000000000001",
 		Rule:      "startup-check",
 		EventKind: "user",
 		EventType: "LOGIN_ERROR",
@@ -56,7 +56,7 @@ func incidentSamples() []model.Incident {
 		GroupKey:  "203.0.113.1",
 	}
 	admin := model.Incident{
-		ID:            2,
+		ID:            "018f1234-5678-7000-8000-000000000002",
 		Rule:          "startup-check",
 		EventKind:     "admin",
 		OperationType: "CREATE",

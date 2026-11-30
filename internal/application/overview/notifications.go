@@ -10,9 +10,9 @@ import (
 // NotificationStore supplies bounded, read-only incident delivery history.
 type NotificationStore interface {
 	// ListNotifications reads at most limit occurrence delivery records.
-	ListNotifications(context.Context, int64, int) ([]model.NotificationDelivery, error)
+	ListNotifications(context.Context, string, int) ([]model.NotificationDelivery, error)
 	// ListNotificationAttempts reads at most limit completed sends for a delivery.
-	ListNotificationAttempts(context.Context, int64, int64, int) ([]model.NotificationAttempt, error)
+	ListNotificationAttempts(context.Context, string, int64, int) ([]model.NotificationAttempt, error)
 }
 
 // NotificationService validates and paginates incident delivery queries.
@@ -27,11 +27,7 @@ func NewNotificationService(store NotificationStore) *NotificationService {
 }
 
 // Deliveries returns one page of retained notification deliveries.
-func (s *NotificationService) Deliveries(ctx context.Context, before int64) (model.NotificationPage, error) {
-	if before < 0 {
-		return model.NotificationPage{}, fmt.Errorf("%w: invalid notification cursor", ErrInvalid)
-	}
-
+func (s *NotificationService) Deliveries(ctx context.Context, before string) (model.NotificationPage, error) {
 	items, err := s.store.ListNotifications(ctx, before, PageSize+1)
 	if err != nil {
 		return model.NotificationPage{}, err
@@ -48,8 +44,8 @@ func (s *NotificationService) Deliveries(ctx context.Context, before int64) (mod
 }
 
 // Attempts returns one page of recorded sends for a notification delivery.
-func (s *NotificationService) Attempts(ctx context.Context, id, before int64) (model.NotificationAttemptPage, error) {
-	if id < 1 || before < 0 {
+func (s *NotificationService) Attempts(ctx context.Context, id string, before int64) (model.NotificationAttemptPage, error) {
+	if before < 0 {
 		return model.NotificationAttemptPage{}, fmt.Errorf("%w: invalid notification attempt selector", ErrInvalid)
 	}
 

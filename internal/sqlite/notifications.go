@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"time"
+	"uuid"
 
 	"github.com/gi8lino/keycloak-warden/internal/application/notifications"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
@@ -27,9 +28,9 @@ func (t *transaction) enqueueNotifications(ctx context.Context, incident model.I
 
 	for _, destination := range destinations {
 		if _, err := t.tx.ExecContext(ctx, `
-INSERT INTO notification_deliveries (incident_id, destination, payload, next_at, identity)
-VALUES (?, ?, ?, ?, (SELECT identity FROM notification_identities WHERE name = ?))
-`, incident.ID, destination, string(payload), incident.At.UnixMilli(), destination); err != nil {
+INSERT INTO notification_deliveries (id, incident_id, destination, payload, next_at, identity)
+VALUES (?, ?, ?, ?, ?, (SELECT identity FROM notification_identities WHERE name = ?))
+`, uuid.NewV7().String(), incident.ID, destination, string(payload), incident.At.UnixMilli(), destination); err != nil {
 			return err
 		}
 	}
@@ -118,9 +119,9 @@ WHERE d.state = 'pending'
         FROM notification_deliveries AS older
         WHERE older.destination = d.destination
             AND older.state = 'pending'
-            AND older.id < d.id
+            AND older.sequence < d.sequence
     )
-ORDER BY d.next_at, d.id
+ORDER BY d.next_at, d.sequence
 LIMIT 1
 `, now.UnixMilli()).Scan(&job.ID, &job.Destination, &payload, &job.Attempts, &delay, &job.RetryBaseline)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -130,7 +131,7 @@ LIMIT 1
 		return nil, err
 	}
 	if err := json.Unmarshal([]byte(payload), &job.Incident); err != nil {
-		return nil, fmt.Errorf("decode persisted notification %d: %w", job.ID, err)
+		return nil, fmt.Errorf("decode persisted notification %s: %w", job.ID, err)
 	}
 
 	job.Delay = time.Duration(delay) * time.Millisecond
@@ -150,7 +151,7 @@ WHERE d.state = 'pending'
         FROM notification_deliveries AS older
         WHERE older.destination = d.destination
             AND older.state = 'pending'
-            AND older.id < d.id
+            AND older.sequence < d.sequence
     )
 `).Scan(&deadline)
 	if err != nil || !deadline.Valid {

@@ -3,6 +3,7 @@ package retrydelivery
 
 import (
 	"context"
+	"errors"
 
 	"github.com/containeroo/tinyflags"
 
@@ -17,6 +18,12 @@ func Register(root *tinyflags.Command, serverFlags *appflags.ServerFlags, write 
 	command.HideEnvs()
 	command.Note("\nArguments: DECISION_ID DESTINATION. Flags can also be set using WARDEN__<FLAG_NAME> environment variables.")
 	command.ExactPositional(2)
+	command.SetPositionalValidateAll(func(args []string) error {
+		if len(args) == 2 && !model.ValidID(args[0]) {
+			return errors.New("invalid decision ID")
+		}
+		return nil
+	})
 
 	adminFlags := appflags.RegisterAdmin(command, serverFlags)
 	revision := command.Int("revision", 0, "Expected current decision revision").

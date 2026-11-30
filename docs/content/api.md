@@ -91,7 +91,7 @@ For example, an active manual ban that has been acknowledged by a webhook might 
 ```json
 {
   "decision": {
-    "id": "fee0c026-0eb3-416a-9e13-823248fdb9da",
+    "id": "018f1234-5678-7000-8000-000000000001",
     "revision": 4,
     "ipAddress": "203.0.113.10",
     "state": "banned",
@@ -127,7 +127,7 @@ Warden also exposes two authenticated, read-only cross-decision endpoints, using
 
 Both responses use `{ "items": [...], "page": 1, "nextPage": 2 }`, with a maximum of 20 entries per page. `nextPage` is omitted for the last page. Filters are single-valued; invalid/duplicate parameters return HTTP 400. Navigation is ordered by revision commit time (and deterministic tie-breakers), with SQL LIMIT/OFFSET; new changes can shift page boundaries between requests. Use the decision detail endpoint for complete delivery attempts.
 
-Decision revisions are written **in the same SQLite transaction as the state change**. The journal starts recording after migration `0008`; earlier decisions are not given invented timestamps or source histories. No event is written when the effective revision is unchanged, even if the reason on a current source changes. Warden does not record a separate authenticated operator identity for administrative changes.
+Decision revisions are written **in the same SQLite transaction as the state change**. The journal records effective changes from the initial schema. No event is written when the effective revision is unchanged, even if the reason on a current source changes. Warden does not record a separate authenticated operator identity for administrative changes.
 
 A `delivered` status confirms acceptance of a notification, not necessarily that a remote firewall already reconciled it. In particular, an `exhausted` unban delivery may mean a destination still blocks an IP after Warden released the decision.
 
@@ -200,7 +200,7 @@ A retry request contains `decisionId`, positive `revision`, `destination`, and n
 
 ```json
 {
-  "decisionId": "fee0c026-0eb3-416a-9e13-823248fdb9da",
+  "decisionId": "018f1234-5678-7000-8000-000000000001",
   "revision": 4,
   "destination": "webhook.receiver",
   "actor": "operator"
@@ -213,7 +213,7 @@ Health is based on current persisted delivery status, not a provider connectivit
 
 ## Detection incidents
 
-`GET /incidents` returns named rule threshold hits, newest first, with `items` and optional `nextBeforeId`. Pass that cursor as `before-id` to retrieve the next page; optional `rule` and `kind` filters must remain the same across pages. It requires the administrative bearer token and uses the application route prefix. Each item includes the incident ID, rule name, triggering event identity and metadata (`eventKind` is `user` or `admin`; `eventType` is present only for user events), producer and processing timestamps, count, threshold, aggregation context (`groupBy`, `groupKey`, `identityRealm`, `distinct`, `window`), optional `banUntil` and longest requested `effectiveBanUntil`, optional resulting decision ID/revision, and `observeOnly`. The expiry is the requested rule expiry, not an external delivery acknowledgement. This endpoint is not a complete administrative audit log: only qualifying named rules record incidents. Incidents expire under the independent `--incident-retention` policy.
+`GET /incidents` returns named rule threshold hits in descending UUIDv7 order, with `items` and optional `nextBeforeId`. Pass that UUIDv7 string cursor as `before-id` to retrieve the next page; optional `rule` and `kind` filters must remain the same across pages. It requires the administrative bearer token and uses the application route prefix. Each item includes the incident ID, rule name, triggering event identity and metadata (`eventKind` is `user` or `admin`; `eventType` is present only for user events), producer and processing timestamps, count, threshold, aggregation context (`groupBy`, `groupKey`, `identityRealm`, `distinct`, `window`), optional `banUntil` and longest requested `effectiveBanUntil`, optional resulting decision ID/revision, and `observeOnly`. The expiry is the requested rule expiry, not an external delivery acknowledgement. This endpoint is not a complete administrative audit log: only qualifying named rules record incidents. Incidents expire under the independent `--incident-retention` policy.
 
 ## Incident notifications
 
@@ -223,12 +223,16 @@ Generic `notifications.webhook` destinations receive the incident item JSON retu
 
 These endpoints use the authenticated application listener and its route prefix:
 
-| Method | Path                                            | Purpose                                                      |
-| ------ | ----------------------------------------------- | ------------------------------------------------------------ |
-| GET    | `/notifications?before-id=123`                  | List retained occurrence deliveries, newest first.           |
-| GET    | `/notifications/{id}/attempts?before-number=10` | List recorded send attempts, newest first.                   |
-| POST   | `/notifications/{id}/retry`                     | Requeue one exhausted delivery using a fresh attempt budget. |
+| Method | Path                                                            | Purpose                                                      |
+| ------ | --------------------------------------------------------------- | ------------------------------------------------------------ |
+| GET    | `/notifications?before-id=018f1234-5678-7000-8000-000000000042` | List retained occurrence deliveries, newest first.           |
+| GET    | `/notifications/{id}/attempts?before-number=10`                 | List recorded send attempts, newest first.                   |
+| POST   | `/notifications/{id}/retry`                                     | Requeue one exhausted delivery using a fresh attempt budget. |
 
-Each list returns up to 20 `items`; omit the cursor for the first page, then use `nextBeforeId` or `nextBeforeNumber` if present. The delivery list includes destination, incident ID, lifetime attempt count, status, latest error and scheduling timestamps. Attempt history is recorded from migration 0015; older attempts are not fabricated. A missing attempt history returns an empty list.
+Each list returns up to 20 `items`; omit the cursor for the first page, then use the UUIDv7 string `nextBeforeId` or the integer `nextBeforeNumber` if present. The delivery list includes destination, incident ID, lifetime attempt count, status, latest error and scheduling timestamps. Completed attempts are recorded durably. An existing delivery without completed sends returns an empty list. An unknown delivery ID returns HTTP 404.
 
-Retry requires `{"actor":"operator"}` and returns HTTP 202 with `{"queued":true}`; unavailable, reassigned, unknown-identity or non-exhausted deliveries return 409. The operator identity is asserted by the authenticated caller. The retry journal and prior attempts remain in SQLite until the retained delivery is pruned. The Go client exposes `ListNotifications`, `NotificationAttempts` and `RetryNotification`.
+Retry requires `{"actor":"operator"}` and returns HTTP 202 with `{"queued":true}`; unavailable, reassigned or non-exhausted deliveries return 409. The operator identity is asserted by the authenticated caller. The retry journal and prior attempts remain in SQLite until the retained delivery is pruned. The Go client exposes `ListNotifications`, `NotificationAttempts` and `RetryNotification`.
+
+### Entity identifiers
+
+Decision, incident and notification delivery IDs are canonical lowercase RFC 9562 UUIDv7 strings. Malformed decision and notification IDs or UUID cursors return HTTP 400. Missing decision and notification records return HTTP 404; existing but ineligible retries return HTTP 409. Incident and notification history use exclusive UUID cursors ordered by UUIDv7 value; notification FIFO admission uses a separate internal integer sequence. Attempt numbers, revisions and internal audit sequences remain integers. Snitch event IDs remain producer-defined.

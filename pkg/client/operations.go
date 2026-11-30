@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
@@ -21,7 +20,7 @@ func (c *Client) DeliveryHealth(ctx context.Context) ([]model.DestinationHealth,
 
 // DecisionTimeline reads one bounded page of recorded decision activity.
 func (c *Client) DecisionTimeline(ctx context.Context, id string, page int) (model.TimelinePage, error) {
-	if !validDecisionID(id) || page < 1 {
+	if !model.ValidID(id) || page < 1 {
 		return model.TimelinePage{}, errors.New("invalid timeline selector")
 	}
 
@@ -32,17 +31,12 @@ func (c *Client) DecisionTimeline(ctx context.Context, id string, page int) (mod
 	return result, err
 }
 
-// validDecisionID reports whether the ID is safe to use as a URL path segment.
-func validDecisionID(id string) bool {
-	return id != "" && // Require a nonempty path segment.
-		id != "." && // Reject the current-directory segment.
-		id != ".." && // Reject the parent-directory segment.
-		len(id) <= 128 && // Limit the ID to 128 bytes.
-		!strings.ContainsAny(id, "/%\\?#") // Reject separators, escapes and query or fragment delimiters.
-}
-
 // RetryDelivery queues one exhausted delivery without revising its decision.
 func (c *Client) RetryDelivery(ctx context.Context, request model.RetryRequest) error {
+	if !model.ValidID(request.DecisionID) {
+		return errors.New("invalid decision ID")
+	}
+
 	var result model.RetryResponse
 
 	return c.do(ctx, http.MethodPost, "/deliveries/retry", request, &result)
@@ -50,8 +44,8 @@ func (c *Client) RetryDelivery(ctx context.Context, request model.RetryRequest) 
 
 // IncidentFilter selects a page of incidents.
 type IncidentFilter struct {
-	// BeforeID is the previous page's exclusive cursor, or zero for the first page.
-	BeforeID int64
+	// BeforeID is the previous page's exclusive cursor, or empty for the first page.
+	BeforeID string
 	// Rule optionally filters by detection rule name.
 	Rule string
 	// Kind optionally filters by event category.
@@ -60,14 +54,14 @@ type IncidentFilter struct {
 
 // ListIncidents reads a stable page of named rule threshold hits.
 func (c *Client) ListIncidents(ctx context.Context, filter IncidentFilter) (model.IncidentPage, error) {
-	if filter.BeforeID < 0 {
+	if filter.BeforeID != "" && !model.ValidID(filter.BeforeID) {
 		return model.IncidentPage{}, errors.New("invalid incident cursor")
 	}
 
 	values := url.Values{}
 
-	if filter.BeforeID > 0 {
-		values.Set("before-id", strconv.FormatInt(filter.BeforeID, 10))
+	if filter.BeforeID != "" {
+		values.Set("before-id", filter.BeforeID)
 	}
 
 	if filter.Rule != "" {

@@ -232,7 +232,7 @@ func TestRun(t *testing.T) {
 		t.Parallel()
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`{"decision":{"id":"stable","ipAddress":"203.0.113.10"},"sources":[],"deliveries":[]}`))
+			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000003","ipAddress":"203.0.113.10"},"sources":[],"deliveries":[]}`))
 		}))
 		defer server.Close()
 
@@ -276,7 +276,7 @@ func TestRun(t *testing.T) {
 		require.Len(t, result.Results, 1)
 		assert.Equal(t, "203.0.113.10", result.Results[0].IPAddress)
 		assert.True(t, result.Results[0].Success)
-		assert.Equal(t, "stable", result.Results[0].Ban.Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000003", result.Results[0].Ban.Decision.ID)
 	})
 
 	t.Run("output flag supports yaml before unban command", func(t *testing.T) {
@@ -284,11 +284,11 @@ func TestRun(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodGet {
-				_, _ = w.Write([]byte(`[{"decision":{"id":"stable","ipAddress":"203.0.113.10"},"sources":[],"deliveries":[]}]`))
+				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000003","ipAddress":"203.0.113.10"},"sources":[],"deliveries":[]}]`))
 				return
 			}
 
-			_, _ = w.Write([]byte(`{"decision":{"id":"stable","ipAddress":"203.0.113.10","state":"unbanned"},"sources":[],"deliveries":[]}`))
+			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000003","ipAddress":"203.0.113.10","state":"unbanned"},"sources":[],"deliveries":[]}`))
 		}))
 		defer server.Close()
 
@@ -451,7 +451,7 @@ func TestRun(t *testing.T) {
 			receivedMu.Lock()
 			received = append(received, payload.IP)
 			receivedMu.Unlock()
-			_, _ = w.Write([]byte(`{"decision":{"id":"stable"},"sources":[],"deliveries":[]}`))
+			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000003"},"sources":[],"deliveries":[]}`))
 		}))
 		defer server.Close()
 
@@ -482,11 +482,11 @@ func TestRun(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.Method {
 			case http.MethodGet:
-				_, _ = w.Write([]byte(`[{"decision":{"id":"stable","ipAddress":"203.0.113.10"}}]`))
+				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000003","ipAddress":"203.0.113.10"}}]`))
 			case http.MethodDelete:
 				deletes.Add(1)
 
-				assert.Equal(t, "/bans/stable", r.URL.Path)
+				assert.Equal(t, "/bans/018f1234-5678-7000-8000-000000000003", r.URL.Path)
 
 				_, _ = w.Write([]byte(`{"decision":{"state":"unbanned"},"sources":[],"deliveries":[]}`))
 			default:
@@ -589,12 +589,12 @@ func adminReadServer(t *testing.T) *httptest.Server {
 		}
 
 		switch r.URL.Path {
-		case "/bans/id-one":
-			_, _ = w.Write([]byte(`{"decision":{"id":"id-one","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"manual","reason":"incident one"}],"deliveries":[]}`))
-		case "/bans/id-two":
-			_, _ = w.Write([]byte(`{"decision":{"id":"id-two","ipAddress":"203.0.113.11","state":"banned"},"sources":[{"kind":"manual","reason":"incident two"}],"deliveries":[]}`))
+		case "/bans/018f1234-5678-7000-8000-000000000001":
+			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000001","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"manual","reason":"incident one"}],"deliveries":[]}`))
+		case "/bans/018f1234-5678-7000-8000-000000000002":
+			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000002","ipAddress":"203.0.113.11","state":"banned"},"sources":[{"kind":"manual","reason":"incident two"}],"deliveries":[]}`))
 		case "/bans":
-			_, _ = w.Write([]byte(`[{"decision":{"id":"id-one","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"manual","reason":"incident one"}],"deliveries":[]}]`))
+			_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000001","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"manual","reason":"incident one"}],"deliveries":[]}]`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(`{"error":"not found"}`))
@@ -613,14 +613,14 @@ func TestInspectMultiple(t *testing.T) {
 
 		server := adminReadServer(t)
 		var stdout, stderr bytes.Buffer
-		err := Run(t.Context(), []string{"inspect", "id-two", "id-one", "--application-url", server.URL, "--admin-token", "admin-secret"}, "test", &stdout, &stderr)
+		err := Run(t.Context(), []string{"inspect", "018f1234-5678-7000-8000-000000000002", "018f1234-5678-7000-8000-000000000001", "--application-url", server.URL, "--admin-token", "admin-secret"}, "test", &stdout, &stderr)
 		require.NoError(t, err, stderr.String())
 
 		var views []model.Record
 		require.NoError(t, yaml.Load(stdout.Bytes(), &views))
 		require.Len(t, views, 2)
-		assert.Equal(t, "id-two", views[0].Decision.ID)
-		assert.Equal(t, "id-one", views[1].Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000002", views[0].Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000001", views[1].Decision.ID)
 		require.Len(t, views[0].Sources, 1)
 		assert.Equal(t, model.SourceManual, views[0].Sources[0].Kind)
 	})
@@ -630,13 +630,13 @@ func TestInspectMultiple(t *testing.T) {
 
 		server := adminReadServer(t)
 		var stdout, stderr bytes.Buffer
-		err := Run(t.Context(), []string{"inspect", "id-one", "--application-url", server.URL, "--admin-token", "admin-secret", "--output", "json"}, "test", &stdout, &stderr)
+		err := Run(t.Context(), []string{"inspect", "018f1234-5678-7000-8000-000000000001", "--application-url", server.URL, "--admin-token", "admin-secret", "--output", "json"}, "test", &stdout, &stderr)
 		require.NoError(t, err, stderr.String())
 
 		var views []model.Record
 		require.NoError(t, json.Unmarshal(stdout.Bytes(), &views))
 		require.Len(t, views, 1)
-		assert.Equal(t, "id-one", views[0].Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000001", views[0].Decision.ID)
 		require.Len(t, views[0].Sources, 1)
 		assert.Equal(t, "incident one", views[0].Sources[0].Reason)
 		assert.NotContains(t, stdout.String(), `"failures"`)
@@ -647,15 +647,15 @@ func TestInspectMultiple(t *testing.T) {
 
 		server := adminReadServer(t)
 		var stdout, stderr bytes.Buffer
-		err := Run(t.Context(), []string{"--output", "json", "inspect", "id-two", "id-one", "--application-url", server.URL, "--admin-token", "admin-secret"}, "test", &stdout, &stderr)
+		err := Run(t.Context(), []string{"--output", "json", "inspect", "018f1234-5678-7000-8000-000000000002", "018f1234-5678-7000-8000-000000000001", "--application-url", server.URL, "--admin-token", "admin-secret"}, "test", &stdout, &stderr)
 		require.NoError(t, err, stderr.String())
 
 		var views []model.Record
 		require.NoError(t, json.Unmarshal(stdout.Bytes(), &views))
 		require.Len(t, views, 2)
-		assert.Equal(t, "id-two", views[0].Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000002", views[0].Decision.ID)
 		assert.Equal(t, "incident two", views[0].Sources[0].Reason)
-		assert.Equal(t, "id-one", views[1].Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000001", views[1].Decision.ID)
 	})
 
 	t.Run("YAML returns a sequence", func(t *testing.T) {
@@ -663,14 +663,14 @@ func TestInspectMultiple(t *testing.T) {
 
 		server := adminReadServer(t)
 		var stdout, stderr bytes.Buffer
-		err := Run(t.Context(), []string{"inspect", "id-one", "id-two", "--application-url", server.URL, "--admin-token", "admin-secret", "--output", "yaml"}, "test", &stdout, &stderr)
+		err := Run(t.Context(), []string{"inspect", "018f1234-5678-7000-8000-000000000001", "018f1234-5678-7000-8000-000000000002", "--application-url", server.URL, "--admin-token", "admin-secret", "--output", "yaml"}, "test", &stdout, &stderr)
 		require.NoError(t, err, stderr.String())
 
 		var views []model.Record
 		require.NoError(t, yaml.Load(stdout.Bytes(), &views))
 		require.Len(t, views, 2)
-		assert.Equal(t, "id-one", views[0].Decision.ID)
-		assert.Equal(t, "id-two", views[1].Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000001", views[0].Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000002", views[1].Decision.ID)
 	})
 
 	t.Run("missing ID fails without partial output", func(t *testing.T) {
@@ -678,9 +678,9 @@ func TestInspectMultiple(t *testing.T) {
 
 		server := adminReadServer(t)
 		var stdout, stderr bytes.Buffer
-		err := Run(t.Context(), []string{"inspect", "id-one", "missing-id", "--application-url", server.URL, "--admin-token", "admin-secret", "--output", "json"}, "test", &stdout, &stderr)
+		err := Run(t.Context(), []string{"inspect", "018f1234-5678-7000-8000-000000000001", "018f1234-5678-7000-8000-000000000099", "--application-url", server.URL, "--admin-token", "admin-secret", "--output", "json"}, "test", &stdout, &stderr)
 
-		require.ErrorContains(t, err, "missing-id")
+		require.ErrorContains(t, err, "018f1234-5678-7000-8000-000000000099")
 		assert.Empty(t, stdout.String())
 	})
 
@@ -689,7 +689,7 @@ func TestInspectMultiple(t *testing.T) {
 
 		server := adminReadServer(t)
 		var stdout, stderr bytes.Buffer
-		err := Run(t.Context(), []string{"inspect", "id-one", "--application-url", server.URL}, "test", &stdout, &stderr)
+		err := Run(t.Context(), []string{"inspect", "018f1234-5678-7000-8000-000000000001", "--application-url", server.URL}, "test", &stdout, &stderr)
 
 		require.ErrorContains(t, err, "admin-token")
 		assert.Empty(t, stdout.String())
@@ -699,7 +699,7 @@ func TestInspectMultiple(t *testing.T) {
 		t.Parallel()
 
 		var stderr bytes.Buffer
-		err := Run(t.Context(), []string{"inspect", "id-one", "--database", "warden.db"}, "test", io.Discard, &stderr)
+		err := Run(t.Context(), []string{"inspect", "018f1234-5678-7000-8000-000000000001", "--database", "warden.db"}, "test", io.Discard, &stderr)
 
 		require.Error(t, err)
 		assert.Contains(t, stderr.String(), "database")
@@ -720,7 +720,7 @@ func TestListActiveHTTP(t *testing.T) {
 		var views []model.Record
 		require.NoError(t, json.Unmarshal(stdout.Bytes(), &views))
 		require.Len(t, views, 1)
-		assert.Equal(t, "id-one", views[0].Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000001", views[0].Decision.ID)
 		assert.Equal(t, "incident one", views[0].Sources[0].Reason)
 	})
 
@@ -935,7 +935,7 @@ func TestAdminClientFlags(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, http.MethodPost, r.Method)
 
-			_, _ = io.WriteString(w, `{"decision":{"id":"one"},"sources":[],"deliveries":[]}`)
+			_, _ = io.WriteString(w, `{"decision":{"id":"018f1234-5678-7000-8000-000000000001"},"sources":[],"deliveries":[]}`)
 		}))
 		t.Cleanup(server.Close)
 
@@ -975,14 +975,14 @@ func TestAdminClientFlags(t *testing.T) {
 		t.Parallel()
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			assert.Equal(t, "/bans/one", r.URL.Path)
+			assert.Equal(t, "/bans/018f1234-5678-7000-8000-000000000001", r.URL.Path)
 
-			_, _ = io.WriteString(w, `{"decision":{"id":"one"},"sources":[],"deliveries":[]}`)
+			_, _ = io.WriteString(w, `{"decision":{"id":"018f1234-5678-7000-8000-000000000001"},"sources":[],"deliveries":[]}`)
 		}))
 		t.Cleanup(server.Close)
 
 		err := Run(t.Context(), []string{
-			"inspect", "one",
+			"inspect", "018f1234-5678-7000-8000-000000000001",
 			"--application-url=" + server.URL,
 			"--admin-token=secret",
 			"--max-response-bytes=2",
@@ -1058,7 +1058,7 @@ func TestQuietOutput(t *testing.T) {
 		var requests atomic.Int32
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requests.Add(1)
-			_, _ = w.Write([]byte(`{"decision":{"id":"one"}}`))
+			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000001"}}`))
 		}))
 		defer server.Close()
 

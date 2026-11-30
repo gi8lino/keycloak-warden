@@ -48,6 +48,9 @@ func TestNotificationHistory(t *testing.T) {
 		ctx := t.Context()
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		job := queueIncident(t, store, now)
+		assert.True(t, model.ValidID(job.ID))
+		assert.True(t, model.ValidID(job.Incident.ID))
+		assert.NotEqual(t, job.ID, job.Incident.ID)
 		failure := errors.New("receiver unavailable")
 		require.NoError(t, store.FinishNotification(ctx, job, notifications.Complete(job, failure, 1, now, time.Second)))
 
@@ -58,9 +61,11 @@ func TestNotificationHistory(t *testing.T) {
 		assert.Equal(t, now, *stats.LastAttemptAt)
 
 		view := overview.NewNotificationService(store)
-		page, err := view.Deliveries(ctx, 0)
+		page, err := view.Deliveries(ctx, "")
 		require.NoError(t, err)
 		require.Len(t, page.Items, 1)
+		assert.Equal(t, job.ID, page.Items[0].ID)
+		assert.Equal(t, job.Incident.ID, page.Items[0].IncidentID)
 		assert.Equal(t, model.DeliveryExhausted, page.Items[0].Status)
 		assert.Equal(t, "receiver unavailable", page.Items[0].LastError)
 
@@ -124,12 +129,14 @@ func TestNotificationHistory(t *testing.T) {
 		require.NoError(t, store.FinishNotification(ctx, job, notifications.Complete(job, nil, 1, now, time.Second)))
 		require.NoError(t, store.Prune(ctx, now, now))
 
-		items, err := store.ListNotifications(ctx, 0, 20)
+		items, err := store.ListNotifications(ctx, "", 20)
 		require.NoError(t, err)
 		assert.Empty(t, items)
 
 		attempts, err := store.ListNotificationAttempts(ctx, job.ID, 0, 20)
-		require.NoError(t, err)
+		require.ErrorIs(t, err, notifications.ErrNotFound)
 		assert.Empty(t, attempts)
+
+		require.ErrorIs(t, store.RetryNotification(ctx, job.ID, "operator", map[string]string{"audit": "receiver"}, now), notifications.ErrNotFound)
 	})
 }

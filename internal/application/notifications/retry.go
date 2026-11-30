@@ -8,6 +8,8 @@ import (
 )
 
 var (
+	// ErrNotFound indicates that the notification delivery does not exist.
+	ErrNotFound = errors.New("notification delivery not found")
 	// ErrRetryInvalid indicates a malformed notification retry request.
 	ErrRetryInvalid = errors.New("invalid notification retry request")
 	// ErrRetryConflict indicates an occurrence cannot safely be retried.
@@ -17,7 +19,7 @@ var (
 // RetryStore persists explicit retries and verifies routing identity atomically.
 type RetryStore interface {
 	// RetryNotification requeues an exhausted delivery only for its original destination identity.
-	RetryNotification(context.Context, int64, string, map[string]string, time.Time) error
+	RetryNotification(context.Context, string, string, map[string]string, time.Time) error
 }
 
 // RetryService validates operator requests and owns the configured destination identities.
@@ -42,19 +44,18 @@ func NewRetryService(store RetryStore, targets map[string]Target) *RetryService 
 }
 
 // Retry gives one retained exhausted occurrence a fresh attempt budget.
-func (s *RetryService) Retry(ctx context.Context, id int64, actor string, now time.Time) error {
+func (s *RetryService) Retry(ctx context.Context, id string, actor string, now time.Time) error {
 	actor = strings.TrimSpace(actor)
-	if !isValidRetryInput(id, actor) {
+	if !validActor(actor) {
 		return ErrRetryInvalid
 	}
 
 	return s.store.RetryNotification(ctx, id, actor, s.identities, now)
 }
 
-// isValidRetryInput reports whether the notification ID and actor are valid.
-func isValidRetryInput(id int64, actor string) bool {
-	return id >= 1 && // Require a positive occurrence ID.
-		actor != "" && // Require an actor after trimming.
+// validActor reports whether the operator identity is valid.
+func validActor(actor string) bool {
+	return actor != "" && // Require an actor after trimming.
 		len(actor) <= 512 && // Limit the actor to 512 bytes.
 		!strings.ContainsAny(actor, "\x00\r\n\t") // Reject NUL, CR, LF and tab characters.
 }

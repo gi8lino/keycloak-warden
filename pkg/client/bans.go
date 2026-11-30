@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gi8lino/keycloak-warden/pkg/model"
@@ -33,8 +32,8 @@ func (c *Client) Ban(ctx context.Context, request ManualBanRequest) (model.Recor
 
 // Unban removes every active source for the specified decision ID.
 func (c *Client) Unban(ctx context.Context, decisionID string) (model.Record, error) {
-	if strings.TrimSpace(decisionID) == "" {
-		return model.Record{}, errors.New("decision ID is required")
+	if !model.ValidID(decisionID) {
+		return model.Record{}, errors.New("invalid decision ID")
 	}
 
 	return c.doBanRequest(ctx, http.MethodDelete, "/bans/"+url.PathEscape(decisionID), nil)
@@ -59,8 +58,8 @@ func (c *Client) GetPageThroughRevision(
 	page int,
 	throughRevision int64,
 ) (model.Record, error) {
-	if strings.TrimSpace(decisionID) == "" {
-		return model.Record{}, errors.New("decision ID is required")
+	if !model.ValidID(decisionID) {
+		return model.Record{}, errors.New("invalid decision ID")
 	}
 
 	if throughRevision < 0 {

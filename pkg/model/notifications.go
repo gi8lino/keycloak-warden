@@ -5,9 +5,9 @@ import "time"
 // NotificationDelivery describes one retained incident occurrence delivery.
 type NotificationDelivery struct {
 	// ID identifies the delivery independently of its incident.
-	ID int64 `json:"id" yaml:"id"`
+	ID string `json:"id" yaml:"id"`
 	// IncidentID identifies the original incident, which may have been pruned.
-	IncidentID int64 `json:"incidentId" yaml:"incidentId"`
+	IncidentID string `json:"incidentId" yaml:"incidentId"`
 	// Destination is the configured webhook name.
 	Destination string `json:"destination" yaml:"destination"`
 	// Status is pending, retrying, delivered or exhausted.
@@ -29,7 +29,7 @@ type NotificationPage struct {
 	// Items contains newest deliveries first.
 	Items []NotificationDelivery `json:"items" yaml:"items"`
 	// NextBeforeID is the exclusive cursor for the next page.
-	NextBeforeID int64 `json:"nextBeforeId,omitempty" yaml:"nextBeforeId,omitempty"`
+	NextBeforeID string `json:"nextBeforeId,omitempty" yaml:"nextBeforeId,omitempty"`
 }
 
 // NotificationAttempt records one completed outbound send.

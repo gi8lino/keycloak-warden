@@ -3,7 +3,6 @@ package overview
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/application/events"
@@ -27,10 +26,6 @@ func (s *Service) Health(ctx context.Context) ([]model.DestinationHealth, error)
 
 // Timeline returns a bounded chronology for a stable decision identifier.
 func (s *Service) Timeline(ctx context.Context, id string, page int) (model.TimelinePage, error) {
-	if strings.TrimSpace(id) == "" || len(id) > 128 {
-		return model.TimelinePage{}, fmt.Errorf("%w: invalid decision ID", ErrInvalid)
-	}
-
 	bounds, err := NewQuery(page)
 	if err != nil {
 		return model.TimelinePage{}, err
@@ -44,8 +39,8 @@ var ErrTimelineNotFound = bans.ErrNotFound
 
 // IncidentQuery selects a bounded newest-first incident page.
 type IncidentQuery struct {
-	// BeforeID excludes the previous page and all newer records; zero starts at the newest.
-	BeforeID int64
+	// BeforeID excludes the previous page and all newer records; empty starts at the newest.
+	BeforeID string
 	// Rule optionally filters the detection policy name.
 	Rule string
 	// Kind optionally filters the event category.
@@ -54,7 +49,7 @@ type IncidentQuery struct {
 
 // Incidents returns recorded rule occurrences using a stable ID cursor.
 func (s *Service) Incidents(ctx context.Context, query IncidentQuery) (model.IncidentPage, error) {
-	if query.BeforeID < 0 || len(query.Rule) > 64 {
+	if len(query.Rule) > 64 {
 		return model.IncidentPage{}, fmt.Errorf("%w: invalid incident filter", ErrInvalid)
 	}
 

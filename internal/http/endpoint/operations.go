@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"strconv"
 	"time"
 
 	"github.com/gi8lino/keycloak-warden/internal/application/enforcement"
@@ -28,8 +27,15 @@ func RetryDelivery(service RetryOperations, logger *slog.Logger) http.HandlerFun
 			return
 		}
 
+		if !model.ValidID(request.DecisionID) {
+			httpresponse.Problem(w, http.StatusBadRequest, "Invalid decision ID.")
+			return
+		}
+
 		err := service.Retry(r.Context(), request, time.Now())
 		switch {
+		case errors.Is(err, enforcement.ErrRetryNotFound):
+			httpresponse.Problem(w, http.StatusNotFound, "Decision not found.")
 		case errors.Is(err, enforcement.ErrRetryInvalid):
 			httpresponse.Problem(w, http.StatusBadRequest, err.Error())
 		case errors.Is(err, enforcement.ErrRetryConflict):
@@ -79,6 +85,11 @@ func DecisionTimeline(service OperationalQueries, logger *slog.Logger) http.Hand
 			return
 		}
 
+		if !model.ValidID(r.PathValue("id")) {
+			httpresponse.Problem(w, http.StatusBadRequest, "Invalid decision ID.")
+			return
+		}
+
 		result, err := service.Timeline(r.Context(), r.PathValue("id"), page)
 		if errors.Is(err, overview.ErrTimelineNotFound) {
 			httpresponse.Problem(w, http.StatusNotFound, "Decision not found.")
@@ -125,8 +136,8 @@ func parseIncidentQuery(raw string) (overview.IncidentQuery, error) {
 
 		switch key {
 		case "before-id":
-			query.BeforeID, err = strconv.ParseInt(entries[0], 10, 64)
-			if err != nil || query.BeforeID < 1 {
+			query.BeforeID = entries[0]
+			if !model.ValidID(query.BeforeID) {
 				return overview.IncidentQuery{}, errors.New("invalid incident cursor")
 			}
 		case "rule":

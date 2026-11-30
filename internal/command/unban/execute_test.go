@@ -25,7 +25,7 @@ func TestExecute(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		batch, failures := execute(ctx, client, []string{"203.0.113.10"}, map[string]string{"203.0.113.10": "id-one"})
+		batch, failures := execute(ctx, client, []string{"203.0.113.10"}, map[string]string{"203.0.113.10": "018f1234-5678-7000-8000-000000000001"})
 
 		assert.Equal(t, output.OperationUnban, batch.Operation)
 		assert.Empty(t, batch.Results)
@@ -43,10 +43,10 @@ func TestDecisionIDsByIP(t *testing.T) {
 		t.Parallel()
 
 		ids := decisionIDsByIP([]model.Record{
-			{Decision: model.Decision{ID: "id-one", IP: "203.0.113.10"}},
-			{Decision: model.Decision{ID: "id-two", IP: "203.0.113.20"}},
+			{Decision: model.Decision{ID: "018f1234-5678-7000-8000-000000000001", IP: "203.0.113.10"}},
+			{Decision: model.Decision{ID: "018f1234-5678-7000-8000-000000000002", IP: "203.0.113.20"}},
 		})
 
-		assert.Equal(t, map[string]string{"203.0.113.10": "id-one", "203.0.113.20": "id-two"}, ids)
+		assert.Equal(t, map[string]string{"203.0.113.10": "018f1234-5678-7000-8000-000000000001", "203.0.113.20": "018f1234-5678-7000-8000-000000000002"}, ids)
 	})
 }

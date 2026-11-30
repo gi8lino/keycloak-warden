@@ -2,12 +2,14 @@ package sqlite
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
 // RecordIncident persists a threshold hit and its notification jobs atomically.
-func (t *transaction) RecordIncident(ctx context.Context, item model.Incident, destinations []string) (int64, error) {
+func (t *transaction) RecordIncident(ctx context.Context, item model.Incident, destinations []string) (string, error) {
+	item.ID = uuid.NewV7().String()
 	var banUntil, effectiveBanUntil any
 	if item.BanUntil != nil {
 		banUntil = item.BanUntil.UnixMilli()
@@ -17,10 +19,11 @@ func (t *transaction) RecordIncident(ctx context.Context, item model.Incident, d
 		effectiveBanUntil = item.EffectiveBanUntil.UnixMilli()
 	}
 
-	result, err := t.tx.ExecContext(
+	_, err := t.tx.ExecContext(
 		ctx,
 		`
 INSERT INTO incidents (
+    id,
     rule,
     source,
     event_id,
@@ -78,9 +81,11 @@ VALUES (
     ?,
     ?,
     ?,
+    ?,
     ?
 )
 `,
+		item.ID,
 		item.Rule,
 		item.Source,
 		item.EventID,
@@ -111,19 +116,12 @@ VALUES (
 		item.DecisionRevision,
 	)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
-
-	id, err := result.LastInsertId()
-	if err != nil {
-		return 0, err
-	}
-
-	item.ID = id
 
 	if err := t.enqueueNotifications(ctx, item, destinations); err != nil {
-		return 0, err
+		return "", err
 	}
 
-	return id, nil
+	return item.ID, nil
 }

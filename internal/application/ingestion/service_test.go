@@ -73,8 +73,8 @@ func (tx *fakeTx) CountMatches(_ context.Context, q detection.MatchQuery) (int, 
 }
 
 // RecordIncident accepts named threshold hits.
-func (tx *fakeTx) RecordIncident(context.Context, model.Incident, []string) (int64, error) {
-	return 1, nil
+func (tx *fakeTx) RecordIncident(context.Context, model.Incident, []string) (string, error) {
+	return "018f1234-5678-7000-8000-000000000001", nil
 }
 
 // EnsureDecision records that ingestion requested an automatic source.

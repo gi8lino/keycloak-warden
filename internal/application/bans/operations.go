@@ -203,7 +203,13 @@ func (s *ExpiryService) Expire(ctx context.Context, now time.Time) ([]model.Deci
 }
 
 // ApplyAutomaticBan extends the automatic source and reconciles its decision in the caller's transaction.
-func ApplyAutomaticBan(ctx context.Context, tx Transaction, ip string, until, now time.Time, targets []string) (model.Decision, bool, error) {
+func ApplyAutomaticBan(
+	ctx context.Context,
+	tx Transaction,
+	ip string,
+	until, now time.Time,
+	targets []string,
+) (model.Decision, bool, error) {
 	if err := ExtendSource(ctx, tx, ip, model.Source{Kind: model.SourceAutomatic, ExpiresAt: until}); err != nil {
 		return model.Decision{}, false, err
 	}

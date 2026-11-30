@@ -45,7 +45,7 @@ FROM notification_deliveries
 }
 
 // ListNotifications returns the newest retained notification deliveries, with their latest known attempt.
-func (s *Store) ListNotifications(ctx context.Context, before int64, limit int) ([]model.NotificationDelivery, error) {
+func (s *Store) ListNotifications(ctx context.Context, before string, limit int) ([]model.NotificationDelivery, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT
     d.id, d.incident_id, d.destination,
@@ -53,7 +53,7 @@ SELECT
     d.attempts, d.next_at, d.completed_at, a.completed_at, COALESCE(a.error, '')
 FROM notification_deliveries AS d
 LEFT JOIN notification_attempts AS a ON a.delivery_id = d.id AND a.number = d.attempts
-WHERE (? = 0 OR d.id < ?)
+WHERE (? = '' OR d.id < ?)
 ORDER BY d.id DESC
 LIMIT ?
 `, before, before, limit)
@@ -91,8 +91,21 @@ LIMIT ?
 }
 
 // ListNotificationAttempts returns recorded sends without reconstructing pre-migration history.
-func (s *Store) ListNotificationAttempts(ctx context.Context, id, before int64, limit int) ([]model.NotificationAttempt, error) {
-	rows, err := s.db.QueryContext(ctx, `
+func (s *Store) ListNotificationAttempts(ctx context.Context, id string, before int64, limit int) ([]model.NotificationAttempt, error) {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var exists bool
+	if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM notification_deliveries WHERE id = ?)", id).Scan(&exists); err != nil {
+		return nil, err
+	}
+	if !exists {
+		return nil, notifications.ErrNotFound
+	}
+
+	rows, err := tx.QueryContext(ctx, `
 SELECT number, completed_at, COALESCE(error, '')
 FROM notification_attempts
 WHERE delivery_id = ? AND (? = 0 OR number < ?)
@@ -120,28 +133,28 @@ LIMIT ?
 }
 
 // RetryNotification requeues an exhausted occurrence without deleting previous attempts.
-func (s *Store) RetryNotification(ctx context.Context, id int64, actor string, identities map[string]string, now time.Time) error {
+func (s *Store) RetryNotification(ctx context.Context, id string, actor string, identities map[string]string, now time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var destination string
+	var destination, state string
 	var identity sql.NullString
 	var attempts int
 	err = tx.QueryRowContext(ctx, `
-SELECT destination, identity, attempts
+SELECT destination, identity, attempts, state
 FROM notification_deliveries
-WHERE id = ? AND state = 'exhausted'
-`, id).Scan(&destination, &identity, &attempts)
+WHERE id = ?
+`, id).Scan(&destination, &identity, &attempts, &state)
 	if errors.Is(err, sql.ErrNoRows) {
-		return notifications.ErrRetryConflict
+		return notifications.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	if !identity.Valid || identity.String == "" || identities[destination] != identity.String {
+	if state != notifications.Exhausted || !identity.Valid || identity.String == "" || identities[destination] != identity.String {
 		return notifications.ErrRetryConflict
 	}
 

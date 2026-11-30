@@ -133,10 +133,6 @@ func validReason(reason string, max int) bool {
 
 // Release clears all active sources and resets detection for the specified decision.
 func (s *AdminService) Release(ctx context.Context, id string, now time.Time) (model.Record, error) {
-	if strings.TrimSpace(id) == "" {
-		return model.Record{}, fmt.Errorf("%w: decision ID is required", ErrInvalid)
-	}
-
 	return ReleaseAllSources(ctx, s.store, id, now, s.targets)
 }
 
@@ -147,10 +143,6 @@ func (s *AdminService) ListActive(ctx context.Context, now time.Time) ([]model.R
 
 // GetDecision returns the decision and sources identified by a stable decision ID.
 func (s *AdminService) GetDecision(ctx context.Context, id string, now time.Time) (model.Record, error) {
-	if strings.TrimSpace(id) == "" {
-		return model.Record{}, fmt.Errorf("%w: decision ID is required", ErrInvalid)
-	}
-
 	return s.store.GetDecision(ctx, id, now)
 }
 
@@ -162,10 +154,6 @@ func (s *AdminService) GetDecisionPage(
 	page int,
 	throughRevision int64,
 ) (model.Record, error) {
-	if strings.TrimSpace(id) == "" {
-		return model.Record{}, fmt.Errorf("%w: decision ID is required", ErrInvalid)
-	}
-
 	bounds, err := NewHistoryPage(page, throughRevision)
 	if err != nil {
 		return model.Record{}, err

@@ -345,3 +345,28 @@ SELECT type || ':' || name, sql FROM sqlite_schema WHERE sql IS NOT NULL AND nam
 
 	return schema
 }
+
+// TestInitialUUIDSchema verifies the fresh schema and refuses a reset-version collision.
+func TestInitialUUIDSchema(t *testing.T) {
+	t.Parallel()
+	t.Run("rejects incompatible schema with same migration version", func(t *testing.T) {
+		t.Parallel()
+		db := baselineDatabase(t)
+		_, err := db.ExecContext(t.Context(), `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL); INSERT INTO schema_migrations VALUES (1,1); CREATE TABLE notification_deliveries (id INTEGER PRIMARY KEY)`)
+		require.NoError(t, err)
+		require.ErrorContains(t, migrate(t.Context(), db), "incompatible Warden database schema")
+	})
+	t.Run("fresh schema has UUID identifiers and valid foreign keys", func(t *testing.T) {
+		t.Parallel()
+		db := baselineDatabase(t)
+		require.NoError(t, migrate(t.Context(), db))
+		var kind string
+		require.NoError(t, db.QueryRowContext(t.Context(), `SELECT type FROM pragma_table_info('incidents') WHERE name = 'id'`).Scan(&kind))
+		assert.Equal(t, "TEXT", kind)
+		require.NoError(t, db.QueryRowContext(t.Context(), `SELECT type FROM pragma_table_info('notification_deliveries') WHERE name = 'id'`).Scan(&kind))
+		assert.Equal(t, "TEXT", kind)
+		var count int
+		require.NoError(t, db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM pragma_foreign_key_check`).Scan(&count))
+		assert.Zero(t, count)
+	})
+}

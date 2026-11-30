@@ -20,7 +20,7 @@ const (
 // Job is one persisted incident delivery to a named destination.
 type Job struct {
 	// ID identifies the durable queue row.
-	ID int64
+	ID string
 	// Incident is the immutable occurrence snapshot.
 	Incident model.Incident
 	// Destination identifies the configured sender.
@@ -138,7 +138,10 @@ func run(
 		}
 
 		if err != nil {
-			logger.Error("notification queue unavailable", "event", "notification_queue_error", "error", err)
+			logger.Error("notification queue unavailable",
+				"event", "notification_queue_error",
+				"error", err,
+			)
 			waitUntil(ctx, nil, time.Now().Add(storageRetry))
 			continue
 		}
@@ -169,7 +172,14 @@ func waitUntil(ctx context.Context, changes <-chan struct{}, deadline time.Time)
 }
 
 // deliver sends an occurrence outside the database transaction and records its outcome.
-func deliver(ctx context.Context, queue Queue, targets map[string]Target, policy retry.RetryPolicy, logger *slog.Logger, job Job) error {
+func deliver(
+	ctx context.Context,
+	queue Queue,
+	targets map[string]Target,
+	policy retry.RetryPolicy,
+	logger *slog.Logger,
+	job Job,
+) error {
 	target, ok := targets[job.Destination]
 	if !ok {
 		return errors.New("queued notification destination unavailable")

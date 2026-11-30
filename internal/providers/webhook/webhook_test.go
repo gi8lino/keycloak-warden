@@ -750,7 +750,7 @@ func TestIncidentDelivery(t *testing.T) {
 		t.Parallel()
 
 		incident := model.Incident{
-			ID:        42,
+			ID:        "018f1234-5678-7000-8000-000000000042",
 			Rule:      "audit",
 			EventKind: "admin",
 		}

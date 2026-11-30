@@ -126,7 +126,7 @@ func TestCreateBan(t *testing.T) {
 		t.Parallel()
 
 		service := &scriptedAdministration{record: model.Record{Decision: model.Decision{
-			ID: "decision-id", IP: "203.0.113.10", State: model.DecisionBanned,
+			ID: "018f1234-5678-7000-8000-000000000001", IP: "203.0.113.10", State: model.DecisionBanned,
 		}}}
 		var logs bytes.Buffer
 		logger := slog.New(slog.NewJSONHandler(&logs, nil))
@@ -141,7 +141,7 @@ func TestCreateBan(t *testing.T) {
 
 		var result model.Record
 		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &result))
-		assert.Equal(t, "decision-id", result.Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000001", result.Decision.ID)
 		assert.Contains(t, logs.String(), `"event":"manual_ban_requested"`)
 	})
 
@@ -203,13 +203,13 @@ func TestBanAdministrationHandlers(t *testing.T) {
 	t.Run("inspect decision", func(t *testing.T) {
 		t.Parallel()
 
-		assertBanAdministrationHandler(t, http.MethodGet, "/bans/decision-id", endpoint.GetBan, "", true)
+		assertBanAdministrationHandler(t, http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001", endpoint.GetBan, "", true)
 	})
 
 	t.Run("release decision", func(t *testing.T) {
 		t.Parallel()
 
-		assertBanAdministrationHandler(t, http.MethodDelete, "/bans/decision-id", endpoint.DeleteBan, `"event":"ban_sources_removed"`, true)
+		assertBanAdministrationHandler(t, http.MethodDelete, "/bans/018f1234-5678-7000-8000-000000000001", endpoint.DeleteBan, `"event":"ban_sources_removed"`, true)
 	})
 }
 
@@ -232,7 +232,7 @@ func assertBanAdministrationHandler(t *testing.T, method, path string, handler f
 	t.Helper()
 
 	record := model.Record{Decision: model.Decision{
-		ID:    "decision-id",
+		ID:    "018f1234-5678-7000-8000-000000000001",
 		IP:    "203.0.113.10",
 		State: model.DecisionBanned,
 	}}
@@ -243,16 +243,16 @@ func assertBanAdministrationHandler(t *testing.T, method, path string, handler f
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
 	request := httptest.NewRequest(method, path, nil)
-	request.SetPathValue("id", "decision-id")
+	request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 	response := httptest.NewRecorder()
 	handler(service, logger)(response, request)
 
 	assert.Equal(t, http.StatusOK, response.Code)
 	assert.Equal(t, 1, service.calls)
-	assert.Contains(t, response.Body.String(), "decision-id")
+	assert.Contains(t, response.Body.String(), "018f1234-5678-7000-8000-000000000001")
 
 	if wantID {
-		assert.Equal(t, "decision-id", service.id)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000001", service.id)
 	}
 
 	if wantLog != "" {
@@ -271,7 +271,7 @@ func assertBanAdministrationError(t *testing.T, method, path, body string, handl
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
-	request.SetPathValue("id", "decision-id")
+	request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 	response := httptest.NewRecorder()
 	handler(service, logger)(response, request)
 
@@ -339,19 +339,19 @@ func TestBanAdministrationErrors(t *testing.T) {
 		t.Run("invalid input", func(t *testing.T) {
 			t.Parallel()
 
-			assertBanAdministrationError(t, http.MethodGet, "/bans/decision-id", "", endpoint.GetBan, bans.ErrInvalid, http.StatusBadRequest)
+			assertBanAdministrationError(t, http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001", "", endpoint.GetBan, bans.ErrInvalid, http.StatusBadRequest)
 		})
 
 		t.Run("missing decision", func(t *testing.T) {
 			t.Parallel()
 
-			assertBanAdministrationError(t, http.MethodGet, "/bans/decision-id", "", endpoint.GetBan, bans.ErrNotFound, http.StatusNotFound)
+			assertBanAdministrationError(t, http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001", "", endpoint.GetBan, bans.ErrNotFound, http.StatusNotFound)
 		})
 
 		t.Run("storage unavailable", func(t *testing.T) {
 			t.Parallel()
 
-			assertBanAdministrationError(t, http.MethodGet, "/bans/decision-id", "", endpoint.GetBan, errors.New("private database error"), http.StatusServiceUnavailable)
+			assertBanAdministrationError(t, http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001", "", endpoint.GetBan, errors.New("private database error"), http.StatusServiceUnavailable)
 		})
 	})
 
@@ -361,19 +361,19 @@ func TestBanAdministrationErrors(t *testing.T) {
 		t.Run("invalid input", func(t *testing.T) {
 			t.Parallel()
 
-			assertBanAdministrationError(t, http.MethodDelete, "/bans/decision-id", "", endpoint.DeleteBan, bans.ErrInvalid, http.StatusBadRequest)
+			assertBanAdministrationError(t, http.MethodDelete, "/bans/018f1234-5678-7000-8000-000000000001", "", endpoint.DeleteBan, bans.ErrInvalid, http.StatusBadRequest)
 		})
 
 		t.Run("missing decision", func(t *testing.T) {
 			t.Parallel()
 
-			assertBanAdministrationError(t, http.MethodDelete, "/bans/decision-id", "", endpoint.DeleteBan, bans.ErrNotFound, http.StatusNotFound)
+			assertBanAdministrationError(t, http.MethodDelete, "/bans/018f1234-5678-7000-8000-000000000001", "", endpoint.DeleteBan, bans.ErrNotFound, http.StatusNotFound)
 		})
 
 		t.Run("storage unavailable", func(t *testing.T) {
 			t.Parallel()
 
-			assertBanAdministrationError(t, http.MethodDelete, "/bans/decision-id", "", endpoint.DeleteBan, errors.New("private database error"), http.StatusServiceUnavailable)
+			assertBanAdministrationError(t, http.MethodDelete, "/bans/018f1234-5678-7000-8000-000000000001", "", endpoint.DeleteBan, errors.New("private database error"), http.StatusServiceUnavailable)
 		})
 	})
 }
@@ -385,8 +385,8 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 		t.Parallel()
 
 		service := &scriptedAdministration{}
-		request := httptest.NewRequest(http.MethodGet, "/bans/one?history-page=1&history-page=2", nil)
-		request.SetPathValue("id", "one")
+		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001?history-page=1&history-page=2", nil)
+		request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 		response := httptest.NewRecorder()
 
 		endpoint.GetBan(service, slog.Default())(response, request)
@@ -399,8 +399,8 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 		t.Parallel()
 
 		service := &scriptedAdministration{}
-		request := httptest.NewRequest(http.MethodGet, "/bans/one?unknown=1", nil)
-		request.SetPathValue("id", "one")
+		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001?unknown=1", nil)
+		request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 		response := httptest.NewRecorder()
 
 		endpoint.GetBan(service, slog.Default())(response, request)
@@ -413,8 +413,8 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 		t.Parallel()
 
 		service := &scriptedAdministration{}
-		request := httptest.NewRequest(http.MethodGet, "/bans/one?history-through-revision=10&history-through-revision=11", nil)
-		request.SetPathValue("id", "one")
+		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001?history-through-revision=10&history-through-revision=11", nil)
+		request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 		response := httptest.NewRecorder()
 
 		endpoint.GetBan(service, slog.Default())(response, request)
@@ -427,8 +427,8 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 		t.Parallel()
 
 		service := &scriptedAdministration{}
-		request := httptest.NewRequest(http.MethodGet, "/bans/one?history-through-revision=42", nil)
-		request.SetPathValue("id", "one")
+		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001?history-through-revision=42", nil)
+		request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 		response := httptest.NewRecorder()
 
 		endpoint.GetBan(service, slog.Default())(response, request)
@@ -442,9 +442,9 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 		t.Parallel()
 
 		service := &scriptedAdministration{}
-		request := httptest.NewRequest(http.MethodGet, "/bans/one", nil)
+		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001", nil)
 		request.URL.RawQuery = "history-page=%"
-		request.SetPathValue("id", "one")
+		request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 		response := httptest.NewRecorder()
 
 		endpoint.GetBan(service, slog.Default())(response, request)
@@ -457,8 +457,8 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 		t.Parallel()
 
 		service := &scriptedAdministration{}
-		request := httptest.NewRequest(http.MethodGet, "/bans/one?history-page=nope", nil)
-		request.SetPathValue("id", "one")
+		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001?history-page=nope", nil)
+		request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 		response := httptest.NewRecorder()
 
 		endpoint.GetBan(service, slog.Default())(response, request)
@@ -471,8 +471,8 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 		t.Parallel()
 
 		service := &scriptedAdministration{err: bans.ErrInvalid}
-		request := httptest.NewRequest(http.MethodGet, "/bans/one?history-page=-1", nil)
-		request.SetPathValue("id", "one")
+		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001?history-page=-1", nil)
+		request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 		response := httptest.NewRecorder()
 		endpoint.GetBan(service, slog.Default())(response, request)
 
@@ -484,8 +484,8 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 		t.Parallel()
 
 		service := &scriptedAdministration{}
-		request := httptest.NewRequest(http.MethodGet, "/bans/one?history-page=", nil)
-		request.SetPathValue("id", "one")
+		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001?history-page=", nil)
+		request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 		response := httptest.NewRecorder()
 
 		endpoint.GetBan(service, slog.Default())(response, request)
@@ -498,15 +498,15 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 		t.Parallel()
 
 		service := &scriptedAdministration{}
-		request := httptest.NewRequest(http.MethodGet, "/bans/one?history-page=100", nil)
-		request.SetPathValue("id", "one")
+		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001?history-page=100", nil)
+		request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 		response := httptest.NewRecorder()
 
 		endpoint.GetBan(service, slog.Default())(response, request)
 
 		assert.Equal(t, http.StatusOK, response.Code)
 		assert.Equal(t, 1, service.calls)
-		assert.Equal(t, "one", service.id)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000001", service.id)
 		assert.Equal(t, 100, service.page)
 	})
 
@@ -514,8 +514,8 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 		t.Parallel()
 
 		service := &scriptedAdministration{}
-		request := httptest.NewRequest(http.MethodGet, "/bans/one", nil)
-		request.SetPathValue("id", "one")
+		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001", nil)
+		request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 		response := httptest.NewRecorder()
 
 		endpoint.GetBan(service, slog.Default())(response, request)

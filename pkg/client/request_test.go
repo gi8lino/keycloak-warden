@@ -33,11 +33,11 @@ func TestAdminResponseValidation(t *testing.T) {
 	t.Run("accepts one JSON response", func(t *testing.T) {
 		t.Parallel()
 
-		client := responseClient(t, http.StatusOK, `[{"decision":{"id":"one"},"sources":[],"deliveries":[]}]`)
+		client := responseClient(t, http.StatusOK, `[{"decision":{"id":"018f1234-5678-7000-8000-000000000001"},"sources":[],"deliveries":[]}]`)
 		list, err := client.List(t.Context())
 		require.NoError(t, err)
 		require.Len(t, list, 1)
-		assert.Equal(t, "one", list[0].Decision.ID)
+		assert.Equal(t, "018f1234-5678-7000-8000-000000000001", list[0].Decision.ID)
 	})
 
 	t.Run("accepts trailing JSON whitespace", func(t *testing.T) {

@@ -249,7 +249,7 @@ SELECT
     decision_id,
     decision_revision
 FROM incidents
-WHERE (? = 0 OR id < ?)
+WHERE (? = '' OR id < ?)
     AND (? = '' OR rule = ?)
     AND (? = '' OR event_kind = ?)
 ORDER BY id DESC

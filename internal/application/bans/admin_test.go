@@ -227,18 +227,6 @@ func TestAdminServiceBanManual(t *testing.T) {
 func TestAdminServiceRelease(t *testing.T) {
 	t.Parallel()
 
-	t.Run("rejects missing decision ID", func(t *testing.T) {
-		t.Parallel()
-
-		service, err := bans.NewAdminService(&fakeStore{}, nil, bans.Policy{})
-
-		require.NoError(t, err)
-
-		_, err = service.Release(t.Context(), " ", time.Now())
-
-		require.ErrorIs(t, err, bans.ErrInvalid)
-	})
-
 	t.Run("delegates valid decision ID", func(t *testing.T) {
 		t.Parallel()
 
@@ -273,18 +261,6 @@ func TestAdminServiceListActive(t *testing.T) {
 
 func TestAdminServiceGetDecision(t *testing.T) {
 	t.Parallel()
-
-	t.Run("rejects missing decision ID", func(t *testing.T) {
-		t.Parallel()
-
-		service, err := bans.NewAdminService(&fakeStore{}, nil, bans.Policy{})
-
-		require.NoError(t, err)
-
-		_, err = service.GetDecision(t.Context(), " ", time.Now())
-
-		require.ErrorIs(t, err, bans.ErrInvalid)
-	})
 
 	t.Run("delegates valid decision ID", func(t *testing.T) {
 		t.Parallel()
