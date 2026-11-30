@@ -64,7 +64,7 @@ func TestRun(t *testing.T) {
 			[]string{"203.0.113.10", "203.0.113.20"},
 			time.Hour,
 			"incident response",
-			output.New(yamlFormat(), &buf),
+			output.NewStructured(yamlFormat(), &buf),
 		)
 
 		require.NoError(t, err)
@@ -75,7 +75,7 @@ func TestRun(t *testing.T) {
 
 		receivedMu.Unlock()
 
-		var result output.Batch
+		var result output.BatchResult
 		require.NoError(t, yaml.Load(buf.Bytes(), &result))
 		assert.Equal(t, output.OperationBan, result.Operation)
 		assert.Equal(t, 2, result.Succeeded)
@@ -124,7 +124,7 @@ func TestRun(t *testing.T) {
 			[]string{"203.0.113.10", "203.0.113.20", "203.0.113.30"},
 			time.Hour,
 			"incident response",
-			output.New(yamlFormat(), &buf),
+			output.NewStructured(yamlFormat(), &buf),
 		)
 
 		require.ErrorContains(t, err, "failed 203.0.113.20")
@@ -136,7 +136,7 @@ func TestRun(t *testing.T) {
 
 		receivedMu.Unlock()
 
-		var result output.Batch
+		var result output.BatchResult
 		require.NoError(t, yaml.Load(buf.Bytes(), &result))
 		assert.Equal(t, output.OperationBan, result.Operation)
 		assert.Equal(t, 2, result.Succeeded)
@@ -183,7 +183,7 @@ func TestRunFailures(t *testing.T) {
 
 		encodeErr := errors.New("output unavailable")
 		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, time.Hour, "reason", func(value any) error {
-			batch, ok := value.(output.Batch)
+			batch, ok := value.(output.BatchResult)
 			require.True(t, ok)
 			assert.Equal(t, 1, batch.Succeeded)
 
@@ -203,7 +203,7 @@ func TestRunFailures(t *testing.T) {
 
 		encodeErr := errors.New("output unavailable")
 		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, time.Hour, "reason", func(value any) error {
-			batch, ok := value.(output.Batch)
+			batch, ok := value.(output.BatchResult)
 			require.True(t, ok)
 			assert.Equal(t, 1, batch.Failed)
 
@@ -220,9 +220,9 @@ func TestRunFailures(t *testing.T) {
 
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		var batch output.Batch
+		var batch output.BatchResult
 		err := run(ctx, "http://127.0.0.1:8080", "admin", []string{"203.0.113.10"}, time.Hour, "reason", func(value any) error {
-			batch = value.(output.Batch)
+			batch = value.(output.BatchResult)
 
 			return nil
 		})

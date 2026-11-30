@@ -15,7 +15,7 @@ func run(
 	ctx context.Context,
 	applicationURL, token string,
 	addresses []string,
-	encode output.Encoder,
+	write output.Writer,
 	opts ...client.Option,
 ) error {
 	client, err := client.New(applicationURL, token, opts...)
@@ -30,7 +30,7 @@ func run(
 
 	batch, failures := execute(ctx, client, addresses, decisionIDsByIP(active))
 
-	if err := encode(batch); err != nil {
+	if err := write(batch); err != nil {
 		failures = append(failures, err)
 	}
 

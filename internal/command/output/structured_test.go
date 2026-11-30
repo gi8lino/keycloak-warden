@@ -18,20 +18,20 @@ import (
 
 // sampleResult verifies that JSON and YAML use the same field names.
 type sampleResult struct {
-	// IP is the address written by the encoder.
+	// IP is the address written by the writer.
 	IP string `json:"ipAddress" yaml:"ipAddress"`
 	// Reason is optional in either format.
 	Reason string `json:"reason,omitempty" yaml:"reason,omitempty"`
 }
 
-func TestNew(t *testing.T) {
+func TestNewStructured(t *testing.T) {
 	t.Parallel()
 
 	t.Run("json uses json tags", func(t *testing.T) {
 		t.Parallel()
 
 		var output bytes.Buffer
-		require.NoError(t, New(ptr(FormatJSON), &output)(sampleResult{IP: "203.0.113.10"}))
+		require.NoError(t, NewStructured(ptr(FormatJSON), &output)(sampleResult{IP: "203.0.113.10"}))
 
 		var result map[string]any
 		require.NoError(t, json.Unmarshal(output.Bytes(), &result))
@@ -43,7 +43,7 @@ func TestNew(t *testing.T) {
 		t.Parallel()
 
 		var output bytes.Buffer
-		require.NoError(t, New(ptr(FormatYAML), &output)(sampleResult{IP: "203.0.113.10"}))
+		require.NoError(t, NewStructured(ptr(FormatYAML), &output)(sampleResult{IP: "203.0.113.10"}))
 
 		var result map[string]any
 		require.NoError(t, yaml.Load(output.Bytes(), &result))
@@ -52,15 +52,15 @@ func TestNew(t *testing.T) {
 		assert.NotContains(t, result, "ip")
 	})
 
-	t.Run("uses the format selected after encoder creation", func(t *testing.T) {
+	t.Run("uses the format selected after writer creation", func(t *testing.T) {
 		t.Parallel()
 
 		var output bytes.Buffer
 		format := FormatYAML
-		encode := New(&format, &output)
+		write := NewStructured(&format, &output)
 		format = FormatJSON
 
-		require.NoError(t, encode(sampleResult{IP: "203.0.113.10"}))
+		require.NoError(t, write(sampleResult{IP: "203.0.113.10"}))
 
 		var result map[string]any
 		require.NoError(t, json.Unmarshal(output.Bytes(), &result))
@@ -70,19 +70,19 @@ func TestNew(t *testing.T) {
 	t.Run("rejects nil format", func(t *testing.T) {
 		t.Parallel()
 
-		require.ErrorContains(t, New(nil, io.Discard)(sampleResult{}), "output format is not configured")
+		require.ErrorContains(t, NewStructured(nil, io.Discard)(sampleResult{}), "output format is not configured")
 	})
 
 	t.Run("rejects an unsupported format", func(t *testing.T) {
 		t.Parallel()
 
-		require.ErrorContains(t, New(ptr("xml"), io.Discard)(sampleResult{}), "unsupported output format")
+		require.ErrorContains(t, NewStructured(ptr("xml"), io.Discard)(sampleResult{}), "unsupported output format")
 	})
 
 	t.Run("propagates json write errors", func(t *testing.T) {
 		t.Parallel()
 
-		err := New(ptr(FormatJSON), failingWriter{})(sampleResult{IP: "203.0.113.10"})
+		err := NewStructured(ptr(FormatJSON), failingWriter{})(sampleResult{IP: "203.0.113.10"})
 
 		require.ErrorContains(t, err, "write failed")
 	})
@@ -90,7 +90,7 @@ func TestNew(t *testing.T) {
 	t.Run("propagates yaml write errors", func(t *testing.T) {
 		t.Parallel()
 
-		err := New(ptr(FormatYAML), failingWriter{})(sampleResult{IP: "203.0.113.10"})
+		err := NewStructured(ptr(FormatYAML), failingWriter{})(sampleResult{IP: "203.0.113.10"})
 
 		require.ErrorContains(t, err, "write failed")
 	})
@@ -98,7 +98,7 @@ func TestNew(t *testing.T) {
 	t.Run("rejects text output", func(t *testing.T) {
 		t.Parallel()
 
-		require.ErrorContains(t, New(ptr("text"), io.Discard)(sampleResult{}), "unsupported output format")
+		require.ErrorContains(t, NewStructured(ptr("text"), io.Discard)(sampleResult{}), "unsupported output format")
 	})
 }
 
@@ -114,14 +114,14 @@ func TestYAMLIntegerPrecision(t *testing.T) {
 	var output bytes.Buffer
 	input := map[string]int64{"revision": 9007199254740993}
 
-	require.NoError(t, New(ptr(FormatYAML), &output)(input))
+	require.NoError(t, NewStructured(ptr(FormatYAML), &output)(input))
 
 	var decoded map[string]int64
 	require.NoError(t, yaml.Load(output.Bytes(), &decoded))
 	assert.Equal(t, input, decoded)
 }
 
-// ptr returns a pointer to a format for tests of the flag-bound encoder.
+// ptr returns a pointer to a format for tests of the flag-bound writer.
 func ptr(format string) *string { return &format }
 
 func TestBanRecordsYAML(t *testing.T) {
@@ -152,7 +152,7 @@ func TestBanRecordsYAML(t *testing.T) {
 		}}
 
 		var output bytes.Buffer
-		require.NoError(t, New(ptr(FormatYAML), &output)(records))
+		require.NoError(t, NewStructured(ptr(FormatYAML), &output)(records))
 		assert.Contains(t, output.String(), "ipAddress:")
 		assert.Contains(t, output.String(), "acknowledgedRevision:")
 		assert.NotContains(t, output.String(), "failures:")
@@ -171,7 +171,7 @@ func TestBanRecordsYAML(t *testing.T) {
 
 		records := []model.Record{{Decision: model.Decision{ID: "released", State: model.DecisionUnbanned}}}
 		var output bytes.Buffer
-		require.NoError(t, New(ptr(FormatYAML), &output)(records))
+		require.NoError(t, NewStructured(ptr(FormatYAML), &output)(records))
 
 		var decoded []model.Record
 		require.NoError(t, yaml.Load(output.Bytes(), &decoded))
@@ -184,7 +184,7 @@ func TestBanRecordsYAML(t *testing.T) {
 
 		records := []model.Record{{Decision: model.Decision{ID: "one"}}, {Decision: model.Decision{ID: "two"}}}
 		var output bytes.Buffer
-		require.NoError(t, New(ptr(FormatYAML), &output)(records))
+		require.NoError(t, NewStructured(ptr(FormatYAML), &output)(records))
 
 		var decoded []model.Record
 		require.NoError(t, yaml.Load(output.Bytes(), &decoded))
@@ -197,7 +197,7 @@ func TestBanRecordsYAML(t *testing.T) {
 		t.Parallel()
 
 		var output bytes.Buffer
-		require.NoError(t, New(ptr(FormatYAML), &output)([]model.Record{}))
+		require.NoError(t, NewStructured(ptr(FormatYAML), &output)([]model.Record{}))
 
 		var decoded []model.Record
 		require.NoError(t, yaml.Load(output.Bytes(), &decoded))
@@ -210,7 +210,7 @@ func TestSingleBanRecordYAML(t *testing.T) {
 
 	record := model.Record{Decision: model.Decision{ID: "one", IP: "203.0.113.10"}}
 	var output bytes.Buffer
-	require.NoError(t, New(ptr(FormatYAML), &output)(record))
+	require.NoError(t, NewStructured(ptr(FormatYAML), &output)(record))
 
 	var decoded model.Record
 	require.NoError(t, yaml.Load(output.Bytes(), &decoded))

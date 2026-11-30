@@ -16,10 +16,10 @@ func execute(
 	addresses []string,
 	duration time.Duration,
 	reason string,
-) (batch output.Batch, failures []error) {
-	batch = output.Batch{
+) (batch output.BatchResult, failures []error) {
+	batch = output.BatchResult{
 		Operation: output.OperationBan,
-		Results:   make([]output.Item, 0, len(addresses)),
+		Results:   make([]output.Result, 0, len(addresses)),
 	}
 
 	for _, ip := range addresses {
@@ -36,14 +36,14 @@ func execute(
 		if err != nil {
 			failures = append(failures, fmt.Errorf("failed %s: %w", ip, err))
 			batch.Failed++
-			batch.Results = append(batch.Results, output.Item{
+			batch.Results = append(batch.Results, output.Result{
 				IPAddress: ip,
 				Error:     err.Error(),
 			})
 			continue
 		}
 
-		batch.Results = append(batch.Results, output.Item{
+		batch.Results = append(batch.Results, output.Result{
 			IPAddress: ip,
 			Success:   true,
 			Ban:       &record,

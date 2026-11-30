@@ -52,7 +52,7 @@ func TestRun(t *testing.T) {
 			server.URL,
 			"admin-secret",
 			[]string{"203.0.113.10", "203.0.113.20"},
-			output.New(yamlFormat(), &buf),
+			output.NewStructured(yamlFormat(), &buf),
 		)
 
 		require.NoError(t, err)
@@ -65,7 +65,7 @@ func TestRun(t *testing.T) {
 
 		assert.EqualValues(t, 1, gets.Load())
 
-		var result output.Batch
+		var result output.BatchResult
 		require.NoError(t, yaml.Load(buf.Bytes(), &result))
 		assert.Equal(t, output.OperationUnban, result.Operation)
 		assert.Equal(t, 2, result.Succeeded)
@@ -110,7 +110,7 @@ func TestRun(t *testing.T) {
 			server.URL,
 			"admin-secret",
 			[]string{"203.0.113.10", "203.0.113.20"},
-			output.New(yamlFormat(), &buf),
+			output.NewStructured(yamlFormat(), &buf),
 		)
 
 		require.ErrorContains(t, err, "failed 203.0.113.10")
@@ -124,7 +124,7 @@ func TestRun(t *testing.T) {
 
 		assert.EqualValues(t, 1, gets.Load())
 
-		var result output.Batch
+		var result output.BatchResult
 		require.NoError(t, yaml.Load(buf.Bytes(), &result))
 		assert.Equal(t, output.OperationUnban, result.Operation)
 		assert.Equal(t, 1, result.Succeeded)
@@ -157,13 +157,13 @@ func TestRun(t *testing.T) {
 			server.URL,
 			"admin-secret",
 			[]string{"203.0.113.10", "203.0.113.20"},
-			output.New(yamlFormat(), &buf),
+			output.NewStructured(yamlFormat(), &buf),
 		)
 
 		require.ErrorContains(t, err, "failed 203.0.113.10: active ban not found")
 		assert.EqualValues(t, 1, deletes.Load())
 
-		var result output.Batch
+		var result output.BatchResult
 		require.NoError(t, yaml.Load(buf.Bytes(), &result))
 		assert.Equal(t, output.OperationUnban, result.Operation)
 		assert.Equal(t, 1, result.Succeeded)
@@ -198,7 +198,7 @@ func TestRunFailures(t *testing.T) {
 		assert.False(t, encoded)
 	})
 
-	t.Run("list failure does not encode results", func(t *testing.T) {
+	t.Run("list failure does not write results", func(t *testing.T) {
 		t.Parallel()
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -233,7 +233,7 @@ func TestRunFailures(t *testing.T) {
 
 		encodeErr := errors.New("cannot write output")
 		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, func(value any) error {
-			batch, ok := value.(output.Batch)
+			batch, ok := value.(output.BatchResult)
 			require.True(t, ok)
 			assert.Equal(t, 1, batch.Succeeded)
 
@@ -253,7 +253,7 @@ func TestRunFailures(t *testing.T) {
 
 		encodeErr := errors.New("cannot write output")
 		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, func(value any) error {
-			batch, ok := value.(output.Batch)
+			batch, ok := value.(output.BatchResult)
 			require.True(t, ok)
 			assert.Equal(t, 1, batch.Failed)
 

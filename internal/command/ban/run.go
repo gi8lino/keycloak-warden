@@ -17,7 +17,7 @@ func run(
 	addresses []string,
 	duration time.Duration,
 	reason string,
-	encode output.Encoder,
+	write output.Writer,
 	opts ...client.Option,
 ) error {
 	client, err := client.New(applicationURL, token, opts...)
@@ -27,7 +27,7 @@ func run(
 
 	batch, failures := execute(ctx, client, addresses, duration, reason)
 
-	if err := encode(batch); err != nil {
+	if err := write(batch); err != nil {
 		failures = append(failures, err)
 	}
 

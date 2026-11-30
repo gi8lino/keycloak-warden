@@ -41,18 +41,18 @@ func Run(ctx context.Context, args []string, version string, stdout, stderr io.W
 		OneOfGroup("output-mode").
 		Value()
 
-	// Bind the flag value; the encoder reads it when a command runs, after parsing.
-	encode := output.NewPrinter(format, quiet, stdout)
+	// Bind the flag value; the writer reads it when a command runs, after parsing.
+	write := output.New(format, quiet, stdout)
 
 	serverFlags := appflags.RegisterServer(root)
 
 	serve.Register(root, serverFlags, stdout, version)
-	listactive.Register(root, serverFlags, encode)
-	inspect.Register(root, serverFlags, encode)
-	ban.Register(root, serverFlags, encode)
-	unban.Register(root, serverFlags, encode)
-	maintenance.Register(root, serverFlags, encode)
-	retrydelivery.Register(root, serverFlags, encode)
+	listactive.Register(root, serverFlags, write)
+	inspect.Register(root, serverFlags, write)
+	ban.Register(root, serverFlags, write)
+	unban.Register(root, serverFlags, write)
+	maintenance.Register(root, serverFlags, write)
+	retrydelivery.Register(root, serverFlags, write)
 
 	runner, err := root.ParseRunner(args)
 	if err != nil {

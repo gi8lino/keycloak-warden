@@ -18,7 +18,7 @@ const sectionBan = "Manual ban"
 func Register(
 	root *tinyflags.Command,
 	serverFlags *appflags.ServerFlags,
-	encode output.Encoder,
+	write output.Writer,
 ) {
 	command := root.Command("ban", "Manually ban one or more IP addresses via the authenticated application API")
 	command.SectionOrder(sectionBan)
@@ -47,7 +47,7 @@ func Register(
 			command.Args(),
 			*duration,
 			*reason,
-			encode,
+			write,
 			adminFlags.ClientOptions()...,
 		)
 	})

@@ -13,7 +13,7 @@ import (
 func Register(
 	root *tinyflags.Command,
 	serverFlags *appflags.ServerFlags,
-	encode output.Encoder,
+	write output.Writer,
 ) {
 	command := root.Command("inspect", "Inspect security decisions by ID via the authenticated application API")
 	command.HideEnvs()
@@ -38,7 +38,7 @@ func Register(
 			command.Args(),
 			*page,
 			*allFlag,
-			encode,
+			write,
 			adminFlags.ClientOptions()...,
 		)
 	})

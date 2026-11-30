@@ -1,6 +1,9 @@
 package output
 
 import (
+	"fmt"
+	"io"
+
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
@@ -14,8 +17,8 @@ const (
 	OperationUnban Operation = "unban"
 )
 
-// Item describes the outcome of one requested IP operation.
-type Item struct {
+// Result describes the outcome of one requested IP operation.
+type Result struct {
 	// IPAddress is the canonical IP on which the operation was attempted.
 	IPAddress string `json:"ipAddress" yaml:"ipAddress"`
 	// Success reports whether the API accepted the operation.
@@ -26,14 +29,38 @@ type Item struct {
 	Error string `json:"error,omitempty" yaml:"error,omitempty"`
 }
 
-// Batch is a complete response for a multi-IP administrative command.
-type Batch struct {
+// BatchResult is a complete response for a multi-IP administrative command.
+type BatchResult struct {
 	// Operation identifies whether this batch is a ban or unban request.
 	Operation Operation `json:"operation" yaml:"operation"`
 	// Results contains one record per canonical requested address.
-	Results []Item `json:"results" yaml:"results"`
+	Results []Result `json:"results" yaml:"results"`
 	// Succeeded counts successful operations.
 	Succeeded int `json:"succeeded" yaml:"succeeded"`
 	// Failed counts individual IP operations that failed.
 	Failed int `json:"failed" yaml:"failed"`
+}
+
+// writeBatchConfirmation prints accepted operations; command errors are reported separately on stderr.
+func writeBatchConfirmation(writer io.Writer, batch BatchResult) error {
+	var verb string
+	switch batch.Operation {
+	case OperationBan:
+		verb = "Banned"
+	case OperationUnban:
+		verb = "Unbanned"
+	default:
+		return fmt.Errorf("unsupported operation %q", batch.Operation)
+	}
+
+	for _, result := range batch.Results {
+		if !result.Success {
+			continue
+		}
+		if _, err := fmt.Fprintf(writer, "%s %s\n", verb, result.IPAddress); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

@@ -9,7 +9,7 @@ import (
 )
 
 // Run prepares the authenticated client and encodes the retrieved active decisions.
-func Run(ctx context.Context, applicationURL, token string, encode output.Encoder, opts ...client.Option) error {
+func Run(ctx context.Context, applicationURL, token string, write output.Writer, opts ...client.Option) error {
 	client, err := client.New(applicationURL, token, opts...)
 	if err != nil {
 		return err
@@ -20,5 +20,5 @@ func Run(ctx context.Context, applicationURL, token string, encode output.Encode
 		return err
 	}
 
-	return encode(records)
+	return write(records)
 }

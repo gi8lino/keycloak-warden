@@ -16,7 +16,7 @@ func Run(
 	ids []string,
 	page int,
 	all bool,
-	encode output.Encoder,
+	write output.Writer,
 	opts ...client.Option,
 ) error {
 	if page < 1 {
@@ -36,5 +36,5 @@ func Run(
 		return err
 	}
 
-	return encode(records)
+	return write(records)
 }

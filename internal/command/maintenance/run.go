@@ -23,7 +23,7 @@ const (
 )
 
 // Run calls the authenticated application API and encodes the returned status.
-func Run(ctx context.Context, applicationURL, token string, action Action, encode output.Encoder, opts ...client.Option) error {
+func Run(ctx context.Context, applicationURL, token string, action Action, write output.Writer, opts ...client.Option) error {
 	api, err := client.New(applicationURL, token, opts...)
 	if err != nil {
 		return err
@@ -45,5 +45,5 @@ func Run(ctx context.Context, applicationURL, token string, action Action, encod
 		return err
 	}
 
-	return encode(status)
+	return write(status)
 }

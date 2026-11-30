@@ -9,7 +9,7 @@ import (
 )
 
 // Run sends a retry request to Warden and prints acknowledgement of queue admission.
-func Run(ctx context.Context, applicationURL, token string, request model.RetryRequest, encode output.Encoder, opts ...client.Option) error {
+func Run(ctx context.Context, applicationURL, token string, request model.RetryRequest, write output.Writer, opts ...client.Option) error {
 	api, err := client.New(applicationURL, token, opts...)
 	if err != nil {
 		return err
@@ -19,5 +19,5 @@ func Run(ctx context.Context, applicationURL, token string, request model.RetryR
 		return err
 	}
 
-	return encode(map[string]bool{"queued": true})
+	return write(map[string]bool{"queued": true})
 }

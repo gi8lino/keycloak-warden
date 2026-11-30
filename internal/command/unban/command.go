@@ -14,7 +14,7 @@ import (
 func Register(
 	root *tinyflags.Command,
 	serverFlags *appflags.ServerFlags,
-	encode output.Encoder,
+	write output.Writer,
 ) {
 	command := root.Command("unban", "Unblock one or more IP addresses via the authenticated application API")
 	command.HideEnvs()
@@ -30,7 +30,7 @@ func Register(
 			*adminFlags.ApplicationURL,
 			*adminFlags.AdminToken,
 			command.Args(),
-			encode,
+			write,
 			adminFlags.ClientOptions()...,
 		)
 	})

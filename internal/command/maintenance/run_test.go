@@ -58,7 +58,7 @@ func TestRun(t *testing.T) {
 		var outputBuffer bytes.Buffer
 		format := output.FormatJSON
 
-		require.NoError(t, Run(t.Context(), server.URL, "admin-secret", ActionPrune, output.New(&format, &outputBuffer)))
+		require.NoError(t, Run(t.Context(), server.URL, "admin-secret", ActionPrune, output.NewStructured(&format, &outputBuffer)))
 		assert.Contains(t, outputBuffer.String(), `"lastSuccessAt": "2026-11-11T16:00:00Z"`)
 	})
 
@@ -76,7 +76,7 @@ func TestRun(t *testing.T) {
 		var outputBuffer bytes.Buffer
 		format := output.FormatYAML
 
-		require.NoError(t, Run(t.Context(), server.URL, "admin-secret", ActionOptimize, output.New(&format, &outputBuffer)))
+		require.NoError(t, Run(t.Context(), server.URL, "admin-secret", ActionOptimize, output.NewStructured(&format, &outputBuffer)))
 		assert.Contains(t, outputBuffer.String(), "pruneInterval:")
 		assert.Contains(t, outputBuffer.String(), "optimizeInterval:")
 	})
@@ -133,7 +133,7 @@ func TestRun(t *testing.T) {
 		t.Parallel()
 
 		err := Run(t.Context(), "http://127.0.0.1:8080", "admin-secret", "vacuum", func(any) error {
-			require.FailNow(t, "must not encode an unsupported operation")
+			require.FailNow(t, "must not write an unsupported operation")
 
 			return nil
 		})
@@ -148,7 +148,7 @@ func TestRun(t *testing.T) {
 		cancel()
 
 		err := Run(ctx, "http://127.0.0.1:8080", "admin-secret", ActionStatus, func(any) error {
-			require.FailNow(t, "must not encode canceled request")
+			require.FailNow(t, "must not write canceled request")
 
 			return nil
 		})

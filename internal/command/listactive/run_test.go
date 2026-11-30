@@ -42,7 +42,7 @@ func TestRun(t *testing.T) {
 		assert.Equal(t, "id-one", records[0].Decision.ID)
 	})
 
-	t.Run("does not encode unsuccessful API responses", func(t *testing.T) {
+	t.Run("does not write unsuccessful API responses", func(t *testing.T) {
 		t.Parallel()
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -109,7 +109,7 @@ func TestRunClientValidation(t *testing.T) {
 		assert.False(t, encoded)
 	})
 
-	t.Run("canceled HTTP request does not encode", func(t *testing.T) {
+	t.Run("canceled HTTP request does not write", func(t *testing.T) {
 		t.Parallel()
 
 		ctx, cancel := context.WithCancel(t.Context())

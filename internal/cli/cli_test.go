@@ -99,6 +99,16 @@ func TestRun(t *testing.T) {
 		assert.NotContains(t, stdout.String(), "--config")
 	})
 
+	t.Run("list-active rejects positional arguments", func(t *testing.T) {
+		t.Parallel()
+
+		var stderr bytes.Buffer
+		err := Run(t.Context(), []string{"list-active", "--admin-token=test-secret", "unexpected"}, "test", io.Discard, &stderr)
+
+		require.ErrorContains(t, err, "accepts no positional arguments")
+		assert.Contains(t, stderr.String(), "accepts no positional arguments")
+	})
+
 	t.Run("inspect rejects missing ID", func(t *testing.T) {
 		t.Parallel()
 
