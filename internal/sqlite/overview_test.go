@@ -3,6 +3,7 @@ package sqlite_test
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"path/filepath"
 	"testing"
 	"time"
@@ -34,7 +35,9 @@ func TestRevisionJournal(t *testing.T) {
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		ban, err := service.BanManual(t.Context(), bans.ManualBanRequest{
-			IP: "203.0.113.40", Duration: time.Hour, Reason: "manual investigation",
+			IP:       netip.MustParseAddr("203.0.113.40"),
+			Duration: time.Hour,
+			Reason:   "manual investigation",
 		}, now)
 		require.NoError(t, err)
 
@@ -69,10 +72,18 @@ func TestRevisionJournal(t *testing.T) {
 		require.NoError(t, err)
 
 		now := time.Now().UTC()
-		first, err := service.BanManual(t.Context(), bans.ManualBanRequest{IP: "203.0.113.41", Duration: time.Hour, Reason: "first"}, now)
+		first, err := service.BanManual(t.Context(), bans.ManualBanRequest{
+			IP:       netip.MustParseAddr("203.0.113.41"),
+			Duration: time.Hour,
+			Reason:   "first",
+		}, now)
 		require.NoError(t, err)
 
-		second, err := service.BanManual(t.Context(), bans.ManualBanRequest{IP: "203.0.113.41", Duration: time.Minute, Reason: "reason updated"}, now)
+		second, err := service.BanManual(t.Context(), bans.ManualBanRequest{
+			IP:       netip.MustParseAddr("203.0.113.41"),
+			Duration: time.Minute,
+			Reason:   "reason updated",
+		}, now)
 		require.NoError(t, err)
 		assert.Equal(t, first.Decision.Revision, second.Decision.Revision)
 
@@ -99,7 +110,11 @@ func TestDeliveryOverview(t *testing.T) {
 		require.NoError(t, err)
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		ban, err := service.BanManual(t.Context(), bans.ManualBanRequest{IP: "203.0.113.42", Duration: time.Hour, Reason: "test"}, now)
+		ban, err := service.BanManual(t.Context(), bans.ManualBanRequest{
+			IP:       netip.MustParseAddr("203.0.113.42"),
+			Duration: time.Hour,
+			Reason:   "test",
+		}, now)
 		require.NoError(t, err)
 
 		_, err = service.Release(t.Context(), ban.Decision.ID, now.Add(time.Second))
@@ -137,10 +152,18 @@ func TestDeliveryOverview(t *testing.T) {
 		require.NoError(t, err)
 
 		now := time.Now().UTC()
-		_, err = service.BanManual(t.Context(), bans.ManualBanRequest{IP: "203.0.113.43", Duration: time.Hour, Reason: "first"}, now)
+		_, err = service.BanManual(t.Context(), bans.ManualBanRequest{
+			IP:       netip.MustParseAddr("203.0.113.43"),
+			Duration: time.Hour,
+			Reason:   "first",
+		}, now)
 		require.NoError(t, err)
 
-		_, err = service.BanManual(t.Context(), bans.ManualBanRequest{IP: "203.0.113.43", Duration: 2 * time.Hour, Reason: "extended"}, now)
+		_, err = service.BanManual(t.Context(), bans.ManualBanRequest{
+			IP:       netip.MustParseAddr("203.0.113.43"),
+			Duration: 2 * time.Hour,
+			Reason:   "extended",
+		}, now)
 		require.NoError(t, err)
 
 		page, err := viewer.Deliveries(t.Context(), 1, "", "edge")
@@ -209,7 +232,9 @@ func TestRevisionJournalPagination(t *testing.T) {
 		// operations, not generated test cases; the test remains one explicit subtest.
 		for i := range 21 {
 			_, err := service.BanManual(t.Context(), bans.ManualBanRequest{
-				IP: "203.0.113.60", Duration: time.Duration(i+1) * time.Hour, Reason: "extension",
+				IP:       netip.MustParseAddr("203.0.113.60"),
+				Duration: time.Duration(i+1) * time.Hour,
+				Reason:   "extension",
 			}, now)
 			require.NoError(t, err)
 		}
@@ -242,12 +267,16 @@ func TestSourceChangeJournal(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Millisecond)
 
 		created, err := service.BanManual(t.Context(), bans.ManualBanRequest{
-			IP: "203.0.113.119", Duration: time.Hour, Reason: "first",
+			IP:       netip.MustParseAddr("203.0.113.119"),
+			Duration: time.Hour,
+			Reason:   "first",
 		}, now)
 		require.NoError(t, err)
 
 		updated, err := service.BanManual(t.Context(), bans.ManualBanRequest{
-			IP: "203.0.113.119", Duration: time.Minute, Reason: "second",
+			IP:       netip.MustParseAddr("203.0.113.119"),
+			Duration: time.Minute,
+			Reason:   "second",
 		}, now)
 		require.NoError(t, err)
 
@@ -277,7 +306,9 @@ func TestSourceChangeJournal(t *testing.T) {
 
 		now := time.Now().UTC()
 		created, err := service.BanManual(t.Context(), bans.ManualBanRequest{
-			IP: "203.0.113.120", Duration: time.Hour, Reason: "original",
+			IP:       netip.MustParseAddr("203.0.113.120"),
+			Duration: time.Hour,
+			Reason:   "original",
 		}, now)
 		require.NoError(t, err)
 
@@ -318,7 +349,9 @@ func TestCurrentDeliveriesNotLimitedByHistoryPage(t *testing.T) {
 		require.NoError(t, err)
 
 		ban, err := service.BanManual(t.Context(), bans.ManualBanRequest{
-			IP: "203.0.113.121", Duration: time.Hour, Reason: "current status",
+			IP:       netip.MustParseAddr("203.0.113.121"),
+			Duration: time.Hour,
+			Reason:   "current status",
 		}, time.Now().UTC())
 		require.NoError(t, err)
 		require.Len(t, ban.CurrentDeliveries, 20)
@@ -351,7 +384,9 @@ func TestRevisionJournalStablePagination(t *testing.T) {
 
 		for i := range 21 {
 			_, err := service.BanManual(t.Context(), bans.ManualBanRequest{
-				IP: "203.0.113.66", Duration: time.Duration(i+1) * time.Hour, Reason: "extension",
+				IP:       netip.MustParseAddr("203.0.113.66"),
+				Duration: time.Duration(i+1) * time.Hour,
+				Reason:   "extension",
 			}, now)
 			require.NoError(t, err)
 		}
@@ -362,7 +397,9 @@ func TestRevisionJournalStablePagination(t *testing.T) {
 		assert.Positive(t, first.ThroughSequence)
 
 		_, err = service.BanManual(t.Context(), bans.ManualBanRequest{
-			IP: "203.0.113.66", Duration: 22 * time.Hour, Reason: "new revision",
+			IP:       netip.MustParseAddr("203.0.113.66"),
+			Duration: 22 * time.Hour,
+			Reason:   "new revision",
 		}, now)
 		require.NoError(t, err)
 

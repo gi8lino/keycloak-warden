@@ -49,8 +49,8 @@ type Store interface {
 
 // ManualBanRequest specifies a manual ban or extension.
 type ManualBanRequest struct {
-	// IP identifies the address to ban.
-	IP string
+	// IP identifies the unicast address to ban.
+	IP netip.Addr
 	// Duration is the requested ban duration.
 	Duration time.Duration
 	// Reason describes why the ban was requested.
@@ -87,7 +87,7 @@ func (s *AdminService) BanManual(ctx context.Context, request ManualBanRequest, 
 		return model.Record{}, err
 	}
 
-	if s.policy.Protection.Contains(netip.MustParseAddr(ip)) {
+	if s.policy.Protection.Contains(ip) {
 		return model.Record{}, ErrProtected
 	}
 
@@ -99,26 +99,26 @@ func (s *AdminService) BanManual(ctx context.Context, request ManualBanRequest, 
 		return model.Record{}, ErrNoDestinations
 	}
 
-	return ApplyManualBan(ctx, s.store, ip, now.Add(request.Duration), reason, now, s.targets)
+	return ApplyManualBan(ctx, s.store, ip.String(), now.Add(request.Duration), reason, now, s.targets)
 }
 
 // validateManualBanRequest validates and normalizes a manual ban request.
-func validateManualBanRequest(request ManualBanRequest) (canonicalIP, reason string, err error) {
-	ip, err := ipaddress.ParseUnicast(strings.TrimSpace(request.IP))
+func validateManualBanRequest(request ManualBanRequest) (netip.Addr, string, error) {
+	ip, err := ipaddress.NormalizeUnicast(request.IP)
 	if err != nil {
-		return "", "", fmt.Errorf("%w: ipAddress must be a single unicast address", ErrInvalid)
+		return netip.Addr{}, "", fmt.Errorf("%w: ipAddress must be a single unicast address", ErrInvalid)
 	}
 
 	if !validDuration(request.Duration, MinDuration, MaxDuration) {
-		return "", "", fmt.Errorf("%w: duration must be between %s and %s", ErrInvalid, MinDuration, MaxDuration)
+		return netip.Addr{}, "", fmt.Errorf("%w: duration must be between %s and %s", ErrInvalid, MinDuration, MaxDuration)
 	}
 
-	reason = strings.TrimSpace(request.Reason)
+	reason := strings.TrimSpace(request.Reason)
 	if !validReason(reason, MaxReasonLength) {
-		return "", "", fmt.Errorf("%w: reason must contain 1–%d bytes", ErrInvalid, MaxReasonLength)
+		return netip.Addr{}, "", fmt.Errorf("%w: reason must contain 1–%d bytes", ErrInvalid, MaxReasonLength)
 	}
 
-	return ip.Unmap().String(), reason, nil
+	return ip, reason, nil
 }
 
 // validDuration reports whether a duration is within the inclusive bounds.

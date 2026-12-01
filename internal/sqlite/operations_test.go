@@ -2,6 +2,7 @@ package sqlite_test
 
 import (
 	"errors"
+	"net/netip"
 	"path/filepath"
 	"testing"
 	"time"
@@ -59,7 +60,11 @@ func TestBanAdmission(t *testing.T) {
 		admin, err := bans.NewAdminService(store, []string{"edge"}, policy)
 		require.NoError(t, err)
 
-		_, err = admin.BanManual(ctx, bans.ManualBanRequest{IP: event.User.IP, Duration: time.Hour, Reason: "test"}, now)
+		_, err = admin.BanManual(ctx, bans.ManualBanRequest{
+			IP:       netip.MustParseAddr(event.User.IP),
+			Duration: time.Hour,
+			Reason:   "test",
+		}, now)
 
 		require.ErrorIs(t, err, bans.ErrProtected)
 
@@ -126,7 +131,11 @@ func TestBanAdmission(t *testing.T) {
 		admin, err := bans.NewAdminService(store, nil, policy)
 		require.NoError(t, err)
 
-		_, err = admin.BanManual(ctx, bans.ManualBanRequest{IP: "203.0.113.1", Duration: time.Hour, Reason: "test"}, now)
+		_, err = admin.BanManual(ctx, bans.ManualBanRequest{
+			IP:       netip.MustParseAddr("203.0.113.1"),
+			Duration: time.Hour,
+			Reason:   "test",
+		}, now)
 
 		require.ErrorIs(t, err, bans.ErrObserveOnly)
 

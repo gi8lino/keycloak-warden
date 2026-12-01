@@ -2,6 +2,7 @@ package sqlite_test
 
 import (
 	"database/sql"
+	"net/netip"
 	"path/filepath"
 	"testing"
 	"time"
@@ -39,7 +40,7 @@ func TestDecisionIDsUseUUIDv7(t *testing.T) {
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		record, err := service.BanManual(t.Context(), bans.ManualBanRequest{
-			IP:       "203.0.113.50",
+			IP:       netip.MustParseAddr("203.0.113.50"),
 			Duration: time.Hour,
 			Reason:   "incident",
 		}, now)

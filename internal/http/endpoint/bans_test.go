@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -137,7 +138,11 @@ func TestCreateBan(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, response.Code)
 		assert.Equal(t, 1, service.calls)
-		assert.Equal(t, bans.ManualBanRequest{IP: "203.0.113.10", Duration: time.Hour, Reason: "investigation"}, service.requested)
+		assert.Equal(t, bans.ManualBanRequest{
+			IP:       netip.MustParseAddr("203.0.113.10"),
+			Duration: time.Hour,
+			Reason:   "investigation",
+		}, service.requested)
 
 		var result model.Record
 		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &result))
@@ -157,6 +162,51 @@ func TestCreateBan(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, response.Code)
 		assert.Zero(t, service.calls)
 		assert.Contains(t, response.Body.String(), "Invalid ban duration")
+	})
+
+	t.Run("canonicalizes mapped IPv4 and trims address before calling the application", func(t *testing.T) {
+		t.Parallel()
+
+		service := &scriptedAdministration{}
+		request := httptest.NewRequest(http.MethodPost, "/bans", strings.NewReader(`{"ipAddress":" ::ffff:203.0.113.10 ","duration":"1h","reason":"test"}`))
+		request.Header.Set("Content-Type", "application/json")
+		response := httptest.NewRecorder()
+		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+		endpoint.CreateBan(service, logger)(response, request)
+
+		assert.Equal(t, http.StatusOK, response.Code)
+		assert.Equal(t, 1, service.calls)
+		assert.Equal(t, netip.MustParseAddr("203.0.113.10"), service.requested.IP)
+	})
+
+	t.Run("rejects invalid address before calling the application", func(t *testing.T) {
+		t.Parallel()
+
+		assertRejectedBanRequest(t, "application/json", `{"ipAddress":"invalid","duration":"1h","reason":"test"}`, http.StatusBadRequest)
+	})
+
+	t.Run("rejects missing address before calling the application", func(t *testing.T) {
+		t.Parallel()
+
+		assertRejectedBanRequest(t, "application/json", `{"duration":"1h","reason":"test"}`, http.StatusBadRequest)
+	})
+
+	t.Run("rejects address with zone before calling the application", func(t *testing.T) {
+		t.Parallel()
+
+		assertRejectedBanRequest(t, "application/json", `{"ipAddress":"fe80::1%eth0","duration":"1h","reason":"test"}`, http.StatusBadRequest)
+	})
+
+	t.Run("rejects mapped multicast before calling the application", func(t *testing.T) {
+		t.Parallel()
+
+		assertRejectedBanRequest(t, "application/json", `{"ipAddress":"::ffff:224.0.0.1","duration":"1h","reason":"test"}`, http.StatusBadRequest)
+	})
+
+	t.Run("rejects mapped unspecified address before calling the application", func(t *testing.T) {
+		t.Parallel()
+
+		assertRejectedBanRequest(t, "application/json", `{"ipAddress":"::ffff:0.0.0.0","duration":"1h","reason":"test"}`, http.StatusBadRequest)
 	})
 
 	t.Run("missing media type", func(t *testing.T) {

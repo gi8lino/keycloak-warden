@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	httpresponse "github.com/gi8lino/keycloak-warden/internal/http/response"
+	"github.com/gi8lino/keycloak-warden/internal/ipaddress"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
@@ -36,8 +38,14 @@ func CreateBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc 
 			return
 		}
 
+		ip, err := ipaddress.ParseUnicast(strings.TrimSpace(payload.IP))
+		if err != nil {
+			httpresponse.Problem(w, http.StatusBadRequest, "Invalid IP address: expected a single unicast address.")
+			return
+		}
+
 		record, err := service.BanManual(r.Context(), bans.ManualBanRequest{
-			IP:       payload.IP,
+			IP:       ip,
 			Duration: duration,
 			Reason:   payload.Reason,
 		}, time.Now())

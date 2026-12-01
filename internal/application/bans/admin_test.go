@@ -2,6 +2,7 @@ package bans_test
 
 import (
 	"context"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -164,7 +165,7 @@ func TestAdminServiceBanManual(t *testing.T) {
 		t.Parallel()
 
 		invalid(t, bans.ManualBanRequest{
-			IP:       "not-an-address",
+			IP:       netip.Addr{},
 			Duration: time.Hour,
 			Reason:   "incident",
 		})
@@ -174,7 +175,27 @@ func TestAdminServiceBanManual(t *testing.T) {
 		t.Parallel()
 
 		invalid(t, bans.ManualBanRequest{
-			IP:       "0.0.0.0",
+			IP:       netip.MustParseAddr("0.0.0.0"),
+			Duration: time.Hour,
+			Reason:   "incident",
+		})
+	})
+
+	t.Run("rejects multicast address", func(t *testing.T) {
+		t.Parallel()
+
+		invalid(t, bans.ManualBanRequest{
+			IP:       netip.MustParseAddr("::ffff:224.0.0.1"),
+			Duration: time.Hour,
+			Reason:   "incident",
+		})
+	})
+
+	t.Run("rejects scoped address", func(t *testing.T) {
+		t.Parallel()
+
+		invalid(t, bans.ManualBanRequest{
+			IP:       netip.MustParseAddr("fe80::1%eth0"),
 			Duration: time.Hour,
 			Reason:   "incident",
 		})
@@ -183,20 +204,26 @@ func TestAdminServiceBanManual(t *testing.T) {
 	t.Run("rejects missing reason", func(t *testing.T) {
 		t.Parallel()
 
-		invalid(t, bans.ManualBanRequest{IP: "203.0.113.1", Duration: time.Hour})
+		invalid(t, bans.ManualBanRequest{
+			IP:       netip.MustParseAddr("203.0.113.1"),
+			Duration: time.Hour,
+		})
 	})
 
 	t.Run("rejects zero duration", func(t *testing.T) {
 		t.Parallel()
 
-		invalid(t, bans.ManualBanRequest{IP: "203.0.113.1", Reason: "incident"})
+		invalid(t, bans.ManualBanRequest{
+			IP:     netip.MustParseAddr("203.0.113.1"),
+			Reason: "incident",
+		})
 	})
 
 	t.Run("rejects duration above maximum", func(t *testing.T) {
 		t.Parallel()
 
 		invalid(t, bans.ManualBanRequest{
-			IP:       "203.0.113.1",
+			IP:       netip.MustParseAddr("203.0.113.1"),
 			Duration: 31 * 24 * time.Hour,
 			Reason:   "incident",
 		})
@@ -212,7 +239,7 @@ func TestAdminServiceBanManual(t *testing.T) {
 
 		now := time.Now()
 		_, err = service.BanManual(t.Context(), bans.ManualBanRequest{
-			IP:       "::ffff:203.0.113.1",
+			IP:       netip.MustParseAddr("::ffff:203.0.113.1"),
 			Duration: time.Hour,
 			Reason:   " incident ",
 		}, now)
@@ -290,7 +317,7 @@ func TestAdminServiceTargets(t *testing.T) {
 
 		targets[0] = "modified"
 		_, err = service.BanManual(t.Context(), bans.ManualBanRequest{
-			IP:       "203.0.113.1",
+			IP:       netip.MustParseAddr("203.0.113.1"),
 			Duration: time.Hour,
 			Reason:   "investigation",
 		}, time.Now())

@@ -1,6 +1,7 @@
 package sqlite_test
 
 import (
+	"net/netip"
 	"path/filepath"
 	"testing"
 	"time"
@@ -30,7 +31,7 @@ func TestStoreApplyManualBan(t *testing.T) {
 		created, err := service.BanManual(
 			ctx,
 			bans.ManualBanRequest{
-				IP:       "::ffff:203.0.113.7",
+				IP:       netip.MustParseAddr("::ffff:203.0.113.7"),
 				Duration: time.Minute,
 				Reason:   "operator investigation",
 			},
@@ -59,7 +60,7 @@ func TestStoreApplyManualBan(t *testing.T) {
 
 		// An extension must not inadvertently shorten an active manual ban.
 		updated, err := service.BanManual(ctx, bans.ManualBanRequest{
-			IP:       "203.0.113.7",
+			IP:       netip.MustParseAddr("203.0.113.7"),
 			Duration: 10 * time.Second,
 			Reason:   "still investigating",
 		}, now)
@@ -116,7 +117,7 @@ func TestStoreApplyManualBan(t *testing.T) {
 		require.NotNil(t, auto)
 
 		manual, err := service.BanManual(ctx, bans.ManualBanRequest{
-			IP:       auto.IP,
+			IP:       netip.MustParseAddr(auto.IP),
 			Duration: time.Hour,
 			Reason:   "long ban",
 		}, now)
@@ -163,7 +164,7 @@ func TestStoreReleaseAllSources(t *testing.T) {
 		require.NotNil(t, auto)
 
 		manual, err := service.BanManual(ctx, bans.ManualBanRequest{
-			IP:       auto.IP,
+			IP:       netip.MustParseAddr(auto.IP),
 			Duration: time.Hour,
 			Reason:   "Incident",
 		}, now)
@@ -262,7 +263,7 @@ func TestStoreReleaseAllSources(t *testing.T) {
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		created, err := service.BanManual(t.Context(), bans.ManualBanRequest{
-			IP:       "203.0.113.10",
+			IP:       netip.MustParseAddr("203.0.113.10"),
 			Duration: time.Hour,
 			Reason:   "Incident",
 		}, now)
@@ -300,7 +301,7 @@ func TestStoreListActive(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = service.BanManual(t.Context(), bans.ManualBanRequest{
-			IP:       "203.0.113.1",
+			IP:       netip.MustParseAddr("203.0.113.1"),
 			Duration: time.Hour,
 			Reason:   "manual review",
 		}, now)
@@ -330,7 +331,7 @@ func TestRetiredDestination(t *testing.T) {
 
 	now := time.Now()
 	request := bans.ManualBanRequest{
-		IP:       "203.0.113.40",
+		IP:       netip.MustParseAddr("203.0.113.40"),
 		Duration: time.Hour,
 		Reason:   "incident",
 	}
@@ -381,7 +382,7 @@ func TestIdempotentManualBan(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	request := bans.ManualBanRequest{
-		IP:       "203.0.113.8",
+		IP:       netip.MustParseAddr("203.0.113.8"),
 		Duration: time.Hour,
 		Reason:   "incident",
 	}
@@ -439,7 +440,7 @@ func TestExpiringShorterSourceIsNoOp(t *testing.T) {
 	require.NoError(t, err)
 
 	manual, err := service.BanManual(t.Context(), bans.ManualBanRequest{
-		IP:       "203.0.113.1",
+		IP:       netip.MustParseAddr("203.0.113.1"),
 		Duration: time.Hour,
 		Reason:   "extended review",
 	}, now)
