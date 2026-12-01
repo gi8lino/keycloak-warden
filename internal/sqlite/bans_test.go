@@ -46,7 +46,7 @@ func TestStoreApplyManualBan(t *testing.T) {
 		require.NoError(t, store.Close())
 
 		store, _ = openStore(t, path, "edge")
-		defer store.Close() //nolint:errcheck
+		defer store.Close() // nolint:errcheck
 
 		service, err = bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 
@@ -99,7 +99,7 @@ func TestStoreApplyManualBan(t *testing.T) {
 		t.Parallel()
 
 		store, ingestion := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
-		defer store.Close() //nolint:errcheck
+		defer store.Close() // nolint:errcheck
 
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 
@@ -145,7 +145,7 @@ func TestStoreReleaseAllSources(t *testing.T) {
 		t.Parallel()
 
 		store, ingestion := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
-		defer store.Close() //nolint:errcheck
+		defer store.Close() // nolint:errcheck
 
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 
@@ -221,7 +221,7 @@ func TestStoreReleaseAllSources(t *testing.T) {
 		t.Parallel()
 
 		store, ingestion := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
-		defer store.Close() //nolint:errcheck
+		defer store.Close() // nolint:errcheck
 
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 
@@ -255,7 +255,7 @@ func TestStoreReleaseAllSources(t *testing.T) {
 		t.Parallel()
 
 		store, _ := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
-		defer store.Close() //nolint:errcheck
+		defer store.Close() // nolint:errcheck
 
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 
@@ -285,7 +285,7 @@ func TestStoreListActive(t *testing.T) {
 		t.Parallel()
 
 		store, ingestion := openStore(t, filepath.Join(t.TempDir(), "warden.db"))
-		defer store.Close() //nolint:errcheck
+		defer store.Close() // nolint:errcheck
 
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 
@@ -351,7 +351,7 @@ func TestRetiredDestination(t *testing.T) {
 	require.NoError(t, store.Close())
 
 	store, _ = openStore(t, path, "new")
-	defer store.Close() //nolint:errcheck
+	defer store.Close() // nolint:errcheck
 
 	service, err = bans.NewAdminService(store, []string{"new"}, bans.Policy{})
 
@@ -375,7 +375,7 @@ func TestIdempotentManualBan(t *testing.T) {
 	t.Parallel()
 
 	store, _ := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
-	defer store.Close() //nolint:errcheck
+	defer store.Close() // nolint:errcheck
 
 	service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 	require.NoError(t, err)
@@ -427,7 +427,7 @@ func TestExpiringShorterSourceIsNoOp(t *testing.T) {
 	t.Parallel()
 
 	store, ingestion := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
-	defer store.Close() //nolint:errcheck
+	defer store.Close() // nolint:errcheck
 
 	service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 	require.NoError(t, err)

@@ -12,7 +12,7 @@ func (s *Store) Prune(ctx context.Context, observationCutoff, incidentCutoff tim
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM incidents WHERE observed_at <= ?`, incidentCutoff.UnixMilli()); err != nil {
 		return err

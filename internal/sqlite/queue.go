@@ -82,7 +82,7 @@ func (s *Store) Finish(ctx context.Context, job enforcement.Job, deliveryErr err
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	if err := recordAttempt(ctx, tx, job, deliveryErr, now); err != nil {
 		return err

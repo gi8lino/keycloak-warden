@@ -16,7 +16,7 @@ func (s *Store) RetryDelivery(ctx context.Context, request model.RetryRequest, n
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	// Admit only an exhausted, unacknowledged current revision; expired bans cannot be retried.
 	var ip string

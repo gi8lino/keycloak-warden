@@ -60,7 +60,7 @@ LIMIT ?
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close() //nolint:errcheck
+	defer rows.Close() // nolint:errcheck
 
 	items := make([]model.NotificationDelivery, 0)
 	for rows.Next() {
@@ -96,7 +96,7 @@ func (s *Store) ListNotificationAttempts(ctx context.Context, id string, before 
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 	var exists bool
 	if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM notification_deliveries WHERE id = ?)", id).Scan(&exists); err != nil {
 		return nil, err
@@ -115,7 +115,7 @@ LIMIT ?
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close() //nolint:errcheck
+	defer rows.Close() // nolint:errcheck
 
 	items := make([]model.NotificationAttempt, 0)
 	for rows.Next() {
@@ -138,7 +138,7 @@ func (s *Store) RetryNotification(ctx context.Context, id string, actor string, 
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	var destination, state string
 	var identity sql.NullString

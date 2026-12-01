@@ -164,7 +164,7 @@ func scrape(t *testing.T, registry *Registry) string {
 	require.Equal(t, http.StatusOK, response.Code)
 
 	result := response.Result()
-	defer result.Body.Close() //nolint:errcheck
+	defer result.Body.Close() // nolint:errcheck
 
 	body, err := io.ReadAll(result.Body)
 	require.NoError(t, err)

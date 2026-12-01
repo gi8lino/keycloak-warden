@@ -34,7 +34,7 @@ ORDER BY h.destination
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close() //nolint:errcheck
+	defer rows.Close() // nolint:errcheck
 
 	current := []model.Delivery{}
 	for rows.Next() {

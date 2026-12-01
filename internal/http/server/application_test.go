@@ -442,7 +442,7 @@ func TestNewApplication(t *testing.T) {
 		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "warden.db"))
 
 		require.NoError(t, err)
-		defer store.Close() //nolint:errcheck
+		defer store.Close() // nolint:errcheck
 
 		destinations := map[string]enforcement.Target{
 			"notify": {

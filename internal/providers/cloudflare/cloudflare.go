@@ -199,7 +199,7 @@ func (p Provider) call(ctx context.Context, method, endpoint string, body any) (
 
 	resp, err := p.Client.Do(req)
 	if err != nil {
-		return out, errors.New("Cloudflare transport failed") //nolint:staticcheck
+		return out, errors.New("Cloudflare transport failed") // nolint:staticcheck
 	}
 	defer resp.Body.Close() // nolint:errcheck
 
@@ -231,11 +231,11 @@ func (p Provider) call(ctx context.Context, method, endpoint string, body any) (
 func (r response) rejection(status int) error {
 	for _, detail := range r.Errors {
 		if detail.Code != 0 {
-			return fmt.Errorf("Cloudflare HTTP %d (code %d)", status, detail.Code) //nolint:staticcheck
+			return fmt.Errorf("Cloudflare HTTP %d (code %d)", status, detail.Code) // nolint:staticcheck
 		}
 	}
 
-	return fmt.Errorf("Cloudflare HTTP %d", status) //nolint:staticcheck
+	return fmt.Errorf("Cloudflare HTTP %d", status) // nolint:staticcheck
 }
 
 // isSuccessfulStatus reports whether the HTTP status is in the 2xx range.

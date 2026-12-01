@@ -46,7 +46,7 @@ func (s *Store) BindNotificationIdentities(ctx context.Context, identities map[s
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	if err := bindNotificationIdentities(ctx, tx, identities); err != nil {
 		return err
@@ -172,7 +172,7 @@ func (s *Store) FinishNotification(ctx context.Context, job notifications.Job, c
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	result, err := tx.ExecContext(
 		ctx,

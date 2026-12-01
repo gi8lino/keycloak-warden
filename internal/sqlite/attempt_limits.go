@@ -29,7 +29,7 @@ func (s *Store) ReconcileAttemptLimit(ctx context.Context, name string, limit en
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	if err := reconcileAttemptLimit(ctx, tx, name, limit); err != nil {
 		return err

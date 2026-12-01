@@ -224,7 +224,7 @@ ORDER BY h.revision DESC, h.destination, a.number
 	if err != nil {
 		return nil, false, err
 	}
-	defer rows.Close() //nolint:errcheck
+	defer rows.Close() // nolint:errcheck
 
 	history := make([]model.Delivery, 0, page.Groups)
 	for rows.Next() {

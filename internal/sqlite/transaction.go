@@ -46,7 +46,7 @@ func (s *Store) transact(ctx context.Context, apply func(*transaction) error) er
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	state := &transaction{tx: tx}
 

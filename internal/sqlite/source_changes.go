@@ -33,7 +33,7 @@ LIMIT ?
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close() //nolint:errcheck
+	defer rows.Close() // nolint:errcheck
 
 	changes := []model.SourceChange{}
 	for rows.Next() {

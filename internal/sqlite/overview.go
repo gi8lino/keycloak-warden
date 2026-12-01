@@ -19,7 +19,7 @@ func (s *Store) ListRevisions(ctx context.Context, bounds overview.Query, ip str
 	if err != nil {
 		return result, err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	result.ThroughSequence = bounds.ThroughSequence
 	if result.ThroughSequence == 0 {
@@ -116,7 +116,7 @@ func (s *Store) ListDeliveries(ctx context.Context, bounds overview.Query, statu
 	if err != nil {
 		return result, err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	rows, err := tx.QueryContext(
 		ctx,

@@ -18,7 +18,8 @@ func (s *Store) ManagedTargets(ctx context.Context) ([]string, error) {
 // managedTargets reads obligations using the caller's connection or transaction.
 func managedTargets(ctx context.Context, q interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-}) ([]string, error) {
+},
+) ([]string, error) {
 	rows, err := q.QueryContext(ctx, `
 SELECT DISTINCT q.destination
 FROM deliveries AS q
@@ -30,7 +31,7 @@ ORDER BY q.destination
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close() //nolint:errcheck
+	defer rows.Close() // nolint:errcheck
 
 	var names []string
 	for rows.Next() {
@@ -52,7 +53,7 @@ func (s *Store) BindTargetIdentities(ctx context.Context, identities map[string]
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	if err := bindTargetIdentities(ctx, tx, identities); err != nil {
 		return err

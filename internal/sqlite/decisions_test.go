@@ -33,7 +33,7 @@ func TestDecisionIDsUseUUIDv7(t *testing.T) {
 		t.Parallel()
 
 		store, _ := openStore(t, filepath.Join(t.TempDir(), "warden.db"))
-		defer store.Close() //nolint:errcheck
+		defer store.Close() // nolint:errcheck
 
 		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
 		require.NoError(t, err)
@@ -53,7 +53,7 @@ func TestDecisionIDsUseUUIDv7(t *testing.T) {
 		t.Parallel()
 
 		store, processor := openStore(t, filepath.Join(t.TempDir(), "warden.db"))
-		defer store.Close() //nolint:errcheck
+		defer store.Close() // nolint:errcheck
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		_, err := processDecision(processor, t.Context(), failed("uuidv7-first"), now)

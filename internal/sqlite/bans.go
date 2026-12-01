@@ -19,7 +19,7 @@ func (s *Store) ListActive(ctx context.Context, now time.Time) ([]model.Record, 
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	list, err := listBans(ctx, tx, now)
 	if err != nil {
@@ -225,7 +225,7 @@ func (s *Store) GetDecisionPage(
 	if err != nil {
 		return model.Record{}, err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	record, err := readBan(ctx, tx, id, now)
 	if err != nil {

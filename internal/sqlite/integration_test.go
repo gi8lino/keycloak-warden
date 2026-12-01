@@ -316,7 +316,7 @@ func TestAdditionalFailureDoesNotReviseUnchangedBan(t *testing.T) {
 	t.Parallel()
 
 	store, processor := openStore(t, filepath.Join(t.TempDir(), "state.db"), "receiver")
-	defer store.Close() //nolint:errcheck
+	defer store.Close() // nolint:errcheck
 
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Millisecond)

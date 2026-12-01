@@ -253,7 +253,7 @@ func TestWorkerSchedule(t *testing.T) {
 		ctx := t.Context()
 		now := time.Now()
 		store, processor := openStore(t, filepath.Join(t.TempDir(), "state.db"), "receiver")
-		defer store.Close() //nolint:errcheck
+		defer store.Close() // nolint:errcheck
 
 		_, err := processDecision(processor, ctx, failed("one"), now)
 		require.NoError(t, err)
@@ -307,7 +307,7 @@ func TestWorkerSchedule(t *testing.T) {
 		require.NoError(t, store.Close())
 
 		store, _ = openStore(t, path, "receiver")
-		defer store.Close() //nolint:errcheck
+		defer store.Close() // nolint:errcheck
 
 		due, err := store.NextDeadline(ctx)
 		require.NoError(t, err)

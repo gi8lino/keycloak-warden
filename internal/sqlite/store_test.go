@@ -380,7 +380,7 @@ FROM pragma_index_info('expiry')
 ORDER BY seqno
 `)
 		require.NoError(t, err)
-		defer rows.Close() //nolint:errcheck
+		defer rows.Close() // nolint:errcheck
 
 		var columns []string
 		for rows.Next() {

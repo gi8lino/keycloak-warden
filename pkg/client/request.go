@@ -74,7 +74,7 @@ func (c *Client) doWithTimeout(
 	if err != nil {
 		return fmt.Errorf("administrative request failed: %w", err)
 	}
-	defer res.Body.Close() //nolint:errcheck
+	defer res.Body.Close() // nolint:errcheck
 
 	if res.StatusCode < http.StatusOK || res.StatusCode >= http.StatusMultipleChoices {
 		message, _ := io.ReadAll(io.LimitReader(res.Body, 4096))

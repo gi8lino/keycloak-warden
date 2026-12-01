@@ -14,7 +14,7 @@ func (s *Store) ConfigureDestinations(ctx context.Context, enforcementIdentities
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	if err := bindTargetIdentities(ctx, tx, enforcementIdentities); err != nil {
 		return err

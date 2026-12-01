@@ -30,7 +30,7 @@ ORDER BY 6 DESC, 5 DESC, 4 DESC, 3 DESC, h.destination
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close() //nolint:errcheck
+	defer rows.Close() // nolint:errcheck
 
 	result := []model.DestinationHealth{}
 	for rows.Next() {
@@ -60,7 +60,7 @@ func (s *Store) Timeline(ctx context.Context, id string, bounds overview.Query) 
 	if err != nil {
 		return result, err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback() // nolint:errcheck
 
 	result.DecisionID = id
 
@@ -171,7 +171,7 @@ LIMIT ? OFFSET ?
 	if err != nil {
 		return result, err
 	}
-	defer rows.Close() //nolint:errcheck
+	defer rows.Close() // nolint:errcheck
 
 	for rows.Next() {
 		var item model.TimelineEvent
@@ -266,7 +266,7 @@ LIMIT ?
 	if err != nil {
 		return result, err
 	}
-	defer rows.Close() //nolint:errcheck
+	defer rows.Close() // nolint:errcheck
 
 	for rows.Next() {
 		if len(result.Items) == overview.PageSize {
