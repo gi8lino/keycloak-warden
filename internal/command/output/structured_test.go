@@ -121,11 +121,6 @@ func TestYAMLIntegerPrecision(t *testing.T) {
 	assert.Equal(t, input, decoded)
 }
 
-// ptr returns a pointer to a format for tests of the flag-bound writer.
-//
-//go:fix inline
-func ptr(format string) *string { return new(format) }
-
 func TestBanRecordsYAML(t *testing.T) {
 	t.Parallel()
 
