@@ -26,30 +26,26 @@ The example configures `destinations.cloudflare.edge`; Warden resolves `zone-id:
 
 ### Incident notifications
 
-The example sends brute-force incidents to two named Slack webhooks while Cloudflare independently enforces bans. All HTTP destinations use identical webhook configuration. Kustomize mounts all six templates at `/config/templates/`:
+The example sends brute-force incidents to two named Slack webhooks while Cloudflare independently enforces bans. All HTTP destinations use identical webhook configuration. Kustomize mounts both notification templates at `/config/templates/`:
 
-| Template                       | Payload                                             |
-| ------------------------------ | --------------------------------------------------- |
-| `ban-slack-api.json.tmpl`      | Ban and release messages via Slack incoming webhook |
-| `ban-slack-bot.json.tmpl`      | Ban and release messages via Slack Bot API          |
-| `ban-msteams.json.tmpl`        | Ban and release MessageCard                         |
-| `incident-slack-api.json.tmpl` | Incident via Slack incoming webhook                 |
-| `incident-slack-bot.json.tmpl` | Incident via Slack Bot API                          |
-| `incident-msteams.json.tmpl`   | Incident Adaptive Card for Teams Workflows          |
+| Template            | Payload                                                     |
+| ------------------- | ----------------------------------------------------------- |
+| `slack.json.tmpl`   | Slack incoming webhooks and Bot API (`channel` is optional) |
+| `msteams.json.tmpl` | Adaptive Card for Teams Workflows                           |
 
 ```yaml
 destinations:
   webhook:
     slack-security:
       url: env:SLACK_WEBHOOK_URL
-      body-template: file:/config/templates/incident-slack-api.json.tmpl
+      body-template: file:/config/templates/slack.json.tmpl
     slack-bot:
       url: https://slack.com/api/chat.postMessage
       headers:
         Authorization: env:SLACK_AUTHORIZATION
       template-vars:
         channel: env:SLACK_CHANNEL
-      body-template: file:/config/templates/incident-slack-bot.json.tmpl
+      body-template: file:/config/templates/slack.json.tmpl
       response:
         json:
           pointer: /ok
@@ -59,7 +55,7 @@ destinations:
 
 The `builtin.brute-force` rule explicitly bans at `edge` and selects `[slack-security, slack-bot]` under `actions.notify`. Remove unused definitions and references. To enable Teams, uncomment `destinations.webhook.msteams-administrators`, add `MSTEAMS_WEBHOOK_URL` to the Secret, and reference `msteams-administrators` in the desired rule. Confirm that the endpoint accepts the chosen card format.
 
-Notifications are sent on incident creation and, when configured, manual ban and manual release. Automatic renewal and expiry do not send occurrence notifications. The incident templates handle all three notification kinds; use the ban templates only for separately named enforcement webhooks. Both template contracts expose `.Payload` and `.Vars`.
+Notifications are sent on incident creation and, when configured, manual ban and manual release. Automatic renewal and expiry do not send occurrence notifications. Both notification templates handle all three notification kinds. They expect `.Payload` to contain the notification envelope; do not use them for enforcement webhooks. Slack uses `template-vars.channel` for the Bot API and omits the channel for incoming webhooks.
 
 Drain pending notifications and reconcile outstanding enforcement obligations before removing or renaming destinations. Warden refuses to remove destinations with outstanding obligations.
 

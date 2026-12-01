@@ -57,14 +57,14 @@ destinations:
   webhook:
     slack-security:
       url: env:SLACK_WEBHOOK_URL
-      body-template: file:/config/templates/incident-slack-api.json.tmpl
+      body-template: file:/config/templates/slack.json.tmpl
     slack-bot:
       url: https://slack.com/api/chat.postMessage
       headers:
         Authorization: env:SLACK_AUTHORIZATION
       template-vars:
         channel: env:SLACK_CHANNEL
-      body-template: file:/config/templates/incident-slack-bot.json.tmpl
+      body-template: file:/config/templates/slack.json.tmpl
       response:
         json:
           pointer: /ok
@@ -73,4 +73,4 @@ destinations:
     # Optional Teams Workflow destination: add msteams-administrators to a rule's notify list.
     # msteams-administrators:
     #   url: env:MSTEAMS_WEBHOOK_URL
-    #   body-template: file:/config/templates/incident-msteams.json.tmpl
+    #   body-template: file:/config/templates/msteams.json.tmpl

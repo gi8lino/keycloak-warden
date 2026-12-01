@@ -64,62 +64,27 @@ func TestNotifications(t *testing.T) {
 func TestDeploymentTemplates(t *testing.T) {
 	t.Parallel()
 
-	t.Run("ban Slack API", func(t *testing.T) {
+	t.Run("Slack incoming webhook", func(t *testing.T) {
 		t.Parallel()
 
-		assertBanTemplate(t, "ban-slack-api.json.tmpl", nil)
+		assertNotificationTemplate(t, "slack.json.tmpl", nil)
 	})
 
-	t.Run("ban Slack bot", func(t *testing.T) {
+	t.Run("Slack bot", func(t *testing.T) {
 		t.Parallel()
 
-		assertBanTemplate(t, "ban-slack-bot.json.tmpl", map[string]string{"channel": "C123"})
+		assertNotificationTemplate(t, "slack.json.tmpl", map[string]string{"channel": "C123"})
 	})
 
-	t.Run("ban Teams", func(t *testing.T) {
+	t.Run("Teams Adaptive Card", func(t *testing.T) {
 		t.Parallel()
 
-		assertBanTemplate(t, "ban-msteams.json.tmpl", nil)
-	})
-
-	t.Run("incident Slack API", func(t *testing.T) {
-		t.Parallel()
-
-		assertIncidentTemplate(t, "incident-slack-api.json.tmpl", nil)
-	})
-
-	t.Run("incident Slack bot", func(t *testing.T) {
-		t.Parallel()
-
-		assertIncidentTemplate(t, "incident-slack-bot.json.tmpl", map[string]string{"channel": "C123"})
-	})
-
-	t.Run("incident Teams", func(t *testing.T) {
-		t.Parallel()
-
-		assertIncidentTemplate(t, "incident-msteams.json.tmpl", nil)
+		assertNotificationTemplate(t, "msteams.json.tmpl", nil)
 	})
 }
 
-// assertBanTemplate validates the supplied template against both decision states.
-func assertBanTemplate(t *testing.T, name string, vars map[string]string) {
-	t.Helper()
-
-	_, _, err := buildEnforcement(config.Destinations{
-		Webhook: map[string]webhook.Config{
-			"example": {
-				Role:         "enforcement",
-				URL:          "https://example.org/hook",
-				BodyTemplate: "file:" + filepath.Join("..", "..", "deploy", "kubernetes", "templates", name),
-				TemplateVars: vars,
-			},
-		},
-	})
-	require.NoError(t, err)
-}
-
-// assertIncidentTemplate validates the supplied template against representative incidents.
-func assertIncidentTemplate(t *testing.T, name string, vars map[string]string) {
+// assertNotificationTemplate validates the supplied template against all notification kinds.
+func assertNotificationTemplate(t *testing.T, name string, vars map[string]string) {
 	t.Helper()
 
 	_, err := buildNotifications(config.Destinations{

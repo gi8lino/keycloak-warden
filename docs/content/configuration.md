@@ -38,7 +38,7 @@ destinations:
         Authorization: env:SLACK_AUTHORIZATION
       template-vars:
         channel: env:SLACK_CHANNEL
-      body-template: file:/config/templates/incident-slack-bot.json.tmpl
+      body-template: file:/config/templates/slack.json.tmpl
       response:
         json:
           pointer: /ok
