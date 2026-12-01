@@ -90,7 +90,7 @@ Define those destinations under `notifications` as described in [Configuration](
 
 ## Example rules
 
-Add the desired named entries beneath a single `rules:` mapping. These are starting thresholds, not universal security policies. The Kubernetes example includes the same rules, with only the brute-force rule enabled by default.
+Add the desired named entries beneath a single `rules:` mapping. These are starting thresholds, not universal security policies. The Kubernetes example uses the equivalent embedded rules, with only `builtin.brute-force` enabled by default.
 
 ### Brute force
 

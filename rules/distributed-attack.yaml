@@ -1,0 +1,9 @@
+---
+selector:
+  kind: user
+  events: [LOGIN_ERROR]
+aggregation:
+  group-by: user-id
+  distinct: ip
+  threshold: 10
+  window: 5m

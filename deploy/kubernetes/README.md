@@ -28,14 +28,14 @@ The example configures `enforcements.cloudflare.edge`; Warden resolves `zone-id:
 
 The example sends brute-force incidents to two named Slack webhooks while Cloudflare independently enforces bans. All HTTP destinations use identical webhook configuration. Kustomize mounts all six templates at `/config/templates/`:
 
-| Template | Payload |
-| --- | --- |
-| `ban-slack-api.json.tmpl` | Ban and release messages via Slack incoming webhook |
-| `ban-slack-bot.json.tmpl` | Ban and release messages via Slack Bot API |
-| `ban-msteams.json.tmpl` | Ban and release MessageCard |
-| `incident-slack-api.json.tmpl` | Incident via Slack incoming webhook |
-| `incident-slack-bot.json.tmpl` | Incident via Slack Bot API |
-| `incident-msteams.json.tmpl` | Incident Adaptive Card for Teams Workflows |
+| Template                       | Payload                                             |
+| ------------------------------ | --------------------------------------------------- |
+| `ban-slack-api.json.tmpl`      | Ban and release messages via Slack incoming webhook |
+| `ban-slack-bot.json.tmpl`      | Ban and release messages via Slack Bot API          |
+| `ban-msteams.json.tmpl`        | Ban and release MessageCard                         |
+| `incident-slack-api.json.tmpl` | Incident via Slack incoming webhook                 |
+| `incident-slack-bot.json.tmpl` | Incident via Slack Bot API                          |
+| `incident-msteams.json.tmpl`   | Incident Adaptive Card for Teams Workflows          |
 
 ```yaml
 notifications:
@@ -57,7 +57,7 @@ notifications:
           error-pointer: /error
 ```
 
-The brute-force rule selects `[slack-security, slack-bot]` under `actions.notify`. Remove unused definitions and references. To enable Teams, uncomment `notifications.webhook.msteams-administrators`, add `MSTEAMS_WEBHOOK_URL` to the Secret, and reference `msteams-administrators` in the desired rule. Confirm that the endpoint accepts the chosen card format.
+The `builtin.brute-force` rule selects `[slack-security, slack-bot]` under `actions.notify`. Remove unused definitions and references. To enable Teams, uncomment `notifications.webhook.msteams-administrators`, add `MSTEAMS_WEBHOOK_URL` to the Secret, and reference `msteams-administrators` in the desired rule. Confirm that the endpoint accepts the chosen card format.
 
 Notifications are sent on incident creation, not automatic ban renewal or release. Enable the commented `enforcements.webhook` entries with ban templates to also receive ban/unban updates. Both kinds of templates use `.Payload` for typed fields and `.Vars` for resolved template variables. Without a template, webhooks send canonical JSON.
 
@@ -103,7 +103,7 @@ Install [Keycloak Snitch](https://github.com/gi8lino/keycloak-snitch), enable th
 
 Both Keycloak and Warden must use the **same Snitch signing key**.
 
-The included `warden.yaml` enables brute-force enforcement and includes commented monitoring-only rules. Enable only the rules you need. See [Detection rules](../../docs/content/detection-rules.md) for the complete reference and the matching Snitch `EVENT_TYPES` setting. For administrative rules, also set `KC_SPI_EVENTS_LISTENER__SNITCH__ADMIN_EVENTS=true`. Use a Snitch release emitting schema version 2.
+The included `warden.yaml` enables `builtin.brute-force` and lists optional monitoring-only built-in rules with `enabled: false`. Enable only the rules you need. See [Built-in rules](../../docs/content/builtin-rules.md) for the catalog and overrides. See [Detection rules](../../docs/content/detection-rules.md) for the complete reference and the matching Snitch `EVENT_TYPES` setting. For administrative rules, also set `KC_SPI_EVENTS_LISTENER__SNITCH__ADMIN_EVENTS=true`. Use a Snitch release emitting schema version 2.
 
 ## 3. Deploy
 

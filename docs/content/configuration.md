@@ -8,16 +8,9 @@ Create `warden.yaml`:
 
 ```yaml
 rules:
-  brute-force:
-    selector:
-      kind: user
-      events: [LOGIN_ERROR]
-    aggregation:
-      group-by: ip
-      threshold: 5
-      window: 1m
+  builtin.brute-force:
+    enabled: true
     actions:
-      ban: 15m
       notify: [slack-security]
 
 enforcements:
@@ -50,7 +43,7 @@ Destination identity is bound while a target has active bans or unacknowledged r
 
 ## Named detection rules
 
-Configure one to 64 named rules under `rules`. Each rule selects user or administrative events, counts matching events or distinct identities within a sliding window, and records incidents or requests an IP ban.
+Configure one to 64 enabled named rules under `rules`. Use [built-in rules](builtin-rules.md) for predefined policies with optional overrides, or define custom policies. Each rule selects user or administrative events, counts matching events or distinct identities within a sliding window, and records incidents or requests an IP ban.
 
 See [Detection rules](detection-rules.md) for the complete field reference, supported aggregation combinations, enforcement restrictions, Snitch settings and practical examples.
 

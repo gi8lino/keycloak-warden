@@ -1,0 +1,9 @@
+---
+selector:
+  kind: user
+  events: [LOGIN_ERROR]
+aggregation:
+  group-by: realm
+  distinct: ip
+  threshold: 50
+  window: 5m

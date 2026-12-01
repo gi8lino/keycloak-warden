@@ -4,135 +4,42 @@ protected-ips:
   - 2001:db8:1234::/48
 
 # See docs/content/detection-rules.md for rule fields and Snitch event settings.
-# Optional examples are disabled until explicitly uncommented.
+# Enable optional monitoring rules below after configuring Snitch.
 rules:
-  brute-force:
-    selector:
-      kind: user
-      events: [LOGIN_ERROR]
-    aggregation:
-      group-by: ip
-      threshold: 5
-      window: 1m
+  builtin.brute-force:
+    enabled: true
     actions:
-      ban: 15m
       notify: [slack-security, slack-bot]
 
-  # Password spraying (record-only).
-  # password-spraying:
-  #   selector:
-  #     kind: user
-  #     events: [LOGIN_ERROR]
-  #   aggregation:
-  #     group-by: ip
-  #     distinct: user-id
-  #     threshold: 10
-  #     window: 5m
+  builtin.password-spraying:
+    enabled: false
 
-  # Distributed account attack (record-only).
-  # distributed-attack:
-  #   selector:
-  #     kind: user
-  #     events: [LOGIN_ERROR]
-  #   aggregation:
-  #     group-by: user-id
-  #     distinct: ip
-  #     threshold: 10
-  #     window: 5m
+  builtin.distributed-attack:
+    enabled: false
 
-  # Credential changes (record-only).
-  # credential-changes:
-  #   selector:
-  #     kind: user
-  #     events: [UPDATE_CREDENTIAL, REMOVE_CREDENTIAL, RESET_PASSWORD]
-  #     success-only: true
-  #   aggregation:
-  #     group-by: user-id
-  #     threshold: 1
-  #     window: 1m
+  builtin.credential-changes:
+    enabled: false
 
-  # Client authentication failures (record-only).
-  # client-auth-failures:
-  #   selector:
-  #     kind: user
-  #     events: [CLIENT_LOGIN_ERROR]
-  #   aggregation:
-  #     group-by: ip
-  #     threshold: 20
-  #     window: 5m
+  builtin.client-auth-failures:
+    enabled: false
 
-  # Identity provider errors (record-only).
-  # idp-error-spike:
-  #   selector:
-  #     kind: user
-  #     events: [IDENTITY_PROVIDER_LOGIN_ERROR, IDENTITY_PROVIDER_RESPONSE_ERROR]
-  #   aggregation:
-  #     group-by: realm
-  #     threshold: 20
-  #     window: 5m
+  builtin.idp-error-spike:
+    enabled: false
 
-  # Realm-wide source spike (record-only).
-  # realm-source-spike:
-  #   selector:
-  #     kind: user
-  #     events: [LOGIN_ERROR]
-  #   aggregation:
-  #     group-by: realm
-  #     distinct: ip
-  #     threshold: 50
-  #     window: 5m
+  builtin.realm-source-spike:
+    enabled: false
 
-  # Realm-wide account spike (record-only).
-  # realm-account-spike:
-  #   selector:
-  #     kind: user
-  #     events: [LOGIN_ERROR]
-  #   aggregation:
-  #     group-by: realm
-  #     distinct: user-id
-  #     threshold: 25
-  #     window: 5m
+  builtin.realm-account-spike:
+    enabled: false
 
-  # Role and group changes (record-only).
-  # role-changes:
-  #   selector:
-  #     kind: admin
-  #     resources: [REALM_ROLE_MAPPING, CLIENT_ROLE_MAPPING, GROUP_MEMBERSHIP]
-  #     operations: [CREATE, UPDATE, DELETE]
-  #     success-only: true
-  #   aggregation:
-  #     group-by: realm
-  #     threshold: 1
-  #     window: 1m
+  builtin.role-changes:
+    enabled: false
 
-  # Authentication configuration changes (record-only).
-  # auth-config-changes:
-  #   selector:
-  #     kind: admin
-  #     resources:
-  #       - AUTH_FLOW
-  #       - AUTH_EXECUTION
-  #       - AUTH_EXECUTION_FLOW
-  #       - AUTHENTICATOR_CONFIG
-  #       - CLIENT
-  #       - IDENTITY_PROVIDER
-  #       - REQUIRED_ACTION
-  #     operations: [CREATE, UPDATE, DELETE]
-  #     success-only: true
-  #   aggregation:
-  #     group-by: realm
-  #     threshold: 1
-  #     window: 1m
+  builtin.auth-config-changes:
+    enabled: false
 
-  # Administrator activity burst (record-only).
-  # admin-activity-burst:
-  #   selector:
-  #     kind: admin
-  #     operations: [CREATE, UPDATE, DELETE, ACTION]
-  #   aggregation:
-  #     group-by: user-id
-  #     threshold: 30
-  #     window: 5m
+  builtin.admin-activity-burst:
+    enabled: false
 
 enforcements:
   cloudflare:

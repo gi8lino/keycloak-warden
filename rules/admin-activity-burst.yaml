@@ -1,0 +1,8 @@
+---
+selector:
+  kind: admin
+  operations: [CREATE, UPDATE, DELETE, ACTION]
+aggregation:
+  group-by: user-id
+  threshold: 30
+  window: 5m

@@ -361,7 +361,7 @@ func (r Rule) Query(event events.Envelope, now time.Time) MatchQuery {
 	}
 }
 
-// Rules maps stable names to detection policies as represented in YAML.
+// Rules maps stable names to resolved detection policies.
 type Rules map[string]Rule
 
 // Ordered returns a deterministic named policy snapshot.

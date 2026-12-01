@@ -1,15 +1,10 @@
 # Deliberately low threshold for end-to-end testing.
 rules:
-  brute-force:
-    selector:
-      kind: user
-      events: [LOGIN_ERROR]
+  builtin.brute-force:
+    enabled: true
     aggregation:
-      group-by: ip
       threshold: 2
-      window: 1m
     actions:
-      ban: 15m
       notify: [slack-bot]
 
   admin-audit:

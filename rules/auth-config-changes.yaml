@@ -1,0 +1,17 @@
+---
+selector:
+  kind: admin
+  resources:
+    - AUTH_FLOW
+    - AUTH_EXECUTION
+    - AUTH_EXECUTION_FLOW
+    - AUTHENTICATOR_CONFIG
+    - CLIENT
+    - IDENTITY_PROVIDER
+    - REQUIRED_ACTION
+  operations: [CREATE, UPDATE, DELETE]
+  success-only: true
+aggregation:
+  group-by: realm
+  threshold: 1
+  window: 1m

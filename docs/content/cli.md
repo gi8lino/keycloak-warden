@@ -11,6 +11,8 @@ The Warden binary provides server operation, manual ban management, decision ins
 | `unban`                | Remove active ban sources for one or more IPs through the application API                      |
 | `list-active`          | List active bans through the authenticated application API                                     |
 | `inspect`              | Inspect decisions, active sources, and completed delivery attempts by revision and destination |
+| `rules list`           | List the embedded detection rule catalog locally                                               |
+| `rules inspect`        | Show the default definition of a built-in rule locally                                         |
 | `maintenance status`   | Read the latest scheduled and manual cleanup results                                           |
 | `maintenance prune`    | Trigger expired failure-observation cleanup                                                    |
 | `maintenance optimize` | Refresh SQLite query planner statistics                                                        |
@@ -69,6 +71,15 @@ All three commands call the running application's authenticated HTTP API; they d
 As with the ban commands, specify `--application-url` for remote Warden instances, e.g. `--application-url=https://warden.example/warden`. If another maintenance run is already in progress, the API returns `409 Conflict`, and the CLI reports the error.
 
 Pruning removes only expired failure observations. Optimization runs `PRAGMA optimize`; it does not run a full `VACUUM`, reset the database, or remove ban and delivery records.
+
+## Discover built-in rules
+
+```sh
+warden rules list
+warden rules inspect builtin.brute-force -o yaml
+```
+
+These commands read the embedded catalog without a running Warden instance or admin token. See [Built-in rules](builtin-rules.md) for configuration and overrides.
 
 ## Discover flags
 

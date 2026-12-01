@@ -247,7 +247,7 @@ fmt: ## Format Go source code.
 
 .PHONY: check-format
 check-format: ## Verify Go source formatting and whitespace.
-	@set -e; unformatted="$$(gofmt -l cmd internal pkg)"; \
+	@set -e; unformatted="$$(gofmt -l cmd internal pkg rules)"; \
 	if [ -n "$$unformatted" ]; then \
 		printf 'Go files need formatting:\n%s\n' "$$unformatted"; \
 		exit 1; \

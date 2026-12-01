@@ -1,0 +1,8 @@
+---
+selector:
+  kind: user
+  events: [IDENTITY_PROVIDER_LOGIN_ERROR, IDENTITY_PROVIDER_RESPONSE_ERROR]
+aggregation:
+  group-by: realm
+  threshold: 20
+  window: 5m

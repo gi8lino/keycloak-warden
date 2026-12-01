@@ -45,6 +45,7 @@ Full documentation is available at **[gi8lino.github.io/keycloak-warden](https:/
 
 - [Getting Started](https://gi8lino.github.io/keycloak-warden/getting-started/)
 - [Configuration](https://gi8lino.github.io/keycloak-warden/configuration/)
+- [Built-in Rules](https://gi8lino.github.io/keycloak-warden/builtin-rules/)
 - [Architecture](https://gi8lino.github.io/keycloak-warden/architecture/)
 - [CLI Reference](https://gi8lino.github.io/keycloak-warden/cli/)
 - [Deployment](https://gi8lino.github.io/keycloak-warden/deployment/)

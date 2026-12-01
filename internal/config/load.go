@@ -8,7 +8,19 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// Load reads one strict YAML document containing detection rules and action destinations.
+// fileConfig is the unresolved YAML representation of Warden configuration.
+type fileConfig struct {
+	// ProtectedIPs lists addresses exempt from bans.
+	ProtectedIPs []string `yaml:"protected-ips"`
+	// Rules contains custom definitions and built-in overrides.
+	Rules map[string]ruleConfig `yaml:"rules"`
+	// Enforcements groups named enforcement destinations.
+	Enforcements Enforcements `yaml:"enforcements"`
+	// Notifications groups named incident destinations.
+	Notifications Notifications `yaml:"notifications"`
+}
+
+// Load reads one strict YAML document and resolves enabled detection rules.
 func Load(path string) (Config, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -16,7 +28,7 @@ func Load(path string) (Config, error) {
 	}
 	defer file.Close() // nolint:errcheck
 
-	var raw Config
+	var raw fileConfig
 	loader, err := yaml.NewLoader(file, yaml.WithKnownFields(), yaml.WithUniqueKeys())
 	if err != nil {
 		return Config{}, errors.New("invalid Warden YAML: cannot initialize loader")
@@ -30,5 +42,15 @@ func Load(path string) (Config, error) {
 		return Config{}, errors.New("expected one YAML document")
 	}
 
-	return raw, nil
+	rules, err := resolveRules(raw.Rules)
+	if err != nil {
+		return Config{}, err
+	}
+
+	return Config{
+		ProtectedIPs:  raw.ProtectedIPs,
+		Rules:         rules,
+		Enforcements:  raw.Enforcements,
+		Notifications: raw.Notifications,
+	}, nil
 }

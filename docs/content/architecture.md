@@ -29,11 +29,11 @@ flowchart TD
 
 ```
 
-See [Ban lifecycle](ban-lifecycle.md) for the complete ban, release, reconciliation and asynchronous enforcement workflows.
-
 ## Ingestion and detection
 
 Snitch snapshots native user and opt-in administrative event metadata and submits it after the Keycloak transaction commits. Warden authenticates the request and validates the versioned event contract. Both event categories use schema version 2.
+
+At startup, [built-in rules](builtin-rules.md) are resolved from embedded YAML definitions and explicit overrides. Only enabled, validated rules reach ingestion, regardless of whether they are built-in or custom.
 
 Ingestion selects matching rules, deduplicates the observation, counts each rule's aggregation key within its receive-time window and records named threshold hits. Ban rules request an IP block through `bans`; overlapping rules reconcile the longest qualifying duration once. Observation, incident, notification admission and decision writes commit together. Incidents reference an existing effective decision even if it did not change.
 

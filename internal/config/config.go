@@ -49,7 +49,7 @@ type CloudflareTarget struct {
 type Config struct {
 	// ProtectedIPs lists addresses and CIDRs exempt from bans.
 	ProtectedIPs []string `yaml:"protected-ips"`
-	// Rules configures named detection rules.
+	// Rules contains the resolved, enabled detection rules.
 	Rules detection.Rules `yaml:"rules"`
 	// Enforcements groups named destinations by provider.
 	Enforcements Enforcements `yaml:"enforcements"`

@@ -1,0 +1,10 @@
+---
+selector:
+  kind: admin
+  resources: [REALM_ROLE_MAPPING, CLIENT_ROLE_MAPPING, GROUP_MEMBERSHIP]
+  operations: [CREATE, UPDATE, DELETE]
+  success-only: true
+aggregation:
+  group-by: realm
+  threshold: 1
+  window: 1m

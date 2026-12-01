@@ -15,6 +15,7 @@ import (
 	"github.com/gi8lino/keycloak-warden/internal/command/maintenance"
 	"github.com/gi8lino/keycloak-warden/internal/command/output"
 	"github.com/gi8lino/keycloak-warden/internal/command/retrydelivery"
+	"github.com/gi8lino/keycloak-warden/internal/command/rules"
 	"github.com/gi8lino/keycloak-warden/internal/command/serve"
 	"github.com/gi8lino/keycloak-warden/internal/command/unban"
 )
@@ -53,6 +54,7 @@ func Run(ctx context.Context, args []string, version string, stdout, stderr io.W
 	unban.Register(root, serverFlags, write)
 	maintenance.Register(root, serverFlags, write)
 	retrydelivery.Register(root, serverFlags, write)
+	rules.Register(root, write)
 
 	runner, err := root.ParseRunner(args)
 	if err != nil {
