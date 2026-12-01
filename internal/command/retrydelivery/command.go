@@ -4,6 +4,8 @@ package retrydelivery
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 
 	"github.com/containeroo/tinyflags"
 
@@ -13,7 +15,7 @@ import (
 )
 
 // Register binds one decision ID and destination to a revision-guarded retry request.
-func Register(root *tinyflags.Command, serverFlags *appflags.ServerFlags, write output.Writer) {
+func Register(root *tinyflags.Command, serverFlags *appflags.ServerFlags, write output.Writer, stderr io.Writer) {
 	command := root.Command("retry-delivery", "Retry an exhausted delivery by decision ID and destination")
 	command.HideEnvs()
 	command.Note("\nArguments: DECISION_ID DESTINATION. Flags can also be set using WARDEN__<FLAG_NAME> environment variables.")
@@ -38,11 +40,16 @@ func Register(root *tinyflags.Command, serverFlags *appflags.ServerFlags, write 
 	command.Run(func(ctx context.Context) error {
 		args := command.Args()
 
-		return Run(ctx, *adminFlags.ApplicationURL, *adminFlags.AdminToken, model.RetryRequest{
+		if err := Run(ctx, *adminFlags.ApplicationURL, *adminFlags.AdminToken, model.RetryRequest{
 			DecisionID:  args[0],
 			Revision:    int64(*revision),
 			Destination: args[1],
 			Actor:       *actor,
-		}, write, adminFlags.ClientOptions()...)
+		}, write, adminFlags.ClientOptions()...); err != nil {
+			fmt.Fprintln(stderr, err) // nolint:errcheck
+			return err
+		}
+
+		return nil
 	})
 }

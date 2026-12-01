@@ -48,13 +48,13 @@ func Run(ctx context.Context, args []string, version string, stdout, stderr io.W
 	serverFlags := appflags.RegisterServer(root)
 
 	serve.Register(root, serverFlags, stdout, version)
-	listactive.Register(root, serverFlags, write)
-	inspect.Register(root, serverFlags, write)
-	ban.Register(root, serverFlags, write)
-	unban.Register(root, serverFlags, write)
-	maintenance.Register(root, serverFlags, write)
-	retrydelivery.Register(root, serverFlags, write)
-	rules.Register(root, write)
+	listactive.Register(root, serverFlags, write, stderr)
+	inspect.Register(root, serverFlags, write, stderr)
+	ban.Register(root, serverFlags, write, stderr)
+	unban.Register(root, serverFlags, write, stderr)
+	maintenance.Register(root, serverFlags, write, stderr)
+	retrydelivery.Register(root, serverFlags, write, stderr)
+	rules.Register(root, write, stderr)
 
 	runner, err := root.ParseRunner(args)
 	if err != nil {
@@ -72,10 +72,5 @@ func Run(ctx context.Context, args []string, version string, stdout, stderr io.W
 		}
 	}
 
-	if err := runner.Run(ctx); err != nil {
-		fmt.Fprintln(stderr, err) // nolint:errcheck
-		return err
-	}
-
-	return nil
+	return runner.Run(ctx)
 }

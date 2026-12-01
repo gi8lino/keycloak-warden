@@ -3,6 +3,8 @@ package inspect
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 
 	"github.com/containeroo/tinyflags"
 
@@ -16,6 +18,7 @@ func Register(
 	root *tinyflags.Command,
 	serverFlags *appflags.ServerFlags,
 	write output.Writer,
+	stderr io.Writer,
 ) {
 	command := root.Command("inspect", "Inspect security decisions by ID via the authenticated application API")
 	command.HideEnvs()
@@ -39,7 +42,7 @@ func Register(
 		Value()
 
 	command.Run(func(ctx context.Context) error {
-		return Run(
+		if err := Run(
 			ctx,
 			*adminFlags.ApplicationURL,
 			*adminFlags.AdminToken,
@@ -48,6 +51,11 @@ func Register(
 			*allFlag,
 			write,
 			adminFlags.ClientOptions()...,
-		)
+		); err != nil {
+			fmt.Fprintln(stderr, err) // nolint:errcheck
+			return err
+		}
+
+		return nil
 	})
 }

@@ -2,6 +2,8 @@ package ban
 
 import (
 	"context"
+	"fmt"
+	"io"
 
 	"github.com/containeroo/tinyflags"
 
@@ -19,6 +21,7 @@ func Register(
 	root *tinyflags.Command,
 	serverFlags *appflags.ServerFlags,
 	write output.Writer,
+	stderr io.Writer,
 ) {
 	command := root.Command("ban", "Manually ban one or more IP addresses via the authenticated application API")
 	command.SectionOrder(sectionBan)
@@ -37,11 +40,12 @@ func Register(
 	reason := command.String("reason", "", "Operator explanation").
 		Section(sectionBan).
 		Required().
+		NotBlank().
 		Validate(tinyflags.LengthBetween(1, bans.MaxReasonLength)).
 		Value()
 
 	command.Run(func(ctx context.Context) error {
-		return run(
+		if err := run(
 			ctx,
 			*adminFlags.ApplicationURL,
 			*adminFlags.AdminToken,
@@ -51,6 +55,11 @@ func Register(
 			routing(),
 			write,
 			adminFlags.ClientOptions()...,
-		)
+		); err != nil {
+			fmt.Fprintln(stderr, err) // nolint:errcheck
+			return err
+		}
+
+		return nil
 	})
 }

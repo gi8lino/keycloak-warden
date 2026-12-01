@@ -110,18 +110,6 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 
 	command.Run(func(ctx context.Context) error {
 		logger := appkitlogging.Setup(*logFormat, *debug, stdout)
-		logger.Info("starting Keycloak Warden",
-			"event", "app_starting",
-			"version", version,
-			"observe_only", *observeOnly,
-			"incident_retention", (*incidentRetention).String(),
-		)
-		if len(command.Overrides()) > 0 {
-			logger.Info("CLI Overrides",
-				"event", "cli_overrides",
-				"overrides", command.Overrides().Values(),
-			)
-		}
 
 		cfg, err := config.Load(*path)
 		if err != nil {
@@ -130,8 +118,25 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 				"event", "config_load_failed",
 				"error", err,
 			)
-
 			return err
+		}
+
+		logger.Info("starting Keycloak Warden",
+			"event", "app_starting",
+			"version", version,
+			"observe_only", *observeOnly,
+			"incident_retention", (*incidentRetention).String(),
+			"retry_initial_delay", cfg.Delivery.RetryPolicy().InitialDelay.String(),
+			"retry_max_delay", cfg.Delivery.RetryPolicy().MaxDelay.String(),
+			"notification_retry_initial_delay", cfg.Delivery.RetryPolicy().InitialDelay.String(),
+			"notification_retry_max_delay", cfg.Delivery.RetryPolicy().MaxDelay.String(),
+		)
+
+		if len(command.Overrides()) > 0 {
+			logger.Info("CLI Overrides",
+				"event", "cli_overrides",
+				"overrides", command.Overrides().Values(),
+			)
 		}
 
 		if err := Run(ctx, Options{

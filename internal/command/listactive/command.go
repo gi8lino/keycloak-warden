@@ -2,6 +2,8 @@ package listactive
 
 import (
 	"context"
+	"fmt"
+	"io"
 
 	"github.com/containeroo/tinyflags"
 
@@ -14,6 +16,7 @@ func Register(
 	root *tinyflags.Command,
 	serverFlags *appflags.ServerFlags,
 	write output.Writer,
+	stderr io.Writer,
 ) {
 	command := root.Command("list-active", "List active security decisions via the authenticated application API")
 	command.HideEnvs()
@@ -23,12 +26,17 @@ func Register(
 	adminFlags := appflags.RegisterAdmin(command, serverFlags)
 
 	command.Run(func(ctx context.Context) error {
-		return Run(
+		if err := Run(
 			ctx,
 			*adminFlags.ApplicationURL,
 			*adminFlags.AdminToken,
 			write,
 			adminFlags.ClientOptions()...,
-		)
+		); err != nil {
+			fmt.Fprintln(stderr, err) // nolint:errcheck
+			return err
+		}
+
+		return nil
 	})
 }

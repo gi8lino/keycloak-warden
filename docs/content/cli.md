@@ -29,6 +29,8 @@ Configure `retry-initial-delay: 10s` and `retry-max-delay: 5m` under `delivery` 
 
 A shared Snitch secret is required; set `WARDEN__SNITCH_SECRET` securely or pass `--snitch-secret`.
 
+Once flags are parsed, `serve` reports startup and runtime failures through the configured logger (`--log-format=json` by default, or `text`), without repeating the error on stderr. The CLI dispatcher handles only parsing errors, help and version output. Each subcommand reports its own execution failures; administrative and rule discovery commands use stderr, including when `--quiet` is set. Failures retain a nonzero exit status.
+
 ## Ban or unban an address
 
 The administrative API is enabled only when the running server has an admin token. All administrative commands (`ban`, `unban`, `list-active`, `inspect`, and `maintenance`) use that bearer token to call the application listener. No administrative CLI command opens SQLite directly.

@@ -122,16 +122,85 @@ func TestRun(t *testing.T) {
 	t.Run("serve requires readable config", func(t *testing.T) {
 		t.Parallel()
 
-		var stderr bytes.Buffer
+		var stdout, stderr bytes.Buffer
 		missing := filepath.Join(t.TempDir(), "missing.yaml")
 		err := Run(t.Context(), []string{
 			"serve",
 			"--config", missing,
 			"--snitch-secret", "test-secret",
-		}, "test", io.Discard, &stderr)
+			"--log-format=json",
+		}, "test", &stdout, &stderr)
 
 		require.ErrorContains(t, err, "missing.yaml")
-		assert.Contains(t, stderr.String(), "missing.yaml")
+		require.ErrorIs(t, err, os.ErrNotExist)
+		assert.Empty(t, stderr.String())
+
+		var record map[string]any
+		require.NoError(t, json.Unmarshal(stdout.Bytes(), &record))
+		assert.Equal(t, "ERROR", record["level"])
+		assert.Equal(t, "config_load_failed", record["event"])
+		assert.Equal(t, err.Error(), record["error"])
+	})
+
+	t.Run("serve reports missing configuration using text format", func(t *testing.T) {
+		t.Parallel()
+
+		var stdout, stderr bytes.Buffer
+		missing := filepath.Join(t.TempDir(), "missing.yaml")
+		err := Run(t.Context(), []string{
+			"serve",
+			"--config", missing,
+			"--snitch-secret", "test-secret",
+			"--log-format=text",
+		}, "test", &stdout, &stderr)
+
+		require.ErrorIs(t, err, os.ErrNotExist)
+		assert.Empty(t, stderr.String())
+		assert.Contains(t, stdout.String(), "level=ERROR")
+		assert.Contains(t, stdout.String(), "event=config_load_failed")
+		assert.Contains(t, stdout.String(), "missing.yaml")
+		assert.Equal(t, 1, strings.Count(stdout.String(), "\n"))
+	})
+
+	t.Run("serve reports invalid detection policy once", func(t *testing.T) {
+		t.Parallel()
+
+		path := filepath.Join(t.TempDir(), "warden.yaml")
+		require.NoError(t, os.WriteFile(path, []byte(`rules:
+  builtin.brute-force:
+    enabled: true
+    actions:
+      ban:
+        destinations: [edge]
+destinations:
+  webhook:
+    edge:
+      role: enforcement
+      url: http://127.0.0.1:8090/hook
+`), 0o600))
+
+		var stdout, stderr bytes.Buffer
+		err := Run(t.Context(), []string{
+			"serve",
+			"--config", path,
+			"--snitch-secret", "test-secret",
+			"--log-format=json",
+		}, "test", &stdout, &stderr)
+
+		require.ErrorContains(t, err, "ban destinations require a positive duration")
+		assert.Empty(t, stderr.String())
+
+		decoder := json.NewDecoder(&stdout)
+		var startup, overrides, failure map[string]any
+		require.NoError(t, decoder.Decode(&startup))
+		require.NoError(t, decoder.Decode(&overrides))
+		require.NoError(t, decoder.Decode(&failure))
+		assert.Equal(t, "app_starting", startup["event"])
+		assert.Equal(t, "cli_overrides", overrides["event"])
+		assert.Equal(t, "ERROR", failure["level"])
+		assert.Equal(t, "server_run_failed", failure["event"])
+		assert.Equal(t, err.Error(), failure["error"])
+		require.ErrorIs(t, decoder.Decode(new(any)), io.EOF)
 	})
 
 	t.Run("serve rejects operational settings in YAML", func(t *testing.T) {
@@ -145,14 +214,22 @@ func TestRun(t *testing.T) {
 			0o600,
 		))
 
-		var stderr bytes.Buffer
+		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{
 			"serve",
 			"--config", path,
 			"--snitch-secret", "test-secret",
-		}, "test", io.Discard, &stderr)
+			"--log-format=json",
+		}, "test", &stdout, &stderr)
 
 		require.ErrorContains(t, err, "invalid Warden YAML")
+		assert.Empty(t, stderr.String())
+
+		var record map[string]any
+		require.NoError(t, json.Unmarshal(stdout.Bytes(), &record))
+		assert.Equal(t, "ERROR", record["level"])
+		assert.Equal(t, "config_load_failed", record["event"])
+		assert.Equal(t, err.Error(), record["error"])
 	})
 
 	t.Run("serve validates the secret", func(t *testing.T) {
@@ -510,15 +587,18 @@ func TestRun(t *testing.T) {
 	t.Run("ban rejects blank reason during flag parsing", func(t *testing.T) {
 		t.Parallel()
 
-		var stderr bytes.Buffer
+		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{
 			"ban", "203.0.113.10",
 			"--duration", "1h",
 			"--reason", "   ",
-		}, "test", io.Discard, &stderr)
+			"--admin-token", "test-secret",
+		}, "test", &stdout, &stderr)
 
-		require.Error(t, err)
-		assert.NotEmpty(t, stderr.String())
+		require.ErrorContains(t, err, "reason")
+		require.ErrorContains(t, err, "must not be blank")
+		assert.Equal(t, err.Error()+"\n", stderr.String())
+		assert.Empty(t, stdout.String())
 	})
 
 	t.Run("ban rejects a duration shorter than one second", func(t *testing.T) {
@@ -682,6 +762,7 @@ func TestInspectMultiple(t *testing.T) {
 
 		require.ErrorContains(t, err, "018f1234-5678-7000-8000-000000000099")
 		assert.Empty(t, stdout.String())
+		assert.Equal(t, err.Error()+"\n", stderr.String())
 	})
 
 	t.Run("missing administrator token is rejected", func(t *testing.T) {
@@ -733,6 +814,7 @@ func TestListActiveHTTP(t *testing.T) {
 
 		require.ErrorContains(t, err, "401")
 		assert.Empty(t, stdout.String())
+		assert.Equal(t, err.Error()+"\n", stderr.String())
 	})
 
 	t.Run("database flag is no longer accepted", func(t *testing.T) {
@@ -883,7 +965,7 @@ func TestAdminClientFlags(t *testing.T) {
 		}, "test", io.Discard, &stderr)
 
 		require.ErrorContains(t, err, "application response exceeds 2 bytes")
-		assert.Contains(t, stderr.String(), "application response exceeds 2 bytes")
+		assert.Equal(t, err.Error()+"\n", stderr.String())
 	})
 
 	t.Run("ordinary requests accept a sufficiently large limit", func(t *testing.T) {
@@ -926,7 +1008,7 @@ func TestAdminClientFlags(t *testing.T) {
 		}, "test", io.Discard, &stderr)
 
 		require.ErrorContains(t, err, "application response exceeds 8 bytes")
-		assert.Contains(t, stderr.String(), "application response exceeds 8 bytes")
+		assert.Equal(t, err.Error()+"\n", stderr.String())
 	})
 
 	t.Run("manual ban uses the configured response size", func(t *testing.T) {
@@ -1081,8 +1163,141 @@ func TestQuietOutput(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		err := Run(t.Context(), []string{"ban", "203.0.113.10", "--duration=1h", "--reason=test", "--quiet", "--application-url", server.URL, "--admin-token=test"}, "test", &stdout, &stderr)
 
-		require.Error(t, err)
+		require.ErrorContains(t, err, "503")
 		assert.Empty(t, stdout.String())
-		assert.Contains(t, stderr.String(), "503")
+		assert.Equal(t, err.Error()+"\n", stderr.String())
 	})
+}
+
+// TestCommandErrorReporting verifies execution errors are reported exactly once by their command.
+func TestCommandErrorReporting(t *testing.T) {
+	t.Parallel()
+
+	t.Run("unban reports API failure", func(t *testing.T) {
+		t.Parallel()
+
+		server := unavailableServer(t)
+		var stdout, stderr bytes.Buffer
+
+		err := Run(t.Context(), []string{
+			"unban", "203.0.113.10", "--application-url", server.URL,
+			"--admin-token", "test-secret",
+		}, "test", &stdout, &stderr)
+
+		require.ErrorContains(t, err, "503")
+		assert.Equal(t, err.Error()+"\n", stderr.String())
+		assert.Empty(t, stdout.String())
+	})
+
+	t.Run("maintenance status reports API failure", func(t *testing.T) {
+		t.Parallel()
+
+		server := unavailableServer(t)
+		var stdout, stderr bytes.Buffer
+
+		err := Run(t.Context(), []string{
+			"maintenance", "status", "--application-url", server.URL,
+			"--admin-token", "test-secret",
+		}, "test", &stdout, &stderr)
+
+		require.ErrorContains(t, err, "503")
+		assert.Equal(t, err.Error()+"\n", stderr.String())
+		assert.Empty(t, stdout.String())
+	})
+
+	t.Run("maintenance prune reports API failure", func(t *testing.T) {
+		t.Parallel()
+
+		server := unavailableServer(t)
+		var stdout, stderr bytes.Buffer
+
+		err := Run(t.Context(), []string{
+			"maintenance", "prune", "--application-url", server.URL,
+			"--admin-token", "test-secret",
+		}, "test", &stdout, &stderr)
+
+		require.ErrorContains(t, err, "503")
+		assert.Equal(t, err.Error()+"\n", stderr.String())
+		assert.Empty(t, stdout.String())
+	})
+
+	t.Run("maintenance optimize reports API failure", func(t *testing.T) {
+		t.Parallel()
+
+		server := unavailableServer(t)
+		var stdout, stderr bytes.Buffer
+
+		err := Run(t.Context(), []string{
+			"maintenance", "optimize", "--application-url", server.URL,
+			"--admin-token", "test-secret",
+		}, "test", &stdout, &stderr)
+
+		require.ErrorContains(t, err, "503")
+		assert.Equal(t, err.Error()+"\n", stderr.String())
+		assert.Empty(t, stdout.String())
+	})
+
+	t.Run("retry delivery reports API failure", func(t *testing.T) {
+		t.Parallel()
+
+		server := unavailableServer(t)
+		var stdout, stderr bytes.Buffer
+
+		err := Run(t.Context(), []string{
+			"retry-delivery", "018f1234-5678-7000-8000-000000000001", "edge",
+			"--revision", "1", "--actor", "operator",
+			"--application-url", server.URL, "--admin-token", "test-secret",
+		}, "test", &stdout, &stderr)
+
+		require.ErrorContains(t, err, "503")
+		assert.Equal(t, err.Error()+"\n", stderr.String())
+		assert.Empty(t, stdout.String())
+	})
+
+	t.Run("rules inspect reports unknown rule in quiet mode", func(t *testing.T) {
+		t.Parallel()
+
+		var stdout, stderr bytes.Buffer
+
+		err := Run(t.Context(), []string{
+			"rules", "inspect", "builtin.unknown", "--quiet",
+		}, "test", &stdout, &stderr)
+
+		require.ErrorContains(t, err, "unknown built-in rule")
+		assert.Equal(t, err.Error()+"\n", stderr.String())
+		assert.Empty(t, stdout.String())
+	})
+
+	t.Run("rules list reports output failure", func(t *testing.T) {
+		t.Parallel()
+
+		var stderr bytes.Buffer
+
+		err := Run(t.Context(), []string{
+			"rules", "list", "--output", "json",
+		}, "test", failingOutputWriter{}, &stderr)
+
+		require.ErrorIs(t, err, io.ErrClosedPipe)
+		assert.Equal(t, err.Error()+"\n", stderr.String())
+	})
+}
+
+// unavailableServer returns an HTTP server that rejects each request.
+func unavailableServer(t *testing.T) *httptest.Server {
+	t.Helper()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(server.Close)
+
+	return server
+}
+
+// failingOutputWriter simulates a closed output stream.
+type failingOutputWriter struct{}
+
+// Write returns the simulated output failure without writing bytes.
+func (failingOutputWriter) Write([]byte) (int, error) {
+	return 0, io.ErrClosedPipe
 }
