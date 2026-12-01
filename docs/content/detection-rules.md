@@ -6,20 +6,21 @@ Warden evaluates named rules against authenticated events from Keycloak Snitch. 
 
 Define between 1 and 64 rules under the top-level `rules` mapping. Rule names must be unique, contain 1–64 bytes, and contain no whitespace or control characters. Names are case-sensitive; names such as `brute-force`, `LoginErrors` and `auth/login` are valid. Unknown YAML fields and duplicate keys are rejected.
 
-| Field                   | Required  | Accepted values and defaults                                                                |
-| ----------------------- | --------- | ------------------------------------------------------------------------------------------- |
-| `selector.kind`         | Yes       | `user` or `admin`.                                                                          |
-| `selector.events`       | User only | Nonempty list of native user event names; forbidden for admin rules.                        |
-| `aggregation.group-by`  | Yes       | `ip`, `user-id`, or `realm`.                                                                |
-| `aggregation.distinct`  | No        | `ip` or `user-id`, different from `group-by`. Omit to count events.                         |
-| `selector.operations`   | No        | Admin only: `CREATE`, `UPDATE`, `DELETE`, `ACTION`. Omit to match all operations.           |
-| `selector.resources`    | No        | Admin only: native Keycloak resource types. Omit to match all resources.                    |
-| `selector.success-only` | No        | Boolean, default `false`. `true` requires an empty event error.                             |
-| `aggregation.threshold` | Yes       | Positive integer count.                                                                     |
-| `aggregation.window`    | Yes       | Go duration, `1s` through `720h`, in whole milliseconds (e.g. `1500ms`, `5m`, `1h30m`).     |
-| `actions`               | No        | Optional additional actions; incident recording is implicit.                                |
-| `actions.notify`        | No        | List of unique configured notification destination names (keys in `notifications.webhook`). |
-| `actions.ban`           | No        | Go duration, `1s` through `720h`, in whole milliseconds. Omitted or `0s` disables banning.  |
+| Field                      | Required  | Accepted values and defaults                                                               |
+| -------------------------- | --------- | ------------------------------------------------------------------------------------------ |
+| `selector.kind`            | Yes       | `user` or `admin`.                                                                         |
+| `selector.events`          | User only | Nonempty list of native user event names; forbidden for admin rules.                       |
+| `aggregation.group-by`     | Yes       | `ip`, `user-id`, or `realm`.                                                               |
+| `aggregation.distinct`     | No        | `ip` or `user-id`, different from `group-by`. Omit to count events.                        |
+| `selector.operations`      | No        | Admin only: `CREATE`, `UPDATE`, `DELETE`, `ACTION`. Omit to match all operations.          |
+| `selector.resources`       | No        | Admin only: native Keycloak resource types. Omit to match all resources.                   |
+| `selector.success-only`    | No        | Boolean, default `false`. `true` requires an empty event error.                            |
+| `aggregation.threshold`    | Yes       | Positive integer count.                                                                    |
+| `aggregation.window`       | Yes       | Go duration, `1s` through `720h`, in whole milliseconds (e.g. `1500ms`, `5m`, `1h30m`).    |
+| `actions`                  | No        | Optional additional actions; incident recording is implicit.                               |
+| `actions.notify`           | No        | List of unique configured notification destination names (keys in `destinations.webhook`). |
+| `actions.ban.duration`     | Ban only  | Go duration, `1s` through `720h`, in whole milliseconds.                                   |
+| `actions.ban.destinations` | Ban only  | Nonempty list of unique enforcement destination names.                                     |
 
 Each selector list accepts up to 64 unique values of 1–128 ASCII characters, starting with an uppercase letter and containing only uppercase letters, digits or underscores. Values in one list are alternatives (OR); different selectors are combined with AND. Matching is case-sensitive. Warden validates identifier syntax, not membership in a particular Keycloak version's event or resource enum. A misspelled but syntactically valid event or resource will not match the expected events.
 
@@ -53,18 +54,18 @@ Every matching rule is evaluated independently. Threshold-one rules record each 
 
 ## Actions and enforcement
 
-| Action                     | Result                                                                    |
-| -------------------------- | ------------------------------------------------------------------------- |
-| Omit `actions`             | Persist a security incident without changing ban state.                   |
-| `ban: 15m`                 | Persist an incident and request an automatic IP ban.                      |
-| `notify: [slack-security]` | Persist an incident and queue a notification.                             |
-| Both                       | Persist an incident, request a ban and queue notifications independently. |
+| Action                                       | Result                                                                    |
+| -------------------------------------------- | ------------------------------------------------------------------------- |
+| Omit `actions`                               | Persist a security incident without changing ban state.                   |
+| `ban: {duration: 15m, destinations: [edge]}` | Persist an incident and request an automatic IP ban.                      |
+| `notify: [slack-security]`                   | Persist an incident and queue a notification.                             |
+| Both                                         | Persist an incident, request a ban and queue notifications independently. |
 
 A ban requires `group-by: ip` and a valid reported IP address. Both user and administrative events can trigger bans, regardless of their native event type or the `success-only` setting. For admin events the ban targets `admin.actor.ipAddress`, never the affected user or resource. Events without a required address do not match IP rules. Account- and realm-grouped rules are monitoring-only. Choose event selectors and thresholds carefully: successful events, routine administrative changes and ordinary errors can all trigger bans if configured. Test new enforcement policies in observe-only mode before enabling them.
 
-Protected addresses are excluded from rules with a ban action, even when other rules also match. Separate recording-only rules can monitor protected addresses. Observations collected while protected remain ineligible for automatic bans. Manual unban resets ban counting for the address without resetting recording-only counts.
+Protected addresses are excluded from rules with a ban action, even when other rules also match. Separate recording-only rules can monitor protected addresses. Observations collected while protected remain ineligible for automatic bans. Manual unban resets ban counting for the selected destinations (all if omitted), without resetting recording-only counts. A ban rule spanning multiple destinations counts each independently after scoped releases. One incident is recorded per rule/event when any destination crosses its threshold.
 
-When multiple ban rules qualify, Warden reconciles one effective ban using the longest requested duration without shortening an existing ban. Each rule that crosses its threshold records its own incident. In `--observe-only` mode, ban rules record hypothetical bans and incidents without creating enforcement decisions or enforcement delivery jobs; see [Configuration](configuration.md) for startup restrictions. Monitoring-only installations can omit enforcements without enabling observe-only. Manual bans are unavailable without an enforcement destination.
+When multiple ban rules qualify, Warden computes the longest requested duration independently for each selected destination, without shortening existing sources. Each rule that crosses its threshold records its own incident. In `--observe-only` mode, ban rules record hypothetical bans and incidents without creating enforcement decisions or enforcement delivery jobs; see [Configuration](configuration.md) for startup restrictions. Monitoring-only installations can omit destinations. Manual bans require an explicit enforcement selection or `manual.destinations` defaults.
 
 Incidents are available via authenticated `GET /incidents`, structured logs (`event=security_incident`), and the optional `warden_incidents_total{rule="..."}` metric. If a rule specifies `actions.notify`, each recorded incident also queues a notification for every selected destination. Rules without `notify` send no incident notifications. Enforcement webhooks continue to deliver ban and unban decisions only. Counting observations are retained for the longest configured window or 24 hours, whichever is greater. Incidents are retained independently for `--incident-retention` (default `720h`, allowed `24h` to `8760h`). Both are pruned on the maintenance schedule. See [API](api.md) for incident response fields.
 
@@ -86,7 +87,7 @@ rules:
       notify: [slack-security, msteams-administrators]
 ```
 
-Define those destinations under `notifications` as described in [Configuration](configuration.md). Notifications are triggered only when an incident is created, including each matching event for threshold-one rules. Observe-only mode suppresses enforcement but not notifications. A protected address still excludes the entire ban rule; use a separate notification-only rule to monitor protected addresses.
+Define those destinations under `destinations` as described in [Configuration](configuration.md). Notifications are triggered only when an incident is created, including each matching event for threshold-one rules. Observe-only mode suppresses enforcement but not notifications. A protected address still excludes the entire ban rule; use a separate notification-only rule to monitor protected addresses.
 
 ## Example rules
 
@@ -107,12 +108,14 @@ rules:
       threshold: 5
       window: 1m
     actions:
-      ban: 15m
+      ban:
+        duration: 15m
+        destinations: [edge]
 ```
 
 ### Password spraying
 
-Count distinct known accounts targeted by one IP. Repeated failures against the same account count once within the window. Start without an `actions` section and tune the threshold before adding `actions.ban: 1h`.
+Count distinct known accounts targeted by one IP. Repeated failures against the same account count once within the window. Start without an `actions` section and tune the threshold before adding a structured `actions.ban` with a duration of `1h` and explicit destinations.
 
 ```yaml
 rules:

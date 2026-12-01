@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -22,7 +23,8 @@ SELECT
     SUM(d.state = 'unbanned' AND h.status = 'exhausted'),
     SUM(h.status = 'delivered')
 FROM delivery_history h
-JOIN decisions d ON d.ip = h.ip
+JOIN deliveries d ON d.ip = h.ip
+    AND d.destination = h.destination
     AND d.revision = h.revision
 GROUP BY h.destination
 ORDER BY 6 DESC, 5 DESC, 4 DESC, 3 DESC, h.destination
@@ -95,7 +97,7 @@ FROM (
         kind AS source_kind,
         '' AS state,
         0 AS revision,
-        '' AS destination,
+        destination,
         SUBSTR(reason, 1, 512) AS detail,
         '' AS actor,
         expires,
@@ -239,6 +241,7 @@ SELECT
     count,
     threshold,
     ban_until,
+    ban_destinations,
     observe_only,
     group_by,
     group_key,
@@ -277,6 +280,7 @@ LIMIT ?
 		var item model.Incident
 		var eventAt, at int64
 		var until, effectiveUntil sql.NullInt64
+		var banDestinations string
 		if err := rows.Scan(
 			&item.ID,
 			&item.Rule,
@@ -298,6 +302,7 @@ LIMIT ?
 			&item.Count,
 			&item.Threshold,
 			&until,
+			&banDestinations,
 			&item.ObserveOnly,
 			&item.GroupBy,
 			&item.GroupKey,
@@ -313,6 +318,9 @@ LIMIT ?
 
 		item.EventAt = time.UnixMilli(eventAt).UTC()
 		item.At = time.UnixMilli(at).UTC()
+		if err := json.Unmarshal([]byte(banDestinations), &item.BanDestinations); err != nil {
+			return result, err
+		}
 		item.BanUntil = optionalTime(until)
 		item.EffectiveBanUntil = optionalTime(effectiveUntil)
 		result.Items = append(result.Items, item)

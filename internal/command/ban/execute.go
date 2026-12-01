@@ -7,6 +7,7 @@ import (
 
 	"github.com/gi8lino/keycloak-warden/internal/command/output"
 	"github.com/gi8lino/keycloak-warden/pkg/client"
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
 // execute attempts a manual ban for each address and retains per-address failures.
@@ -16,6 +17,7 @@ func execute(
 	addresses []string,
 	duration time.Duration,
 	reason string,
+	routing model.ManualRouting,
 ) (batch output.BatchResult, failures []error) {
 	batch = output.BatchResult{
 		Operation: output.OperationBan,
@@ -29,9 +31,10 @@ func execute(
 		}
 
 		record, err := api.Ban(ctx, client.ManualBanRequest{
-			IP:       ip,
-			Duration: duration,
-			Reason:   reason,
+			ManualRouting: routing,
+			IP:            ip,
+			Duration:      duration,
+			Reason:        reason,
 		})
 		if err != nil {
 			failures = append(failures, fmt.Errorf("failed %s: %w", ip, err))

@@ -57,7 +57,11 @@ func writeBatchConfirmation(writer io.Writer, batch BatchResult) error {
 		if !result.Success {
 			continue
 		}
-		if _, err := fmt.Fprintf(writer, "%s %s\n", verb, result.IPAddress); err != nil {
+		confirmation := verb
+		if batch.Operation == OperationUnban && result.Ban != nil && result.Ban.Decision.State == model.DecisionBanned {
+			confirmation = "Partially released"
+		}
+		if _, err := fmt.Fprintf(writer, "%s %s\n", confirmation, result.IPAddress); err != nil {
 			return err
 		}
 	}

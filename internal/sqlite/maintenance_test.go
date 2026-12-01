@@ -52,7 +52,7 @@ func TestPrune(t *testing.T) {
 					Window:    48 * time.Hour,
 				},
 				Actions: detection.Actions{
-					Ban: time.Second,
+					Ban: detection.BanAction{Duration: time.Second},
 				},
 			}).Query(events.Envelope{
 				Version: events.SchemaVersion,
@@ -86,13 +86,13 @@ func TestPrune(t *testing.T) {
 				Window:    48 * time.Hour,
 			},
 			Actions: detection.Actions{
-				Ban: time.Minute,
+				Ban: detection.BanAction{Duration: time.Minute},
 			},
 		}
 		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "state.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, store.Close()) })
-		processor, err := ingestion.New(store, []detection.Rule{rule}, nil, bans.Policy{})
+		processor, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
@@ -124,7 +124,7 @@ func TestPrune(t *testing.T) {
 					Window:    72 * time.Hour,
 				},
 				Actions: detection.Actions{
-					Ban: time.Second,
+					Ban: detection.BanAction{Duration: time.Second},
 				},
 			}).Query(events.Envelope{
 				Version: events.SchemaVersion,

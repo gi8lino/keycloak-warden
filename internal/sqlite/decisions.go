@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"time"
 	"uuid"
 
@@ -47,21 +49,19 @@ func (t *transaction) Decision(ctx context.Context, ip string) (model.Decision, 
 }
 
 // SaveDecision persists a decision, its revision history and destination deliveries.
-// Unchanged revisions can still synchronize destination ownership.
+// Only destinations with changed desired state receive new work.
 func (t *transaction) SaveDecision(
 	ctx context.Context,
-	previous, decision model.Decision,
+	decision model.Decision,
 	sources []model.Source,
 	cause model.ChangeCause,
-	changed bool,
-	targets []string,
+	updates map[string]model.Decision,
 ) error {
-	if changed {
-		t.enforcementChanged = true
+	t.enforcementChanged = true
 
-		if _, err := t.tx.ExecContext(
-			ctx,
-			`
+	if _, err := t.tx.ExecContext(
+		ctx,
+		`
 UPDATE decisions
 SET
     revision = ?,
@@ -69,25 +69,25 @@ SET
     expires = ?
 WHERE ip = ?
 `,
-			decision.Revision,
-			decision.State,
-			decision.ExpiresAt.UnixMilli(),
-			decision.IP,
-		); err != nil {
-			return err
-		}
-		// Record the source snapshot used for this revision.
-		if sources == nil {
-			sources = []model.Source{}
-		}
+		decision.Revision,
+		decision.State,
+		decision.ExpiresAt.UnixMilli(),
+		decision.IP,
+	); err != nil {
+		return err
+	}
+	// Record the source snapshot used for this revision.
+	if sources == nil {
+		sources = []model.Source{}
+	}
 
-		snapshot, err := json.Marshal(sources)
-		if err != nil {
-			return err
-		}
-		if _, err := t.tx.ExecContext(
-			ctx,
-			`
+	snapshot, err := json.Marshal(sources)
+	if err != nil {
+		return err
+	}
+	if _, err := t.tx.ExecContext(
+		ctx,
+		`
 INSERT INTO decision_revisions (
     ip,
     revision,
@@ -107,51 +107,65 @@ VALUES (
     ?
 )
 `,
-			decision.IP,
-			decision.Revision,
-			decision.State,
-			decision.ExpiresAt.UnixMilli(),
-			time.Now().UTC().UnixMilli(),
-			string(snapshot),
-			cause,
-		); err != nil {
-			return err
-		}
-	}
-
-	// A fully acknowledged release no longer owns a destination, whereas an
-	// unacknowledged release must remain queued until accepted externally.
-	if _, err := t.tx.ExecContext(
-		ctx,
-		`
-DELETE FROM deliveries
-WHERE ip = ?
-    AND acknowledged = ?
-    AND ? = 1
-`,
 		decision.IP,
-		previous.Revision,
-		previous.State == model.DecisionUnbanned,
+		decision.Revision,
+		decision.State,
+		decision.ExpiresAt.UnixMilli(),
+		time.Now().UTC().UnixMilli(),
+		string(snapshot),
+		cause,
 	); err != nil {
 		return err
 	}
 
-	for _, name := range targets {
-		if _, err := t.tx.ExecContext(
-			ctx,
-			`
-INSERT INTO deliveries (ip, destination)
-VALUES (?, ?)
-ON CONFLICT (ip, destination) DO NOTHING
-`,
-			decision.IP,
-			name,
-		); err != nil {
+	for _, name := range slices.Sorted(maps.Keys(updates)) {
+		desired := updates[name]
+		if _, err := t.tx.ExecContext(ctx, `
+INSERT INTO deliveries (ip, destination, revision, state, expires)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (ip, destination) DO UPDATE SET
+    revision = excluded.revision,
+    state = excluded.state,
+    expires = excluded.expires,
+    retry_at = 0
+`, desired.IP, name, desired.Revision, desired.State, desired.ExpiresAt.UnixMilli()); err != nil {
+			return err
+		}
+
+		if err := syncDeliveryHistory(ctx, t.tx, name, desired); err != nil {
 			return err
 		}
 	}
 
-	return syncDeliveryHistory(ctx, t.tx, decision)
+	return nil
+}
+
+// DestinationDecisions reads independently persisted desired states for an IP.
+func (t *transaction) DestinationDecisions(ctx context.Context, ip string) (map[string]model.Decision, error) {
+	rows, err := t.tx.QueryContext(ctx, `
+SELECT d.id, q.destination, q.revision, q.state, q.expires
+FROM deliveries q JOIN decisions d USING (ip)
+WHERE q.ip = ?
+`, ip)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() // nolint:errcheck
+
+	result := make(map[string]model.Decision)
+	for rows.Next() {
+		var name string
+		var decision model.Decision
+		var expires int64
+		if err := rows.Scan(&decision.ID, &name, &decision.Revision, &decision.State, &expires); err != nil {
+			return nil, err
+		}
+		decision.IP = ip
+		decision.ExpiresAt = time.UnixMilli(expires).UTC()
+		result[name] = decision
+	}
+
+	return result, rows.Err()
 }
 
 // readDecisionByIP loads the current materialized decision within the transaction.

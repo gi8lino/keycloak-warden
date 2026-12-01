@@ -32,7 +32,7 @@ func TestBanAdmission(t *testing.T) {
 		require.NoError(t, err)
 
 		policy := bans.Policy{Protection: protection}
-		processor, err := ingestion.New(store, []detection.Rule{{
+		processor, err := ingestion.New(store, withTestDestinations([]detection.Rule{{
 			Name: "brute-force",
 			Selector: detection.Selector{
 				Kind:   events.KindUser,
@@ -44,9 +44,9 @@ func TestBanAdmission(t *testing.T) {
 				Window:    time.Minute,
 			},
 			Actions: detection.Actions{
-				Ban: time.Hour,
+				Ban: detection.BanAction{Duration: time.Hour},
 			},
-		}}, []string{"edge"}, policy)
+		}}, []string{"edge"}), policy)
 		require.NoError(t, err)
 
 		now := time.Now().UTC()
@@ -57,7 +57,7 @@ func TestBanAdmission(t *testing.T) {
 		assert.Equal(t, ingestion.OutcomeProtected, result.Outcome)
 		assert.Nil(t, result.Decision)
 
-		admin, err := bans.NewAdminService(store, []string{"edge"}, policy)
+		admin, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), policy)
 		require.NoError(t, err)
 
 		_, err = admin.BanManual(ctx, bans.ManualBanRequest{
@@ -84,7 +84,7 @@ func TestBanAdmission(t *testing.T) {
 		store, _ := openStore(t, filepath.Join(t.TempDir(), "observed.db"))
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		policy := bans.Policy{ObserveOnly: true}
-		processor, err := ingestion.New(store, []detection.Rule{{
+		processor, err := ingestion.New(store, withTestDestinations([]detection.Rule{{
 			Name: "brute-force",
 			Selector: detection.Selector{
 				Kind:   events.KindUser,
@@ -96,9 +96,9 @@ func TestBanAdmission(t *testing.T) {
 				Window:    time.Minute,
 			},
 			Actions: detection.Actions{
-				Ban: time.Hour,
+				Ban: detection.BanAction{Duration: time.Hour},
 			},
-		}}, nil, policy)
+		}}, []string{"edge"}), policy)
 		require.NoError(t, err)
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
@@ -128,7 +128,7 @@ func TestBanAdmission(t *testing.T) {
 		assert.Equal(t, 2, incidents.Items[0].Count)
 		assert.Equal(t, 2, incidents.Items[0].Threshold)
 
-		admin, err := bans.NewAdminService(store, nil, policy)
+		admin, err := bans.NewAdminService(store, model.DestinationCatalog{}, policy)
 		require.NoError(t, err)
 
 		_, err = admin.BanManual(ctx, bans.ManualBanRequest{
@@ -164,7 +164,7 @@ func TestExplicitDeliveryRetry(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "retry.db")
 		store, _ := openStore(t, path, "edge")
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		record, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(time.Hour), "investigation", now, []string{"edge"})
+		record, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(time.Hour), "investigation", now, []string{"edge"}, nil)
 		require.NoError(t, err)
 
 		job, err := store.Next(ctx, now)
@@ -172,7 +172,7 @@ func TestExplicitDeliveryRetry(t *testing.T) {
 		require.NotNil(t, job)
 		require.NoError(t, store.Finish(ctx, *job, nil, 1, now, 0))
 
-		released, err := bans.ReleaseAllSources(ctx, store, record.Decision.ID, now, []string{"edge"})
+		released, err := bans.ReleaseSources(ctx, store, record.Decision.ID, now, nil, nil)
 		require.NoError(t, err)
 
 		job, err = store.Next(ctx, now)
@@ -249,7 +249,7 @@ func TestExplicitDeliveryRetry(t *testing.T) {
 		store, _ := openStore(t, filepath.Join(t.TempDir(), "expired.db"), "edge")
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		now := time.Now().UTC()
-		record, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(time.Second), "test", now, []string{"edge"})
+		record, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(time.Second), "test", now, []string{"edge"}, nil)
 		require.NoError(t, err)
 
 		job, err := store.Next(ctx, now)

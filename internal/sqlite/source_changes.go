@@ -18,6 +18,7 @@ func readSourceChanges(ctx context.Context, tx *sql.Tx, ip string) ([]model.Sour
 SELECT
     id,
     kind,
+    destination,
     action,
     expires,
     reason,
@@ -42,6 +43,7 @@ LIMIT ?
 		if err := rows.Scan(
 			&entry.ID,
 			&entry.Kind,
+			&entry.Destination,
 			&entry.Action,
 			&expires,
 			&entry.Reason,

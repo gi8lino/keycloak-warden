@@ -63,7 +63,8 @@ FROM delivery_history AS h
 LEFT JOIN delivery_attempts AS a ON a.ip = h.ip
     AND a.revision = h.revision
     AND a.destination = h.destination
-JOIN decisions AS d ON d.ip = h.ip
+JOIN deliveries AS d ON d.ip = h.ip
+    AND d.destination = h.destination
     AND d.revision = h.revision
 WHERE h.destination = ?
     AND h.status IN ('retrying', 'exhausted')

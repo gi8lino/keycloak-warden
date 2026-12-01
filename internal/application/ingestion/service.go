@@ -4,6 +4,7 @@ package ingestion
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -38,8 +39,6 @@ type Service struct {
 	repository Repository
 	// rules contains the validated detection policies.
 	rules []detection.Rule
-	// targets identifies the configured destinations for new decisions.
-	targets []string
 	// policy controls enforcement admission.
 	policy bans.Policy
 }
@@ -48,7 +47,6 @@ type Service struct {
 func New(
 	repository Repository,
 	rules []detection.Rule,
-	targets []string,
 	policy bans.Policy,
 ) (*Service, error) {
 	if repository == nil {
@@ -66,6 +64,7 @@ func New(
 		rules[i].Selector.Operations = slices.Clone(rules[i].Selector.Operations)
 		rules[i].Selector.Resources = slices.Clone(rules[i].Selector.Resources)
 		rules[i].Actions.Notify = slices.Clone(rules[i].Actions.Notify)
+		rules[i].Actions.Ban.Destinations = slices.Clone(rules[i].Actions.Ban.Destinations)
 	}
 
 	slices.SortFunc(rules, func(a, b detection.Rule) int { return strings.Compare(a.Name, b.Name) })
@@ -73,7 +72,6 @@ func New(
 	return &Service{
 		repository: repository,
 		rules:      rules,
-		targets:    slices.Clone(targets),
 		policy:     policy,
 	}, nil
 }
@@ -104,7 +102,7 @@ func (s *Service) Process(
 		}
 
 		// Exclude the whole ban rule; independent monitoring rules can still match.
-		if rule.Actions.Ban > 0 && protected {
+		if rule.Actions.Ban.Duration > 0 && protected {
 			excluded = true
 			continue
 		}
@@ -178,52 +176,64 @@ func (s *Service) processMatches(
 	}
 
 	var longest time.Duration
+	requested := make(map[string]time.Duration)
 	notificationDestinations := make(map[string][]string)
 	for _, rule := range rules {
 		query := rule.Query(event, now)
-
-		count, err := tx.CountMatches(ctx, query)
-		if err != nil {
-			return Result{}, err
+		scopes := rule.Actions.Ban.Destinations
+		if len(scopes) == 0 {
+			scopes = []string{""}
 		}
-
-		result.Evaluations = append(result.Evaluations, detection.Evaluation{
-			Rule:      rule.Name,
-			Count:     count,
-			Threshold: rule.Aggregation.Threshold,
-		})
-
-		if !rule.Triggered(count) {
+		var count, crossingCount int
+		var crossed, triggered bool
+		var qualified []string
+		for _, destination := range scopes {
+			query.Destination = destination
+			n, err := tx.CountMatches(ctx, query)
+			if err != nil {
+				return Result{}, err
+			}
+			count = max(count, n)
+			if !rule.Triggered(n) {
+				continue
+			}
+			triggered = true
+			crossing, err := detection.Crossed(ctx, tx, rule, query, event.ID)
+			if err != nil {
+				return Result{}, err
+			}
+			if crossing {
+				crossed = true
+				crossingCount = max(crossingCount, n)
+			}
+			if destination != "" {
+				qualified = append(qualified, destination)
+				requested[destination] = max(requested[destination], rule.Actions.Ban.Duration)
+				longest = max(longest, rule.Actions.Ban.Duration)
+			}
+		}
+		result.Evaluations = append(result.Evaluations, detection.Evaluation{Rule: rule.Name, Count: count, Threshold: rule.Aggregation.Threshold})
+		if !triggered {
 			continue
 		}
-
 		if result.Outcome == OutcomeBelowThreshold {
 			result.Outcome = OutcomeThresholdMet
 		}
-
-		crossing, err := detection.Crossed(ctx, tx, rule, query, event.ID)
-		if err != nil {
-			return Result{}, err
-		}
-
-		if crossing {
+		if crossed {
 			result.Outcome = OutcomeIncident
-			result.Incidents = append(result.Incidents, newIncident(rule, event, now, count, s.policy.ObserveOnly))
-
+			incident := newIncident(rule, event, now, crossingCount, s.policy.ObserveOnly)
+			incident.BanDestinations = qualified
+			result.Incidents = append(result.Incidents, incident)
 			if len(rule.Actions.Notify) > 0 {
 				notificationDestinations[rule.Name] = rule.Actions.Notify
 			}
 		}
 
-		// Already-triggered rules may renew bans even without a new threshold crossing.
-		if rule.Actions.Ban > longest {
-			longest = rule.Actions.Ban
-		}
 	}
 
 	var effective *model.Decision
 	if longest > 0 {
-		result, effective, err = s.applyBan(ctx, tx, result, now, longest)
+		result, effective, err = s.applyBan(ctx, tx, result, now, requested)
 		if err != nil {
 			return Result{}, err
 		}
@@ -233,7 +243,11 @@ func (s *Service) processMatches(
 		incident := &result.Incidents[i]
 		// Only ban incidents carry the longest requested expiry and resulting decision reference.
 		if incident.BanUntil != nil && longest > 0 {
-			expiry := now.Add(longest).UTC()
+			var duration time.Duration
+			for _, destination := range incident.BanDestinations {
+				duration = max(duration, requested[destination])
+			}
+			expiry := now.Add(duration).UTC()
 			incident.EffectiveBanUntil = &expiry
 
 			if effective != nil {
@@ -259,14 +273,27 @@ func (s *Service) applyBan(
 	tx Transaction,
 	result Result,
 	now time.Time,
-	duration time.Duration,
+	requested map[string]time.Duration,
 ) (Result, *model.Decision, error) {
 	if s.policy.ObserveOnly {
 		result.Outcome = OutcomeObserved
 		return result, nil, nil
 	}
 
-	decision, changed, err := bans.ApplyAutomaticBan(ctx, tx, result.IP, now.Add(duration), now, s.targets)
+	if len(requested) == 0 {
+		return Result{}, nil, bans.ErrNoDestinations
+	}
+	for _, destination := range slices.Sorted(maps.Keys(requested)) {
+		if err := bans.ExtendSource(ctx, tx, result.IP, model.Source{
+			Kind:        model.SourceAutomatic,
+			Destination: destination,
+			ExpiresAt:   now.Add(requested[destination]),
+		}); err != nil {
+			return Result{}, nil, err
+		}
+	}
+
+	decision, changed, err := bans.ReconcileDecisionWithCause(ctx, tx, result.IP, now, model.ChangeAutomatic)
 	if err != nil {
 		return Result{}, nil, err
 	}
@@ -315,12 +342,13 @@ func newIncident(
 		At:            now,
 		Count:         count,
 		Threshold:     rule.Aggregation.Threshold,
-		ObserveOnly:   observeOnly && rule.Actions.Ban > 0,
+		ObserveOnly:   observeOnly && rule.Actions.Ban.Duration > 0,
 	}
 
-	if rule.Actions.Ban > 0 {
-		expiry := now.Add(rule.Actions.Ban).UTC()
+	if rule.Actions.Ban.Duration > 0 {
+		expiry := now.Add(rule.Actions.Ban.Duration).UTC()
 		incident.BanUntil = &expiry
+		incident.BanDestinations = slices.Clone(rule.Actions.Ban.Destinations)
 	}
 
 	return incident

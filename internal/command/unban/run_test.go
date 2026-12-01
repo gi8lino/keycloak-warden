@@ -3,6 +3,7 @@ package unban
 import (
 	"bytes"
 	"errors"
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -35,7 +36,7 @@ func TestRun(t *testing.T) {
 				assert.Equal(t, "/bans", r.URL.Path)
 
 				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000010","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"automatic"}],"deliveries":[]},{"decision":{"id":"018f1234-5678-7000-8000-000000000020","ipAddress":"203.0.113.20","state":"banned"},"sources":[{"kind":"manual"}],"deliveries":[]}]`))
-			case http.MethodDelete:
+			case http.MethodPost:
 				deletedMu.Lock()
 				deleted = append(deleted, r.URL.Path)
 				deletedMu.Unlock()
@@ -52,6 +53,7 @@ func TestRun(t *testing.T) {
 			server.URL,
 			"admin-secret",
 			[]string{"203.0.113.10", "203.0.113.20"},
+			model.ManualRouting{},
 			output.NewStructured(yamlFormat(), &buf),
 		)
 
@@ -59,7 +61,7 @@ func TestRun(t *testing.T) {
 
 		deletedMu.Lock()
 
-		assert.Equal(t, []string{"/bans/018f1234-5678-7000-8000-000000000010", "/bans/018f1234-5678-7000-8000-000000000020"}, deleted)
+		assert.Equal(t, []string{"/bans/018f1234-5678-7000-8000-000000000010/release", "/bans/018f1234-5678-7000-8000-000000000020/release"}, deleted)
 
 		deletedMu.Unlock()
 
@@ -86,12 +88,12 @@ func TestRun(t *testing.T) {
 			case http.MethodGet:
 				gets.Add(1)
 				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000010","ipAddress":"203.0.113.10"}},{"decision":{"id":"018f1234-5678-7000-8000-000000000020","ipAddress":"203.0.113.20"}}]`))
-			case http.MethodDelete:
+			case http.MethodPost:
 				deletedMu.Lock()
 				deleted = append(deleted, r.URL.Path)
 				deletedMu.Unlock()
 
-				if r.URL.Path == "/bans/018f1234-5678-7000-8000-000000000010" {
+				if r.URL.Path == "/bans/018f1234-5678-7000-8000-000000000010/release" {
 					w.WriteHeader(http.StatusServiceUnavailable)
 					_, _ = w.Write([]byte("provider unavailable"))
 					return
@@ -110,6 +112,7 @@ func TestRun(t *testing.T) {
 			server.URL,
 			"admin-secret",
 			[]string{"203.0.113.10", "203.0.113.20"},
+			model.ManualRouting{},
 			output.NewStructured(yamlFormat(), &buf),
 		)
 
@@ -118,7 +121,7 @@ func TestRun(t *testing.T) {
 
 		deletedMu.Lock()
 
-		assert.Equal(t, []string{"/bans/018f1234-5678-7000-8000-000000000010", "/bans/018f1234-5678-7000-8000-000000000020"}, deleted)
+		assert.Equal(t, []string{"/bans/018f1234-5678-7000-8000-000000000010/release", "/bans/018f1234-5678-7000-8000-000000000020/release"}, deleted)
 
 		deletedMu.Unlock()
 
@@ -142,7 +145,7 @@ func TestRun(t *testing.T) {
 			switch r.Method {
 			case http.MethodGet:
 				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000020","ipAddress":"203.0.113.20"}}]`))
-			case http.MethodDelete:
+			case http.MethodPost:
 				deletes.Add(1)
 				_, _ = w.Write([]byte(`{"decision":{"state":"unbanned"},"sources":[],"deliveries":[]}`))
 			default:
@@ -157,6 +160,7 @@ func TestRun(t *testing.T) {
 			server.URL,
 			"admin-secret",
 			[]string{"203.0.113.10", "203.0.113.20"},
+			model.ManualRouting{},
 			output.NewStructured(yamlFormat(), &buf),
 		)
 
@@ -188,7 +192,7 @@ func TestRunFailures(t *testing.T) {
 		t.Parallel()
 
 		encoded := false
-		err := run(t.Context(), "http://127.0.0.1:8080", "", []string{"203.0.113.10"}, func(any) error {
+		err := run(t.Context(), "http://127.0.0.1:8080", "", []string{"203.0.113.10"}, model.ManualRouting{}, func(any) error {
 			encoded = true
 
 			return nil
@@ -207,7 +211,7 @@ func TestRunFailures(t *testing.T) {
 		defer server.Close()
 
 		encoded := false
-		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, func(any) error {
+		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, model.ManualRouting{}, func(any) error {
 			encoded = true
 
 			return nil
@@ -232,7 +236,7 @@ func TestRunFailures(t *testing.T) {
 		defer server.Close()
 
 		encodeErr := errors.New("cannot write output")
-		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, func(value any) error {
+		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, model.ManualRouting{}, func(value any) error {
 			batch, ok := value.(output.BatchResult)
 			require.True(t, ok)
 			assert.Equal(t, 1, batch.Succeeded)
@@ -252,7 +256,7 @@ func TestRunFailures(t *testing.T) {
 		defer server.Close()
 
 		encodeErr := errors.New("cannot write output")
-		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, func(value any) error {
+		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, model.ManualRouting{}, func(value any) error {
 			batch, ok := value.(output.BatchResult)
 			require.True(t, ok)
 			assert.Equal(t, 1, batch.Failed)

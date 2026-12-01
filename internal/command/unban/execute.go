@@ -16,6 +16,7 @@ func execute(
 	api *client.Client,
 	addresses []string,
 	ids map[string]string,
+	routing model.ManualRouting,
 ) (batch output.BatchResult, failures []error) {
 	batch = output.BatchResult{
 		Operation: output.OperationUnban,
@@ -39,7 +40,7 @@ func execute(
 			continue
 		}
 
-		record, err := api.Unban(ctx, id)
+		record, err := api.Unban(ctx, id, routing)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("failed %s: %w", ip, err))
 			batch.Failed++

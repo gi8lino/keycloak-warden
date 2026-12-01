@@ -6,7 +6,7 @@ A successful administrative request confirms that the desired state was committe
 
 ## Ban sources and decisions
 
-A ban source represents a reason to block an address. Warden maintains independent manual and automatic sources for each IP. A decision represents the effective state of that address and has a stable UUIDv7 identifier and an incrementing revision.
+A ban source represents a reason to block an address. Warden maintains independent manual and automatic sources for each IP and destination. A decision represents the effective state of that address and has a stable UUIDv7 identifier and an incrementing revision.
 
 | Active sources | Desired state                           |
 | -------------- | --------------------------------------- |
@@ -14,7 +14,7 @@ A ban source represents a reason to block an address. Warden maintains independe
 | One            | `banned` until that source expires      |
 | Multiple       | `banned` until the latest active expiry |
 
-Extending a source never shortens its existing expiry. A decision revision changes only when its effective state or expiry changes. A source edit that does not affect the decision is recorded separately and does not create a new enforcement revision.
+Extending a source never shortens its existing expiry. The IP-wide revision advances when any destination state or expiry changes. Each changed destination adopts the new revision; unchanged destinations retain their desired revision and retry state. A source edit that does not affect the decision is recorded separately and does not create a new enforcement revision.
 
 ## Reconciliation workflows
 
@@ -24,7 +24,7 @@ Manual bans, automatic bans, explicit releases and source expiration all converg
 flowchart TD
     M[Manual ban] --> MS[Extend manual source]
     A[Automatic ban] --> AS[Extend automatic source]
-    R[Manual release] --> RS[Remove all sources and reset ban counting]
+    R[Manual release] --> RS[Remove selected sources and reset scoped ban counting]
     E[Source expiration] --> ES[Remove elapsed sources]
     MS --> C[ReconcileDecisionWithCause]
     AS --> C
@@ -51,7 +51,7 @@ The source mutation, effective decision, revision journal and delivery synchroni
 
 `POST /events` receives an authenticated event from Snitch. The ingestion service normalizes the event, selects matching detection rules and excludes protected addresses from ban rules.
 
-Within an observation transaction, Warden deduplicates the event and counts matching observations in each rule's configured window. When a rule meets its threshold, its configured ban duration becomes eligible. If several rules qualify, the longest requested duration is used.
+Within an observation transaction, Warden deduplicates the event and counts matching observations in each rule's configured window. When a rule meets its threshold, its configured ban duration becomes eligible. If several rules qualify, the longest requested duration is used independently for each selected destination.
 
 `ApplyAutomaticBan` extends the automatic source and reconciles the decision within the same observation transaction. Incidents and their notification jobs are also persisted atomically. A threshold crossing creates an incident; later qualifying events may extend the ban without creating another incident.
 
@@ -59,9 +59,9 @@ Observe-only mode records hypothetical automatic bans and incidents without crea
 
 ### Manual release
 
-`DELETE /bans/{id}` validates the decision identifier and calls `AdminService.Release`. `ReleaseAllSources` opens a transaction and retrieves the active decision.
+`POST /bans/{id}/release` validates the decision identifier and calls `AdminService.Release`. `ReleaseSources` opens a transaction and retrieves the active decision.
 
-The transaction removes both manual and automatic sources, advances the observation generation to reset ban counting, and reconciles the decision with the release change cause. Existing event identities remain available for replay protection.
+The transaction removes both manual and automatic sources for selected destinations, advances the observation generation, records destination-specific counting cutoffs, and reconciles the decision with the release change cause. Omitted targets clear all sources and establish an IP-wide counting cutoff. Other destinations retain their original sources and count history. Existing event identities remain available for replay protection.
 
 With no active sources remaining, the effective state becomes `unbanned`. The release is recorded as a new revision and queued for enforcement. A released decision retains its stable identity and historical information.
 
@@ -69,14 +69,14 @@ With no active sources remaining, the effective state becomes `unbanned`. The re
 
 The enforcement worker calls `ExpiryService.Expire` before processing pending deliveries. `ExpireSources` removes elapsed sources and reconciles the affected decisions in a transaction.
 
-An IP remains banned while another source is active. Expiration of the final active source creates an `unbanned` revision, which is delivered through the same enforcement workflow as a manual release.
+A destination remains banned while another source for that destination is active. Expiration of its final source creates an `unbanned` revision for that destination alone. The IP-wide decision remains banned while any destination is banned.
 
 ```mermaid
 flowchart TD
     A[Source expiry deadline reached] --> B[Delete expired sources]
-    B --> C[Reconcile remaining sources]
-    C --> D{Any active source?}
-    D -->|Yes| E[Remain banned until latest active expiry]
+    B --> C[Reconcile each destination’s remaining sources]
+    C --> D{Any active source for destination?}
+    D -->|Yes| E[Remain banned until latest destination expiry]
     D -->|No| F[Set state to unbanned]
     E --> G[Persist any effective revision change]
     F --> G
@@ -209,7 +209,7 @@ For example, one destination might progress through these states:
 
 A newer desired revision than the acknowledged revision means an enforcement obligation remains. An exhausted release may leave an IP blocked externally even though Warden's desired state is `unbanned`.
 
-Incident notifications use a separate delivery queue and worker. They deliver immutable incident payloads, not ban decisions, and do not change enforcement acknowledgements. Manual bans and releases do not create incident notifications.
+Incident notifications use a separate delivery queue and worker. They deliver immutable incident payloads, not ban decisions, and do not change enforcement acknowledgements. Manual bans and releases optionally enqueue immutable administrative notifications in their own transaction, using `manual.notify` or the explicit operation selection. These are not synthetic incidents; automatic expiry does not send occurrence notifications.
 
 ## Further reading
 

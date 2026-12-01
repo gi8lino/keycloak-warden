@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -64,6 +65,7 @@ func TestRun(t *testing.T) {
 			[]string{"203.0.113.10", "203.0.113.20"},
 			time.Hour,
 			"incident response",
+			model.ManualRouting{},
 			output.NewStructured(yamlFormat(), &buf),
 		)
 
@@ -124,6 +126,7 @@ func TestRun(t *testing.T) {
 			[]string{"203.0.113.10", "203.0.113.20", "203.0.113.30"},
 			time.Hour,
 			"incident response",
+			model.ManualRouting{},
 			output.NewStructured(yamlFormat(), &buf),
 		)
 
@@ -163,7 +166,7 @@ func TestRunFailures(t *testing.T) {
 		t.Parallel()
 
 		encoded := false
-		err := run(t.Context(), "http://127.0.0.1:8080", "", []string{"203.0.113.10"}, time.Hour, "reason", func(any) error {
+		err := run(t.Context(), "http://127.0.0.1:8080", "", []string{"203.0.113.10"}, time.Hour, "reason", model.ManualRouting{}, func(any) error {
 			encoded = true
 
 			return nil
@@ -182,7 +185,7 @@ func TestRunFailures(t *testing.T) {
 		defer server.Close()
 
 		encodeErr := errors.New("output unavailable")
-		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, time.Hour, "reason", func(value any) error {
+		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, time.Hour, "reason", model.ManualRouting{}, func(value any) error {
 			batch, ok := value.(output.BatchResult)
 			require.True(t, ok)
 			assert.Equal(t, 1, batch.Succeeded)
@@ -202,7 +205,7 @@ func TestRunFailures(t *testing.T) {
 		defer server.Close()
 
 		encodeErr := errors.New("output unavailable")
-		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, time.Hour, "reason", func(value any) error {
+		err := run(t.Context(), server.URL, "admin", []string{"203.0.113.10"}, time.Hour, "reason", model.ManualRouting{}, func(value any) error {
 			batch, ok := value.(output.BatchResult)
 			require.True(t, ok)
 			assert.Equal(t, 1, batch.Failed)
@@ -221,7 +224,7 @@ func TestRunFailures(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		var batch output.BatchResult
-		err := run(ctx, "http://127.0.0.1:8080", "admin", []string{"203.0.113.10"}, time.Hour, "reason", func(value any) error {
+		err := run(ctx, "http://127.0.0.1:8080", "admin", []string{"203.0.113.10"}, time.Hour, "reason", model.ManualRouting{}, func(value any) error {
 			batch = value.(output.BatchResult)
 
 			return nil

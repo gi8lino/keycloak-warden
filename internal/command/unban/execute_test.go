@@ -25,7 +25,7 @@ func TestExecute(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		batch, failures := execute(ctx, client, []string{"203.0.113.10"}, map[string]string{"203.0.113.10": "018f1234-5678-7000-8000-000000000001"})
+		batch, failures := execute(ctx, client, []string{"203.0.113.10"}, map[string]string{"203.0.113.10": "018f1234-5678-7000-8000-000000000001"}, model.ManualRouting{})
 
 		assert.Equal(t, output.OperationUnban, batch.Operation)
 		assert.Empty(t, batch.Results)

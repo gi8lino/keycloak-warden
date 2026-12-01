@@ -25,7 +25,7 @@ func TestTransactObservation(t *testing.T) {
 	t.Run("duplicates and nonmatching events never reach threshold", func(t *testing.T) {
 		t.Parallel()
 
-		store, processor := openStore(t, filepath.Join(t.TempDir(), "test.db"))
+		store, processor := openStore(t, filepath.Join(t.TempDir(), "test.db"), "edge")
 		defer store.Close() // nolint:errcheck
 
 		now := time.Now()
@@ -62,7 +62,7 @@ func TestTransactObservation(t *testing.T) {
 	t.Run("concurrent replays count once", func(t *testing.T) {
 		t.Parallel()
 
-		store, processor := openStore(t, filepath.Join(t.TempDir(), "test.db"))
+		store, processor := openStore(t, filepath.Join(t.TempDir(), "test.db"), "edge")
 		defer store.Close() // nolint:errcheck
 
 		var wg sync.WaitGroup
@@ -81,6 +81,7 @@ func TestTransactObservation(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NotNil(t, decision)
+		assert.Equal(t, model.DecisionBanned, decision.State)
 	})
 }
 
@@ -121,7 +122,7 @@ func TestTransactionLifecycle(t *testing.T) {
 			}
 
 			return tx.PutSource(ctx, ip, model.Source{
-				Kind:      model.SourceAutomatic,
+				Destination: "edge", Kind: model.SourceAutomatic,
 				ExpiresAt: now.Add(time.Hour),
 			})
 		})
@@ -146,7 +147,7 @@ func TestTransactionLifecycle(t *testing.T) {
 					Window:    time.Minute,
 				},
 				Actions: detection.Actions{
-					Ban: time.Second,
+					Ban: detection.BanAction{Duration: time.Second},
 				},
 			}).Query(event, now))
 			if err != nil {
@@ -182,7 +183,7 @@ func TestTransactionLifecycle(t *testing.T) {
 				return err
 			}
 			if err := tx.PutSource(ctx, ip, model.Source{
-				Kind:      model.SourceManual,
+				Destination: "edge", Kind: model.SourceManual,
 				ExpiresAt: now.Add(time.Hour),
 				Reason:    "investigation",
 			}); err != nil {

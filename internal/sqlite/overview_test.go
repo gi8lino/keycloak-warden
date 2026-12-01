@@ -27,7 +27,7 @@ func TestRevisionJournal(t *testing.T) {
 		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
-		service, err := bans.NewAdminService(store, []string{"webhook.receiver"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"webhook.receiver"}), bans.Policy{})
 		require.NoError(t, err)
 
 		viewer, err := overview.NewService(store)
@@ -41,7 +41,7 @@ func TestRevisionJournal(t *testing.T) {
 		}, now)
 		require.NoError(t, err)
 
-		released, err := service.Release(t.Context(), ban.Decision.ID, now.Add(time.Minute))
+		released, err := service.Release(t.Context(), ban.Decision.ID, model.ManualRouting{}, now.Add(time.Minute))
 		require.NoError(t, err)
 		assert.Equal(t, model.DecisionUnbanned, released.Decision.State)
 
@@ -65,7 +65,7 @@ func TestRevisionJournal(t *testing.T) {
 		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "history.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		viewer, err := overview.NewService(store)
@@ -103,7 +103,7 @@ func TestDeliveryOverview(t *testing.T) {
 		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "deliveries.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
-		service, err := bans.NewAdminService(store, []string{"webhook.receiver"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"webhook.receiver"}), bans.Policy{})
 		require.NoError(t, err)
 
 		viewer, err := overview.NewService(store)
@@ -117,7 +117,7 @@ func TestDeliveryOverview(t *testing.T) {
 		}, now)
 		require.NoError(t, err)
 
-		_, err = service.Release(t.Context(), ban.Decision.ID, now.Add(time.Second))
+		_, err = service.Release(t.Context(), ban.Decision.ID, model.ManualRouting{}, now.Add(time.Second))
 		require.NoError(t, err)
 
 		job, err := store.Next(t.Context(), now.Add(time.Second))
@@ -145,7 +145,7 @@ func TestDeliveryOverview(t *testing.T) {
 		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "deliveries.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		viewer, err := overview.NewService(store)
@@ -189,12 +189,12 @@ func TestRevisionJournalAtomicity(t *testing.T) {
 
 		err = store.TransactDecision(t.Context(), func(tx bans.MutationTransaction) error {
 			if err := bans.ExtendSource(t.Context(), tx, "203.0.113.50", model.Source{
-				Kind: model.SourceManual, Reason: "rolled back", ExpiresAt: now.Add(time.Hour),
+				Destination: "edge", Kind: model.SourceManual, Reason: "rolled back", ExpiresAt: now.Add(time.Hour),
 			}); err != nil {
 				return err
 			}
 
-			_, _, err := bans.ReconcileDecisionWithCause(t.Context(), tx, "203.0.113.50", now, []string{"edge"}, model.ChangeCause("invalid"))
+			_, _, err := bans.ReconcileDecisionWithCause(t.Context(), tx, "203.0.113.50", now, model.ChangeCause("invalid"))
 
 			return err
 		})
@@ -220,7 +220,7 @@ func TestRevisionJournalPagination(t *testing.T) {
 		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "pagination.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		viewer, err := overview.NewService(store)
@@ -261,7 +261,7 @@ func TestSourceChangeJournal(t *testing.T) {
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 
-		service, err := bans.NewAdminService(store, []string{"webhook.receiver"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"webhook.receiver"}), bans.Policy{})
 		require.NoError(t, err)
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
@@ -288,7 +288,7 @@ func TestSourceChangeJournal(t *testing.T) {
 		assert.Equal(t, "first", updated.SourceChanges[1].Reason)
 		assert.Greater(t, updated.SourceChanges[0].ID, updated.SourceChanges[1].ID)
 
-		released, err := service.Release(t.Context(), created.Decision.ID, now.Add(time.Minute))
+		released, err := service.Release(t.Context(), created.Decision.ID, model.ManualRouting{}, now.Add(time.Minute))
 		require.NoError(t, err)
 		require.Len(t, released.SourceChanges, 3)
 		assert.Equal(t, "removed", released.SourceChanges[0].Action)
@@ -301,7 +301,7 @@ func TestSourceChangeJournal(t *testing.T) {
 		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "source-rollback.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		now := time.Now().UTC()
@@ -314,7 +314,7 @@ func TestSourceChangeJournal(t *testing.T) {
 
 		err = store.TransactDecision(t.Context(), func(tx bans.MutationTransaction) error {
 			if err := tx.PutSource(t.Context(), "203.0.113.120", model.Source{
-				Kind: model.SourceManual, ExpiresAt: now.Add(time.Hour), Reason: "rolled back",
+				Destination: "edge", Kind: model.SourceManual, ExpiresAt: now.Add(time.Hour), Reason: "rolled back",
 			}); err != nil {
 				return err
 			}
@@ -345,7 +345,7 @@ func TestCurrentDeliveriesNotLimitedByHistoryPage(t *testing.T) {
 		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "current-deliveries.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
-		service, err := bans.NewAdminService(store, targets, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog(targets), bans.Policy{})
 		require.NoError(t, err)
 
 		ban, err := service.BanManual(t.Context(), bans.ManualBanRequest{
@@ -374,7 +374,7 @@ func TestRevisionJournalStablePagination(t *testing.T) {
 		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "pinned-revisions.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		viewer, err := overview.NewService(store)

@@ -62,10 +62,18 @@ type Aggregation struct {
 
 // Actions defines optional effects beyond incident recording.
 type Actions struct {
-	// Ban is the requested block duration; zero disables enforcement.
-	Ban time.Duration `yaml:"ban"`
+	// Ban defines the requested block and its destinations.
+	Ban BanAction `yaml:"ban"`
 	// Notify identifies incident notification destinations by configured webhook name.
 	Notify []string `yaml:"notify"`
+}
+
+// BanAction describes an optional destination-scoped automatic ban.
+type BanAction struct {
+	// Duration is the requested expiry extension; zero disables enforcement.
+	Duration time.Duration `yaml:"duration"`
+	// Destinations lists the named enforcement targets for this rule.
+	Destinations []string `yaml:"destinations"`
 }
 
 // MaxWindow bounds counting windows and observation retention.
@@ -85,7 +93,7 @@ func (r Rule) Validate() error {
 		return errors.New("window must be at least one second in whole milliseconds and at most 30 days")
 	}
 
-	if r.Actions.Ban != 0 && (!validDuration(r.Actions.Ban) || r.Actions.Ban > bans.MaxDuration) {
+	if r.Actions.Ban.Duration != 0 && (!validDuration(r.Actions.Ban.Duration) || r.Actions.Ban.Duration > bans.MaxDuration) {
 		return errors.New("ban must be at least one second in whole milliseconds and at most 30 days")
 	}
 
@@ -216,7 +224,10 @@ func (r Selector) hasValidSelectors() bool {
 
 // validateBan ensures a ban rule identifies an unambiguous IP address.
 func (r Rule) validateBan() error {
-	if r.Actions.Ban == 0 {
+	if r.Actions.Ban.Duration == 0 {
+		if len(r.Actions.Ban.Destinations) != 0 {
+			return errors.New("ban destinations require a positive duration")
+		}
 		return nil
 	}
 
@@ -335,6 +346,8 @@ type MatchQuery struct {
 	EligibleOnly bool
 	// CurrentGeneration restricts counting to the current ban generation.
 	CurrentGeneration bool
+	// Destination scopes ban counting to the target’s last manual release.
+	Destination string
 	// ExcludeEventID omits the triggering event when evaluating a threshold crossing.
 	ExcludeEventID string
 }
@@ -356,8 +369,8 @@ func (r Rule) Query(event events.Envelope, now time.Time) MatchQuery {
 		Distinct:          r.Aggregation.Distinct,
 		Since:             now.Add(-r.Aggregation.Window),
 		Through:           now,
-		EligibleOnly:      r.Actions.Ban > 0,
-		CurrentGeneration: r.Actions.Ban > 0,
+		EligibleOnly:      r.Actions.Ban.Duration > 0,
+		CurrentGeneration: r.Actions.Ban.Duration > 0,
 	}
 }
 
@@ -382,7 +395,7 @@ func (rules Rules) Validate() error { return ValidateRules(rules.Ordered()) }
 // RequiresEnforcement reports whether any rule requests automatic bans.
 func (rules Rules) RequiresEnforcement() bool {
 	for _, rule := range rules {
-		if rule.Actions.Ban > 0 {
+		if rule.Actions.Ban.Duration > 0 {
 			return true
 		}
 	}

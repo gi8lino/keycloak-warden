@@ -40,9 +40,7 @@ func TestBuiltinCatalog(t *testing.T) {
 			assert.Equal(t, name, rule.Name)
 			assert.NoError(t, rule.Validate())
 			assert.Empty(t, rule.Actions.Notify, name)
-			if name != "builtin.brute-force" {
-				assert.Zero(t, rule.Actions.Ban, name)
-			}
+			assert.Zero(t, rule.Actions.Ban.Duration, name)
 		}
 	})
 
@@ -56,7 +54,7 @@ func TestBuiltinCatalog(t *testing.T) {
 		assert.Equal(t, detection.GroupIP, rule.Aggregation.GroupBy)
 		assert.Equal(t, 5, rule.Aggregation.Threshold)
 		assert.Equal(t, time.Minute, rule.Aggregation.Window)
-		assert.Equal(t, 15*time.Minute, rule.Actions.Ban)
+		assert.Zero(t, rule.Actions.Ban.Duration)
 	})
 
 	t.Run("loads independent rule instances", func(t *testing.T) {

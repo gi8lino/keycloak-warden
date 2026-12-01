@@ -25,7 +25,7 @@ func queueIncident(t *testing.T, store *Store, now time.Time) notifications.Job 
 
 	rule := ipRule(t, "audit", 1, 0)
 	rule.Actions.Notify = []string{"audit"}
-	service, err := ingestion.New(store, []detection.Rule{rule}, nil, bans.Policy{})
+	service, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"edge"}), bans.Policy{})
 	require.NoError(t, err)
 
 	_, err = service.Process(ctx, namedLogin(t, "one", "hq", "user", "203.0.113.1", now), func() time.Time { return now })
@@ -49,8 +49,8 @@ func TestNotificationHistory(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		job := queueIncident(t, store, now)
 		assert.True(t, model.ValidID(job.ID))
-		assert.True(t, model.ValidID(job.Incident.ID))
-		assert.NotEqual(t, job.ID, job.Incident.ID)
+		assert.True(t, model.ValidID(job.Notification.ID))
+		assert.NotEqual(t, job.ID, job.Notification.ID)
 		failure := errors.New("receiver unavailable")
 		require.NoError(t, store.FinishNotification(ctx, job, notifications.Complete(job, failure, 1, now, time.Second)))
 
@@ -65,7 +65,7 @@ func TestNotificationHistory(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, page.Items, 1)
 		assert.Equal(t, job.ID, page.Items[0].ID)
-		assert.Equal(t, job.Incident.ID, page.Items[0].IncidentID)
+		assert.Equal(t, job.Notification.ID, page.Items[0].OccurrenceID)
 		assert.Equal(t, model.DeliveryExhausted, page.Items[0].Status)
 		assert.Equal(t, "receiver unavailable", page.Items[0].LastError)
 

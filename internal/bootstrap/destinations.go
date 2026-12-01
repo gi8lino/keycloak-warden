@@ -31,8 +31,8 @@ import (
 // defaultClientTimeout limits the duration of outbound provider HTTP requests.
 const defaultClientTimeout = 5 * time.Second
 
-// Destinations constructs each named provider and returns stable provider-qualified names.
-func Destinations(targets config.Enforcements) (destinations map[string]enforcement.Target, names []string, err error) {
+// Destinations constructs each named provider and returns stable catalog names.
+func Destinations(targets config.Destinations) (destinations map[string]enforcement.Target, names []string, err error) {
 	if err := targets.Validate(); err != nil {
 		return nil, nil, err
 	}
@@ -48,20 +48,26 @@ func Destinations(targets config.Enforcements) (destinations map[string]enforcem
 			return nil, nil, fmt.Errorf("target %q: %w", "webhook."+name, err)
 		}
 
-		destinations["webhook."+name] = enforcement.Target{
+		destinations[name] = enforcement.Target{
 			Provider:    provider,
 			Identity:    webhookIdentity(provider),
 			MaxAttempts: effectiveMaxAttempts(targets.Webhook[name].MaxAttempts, defaultLimit),
 		}
 	}
 
+	zones := make(map[string]string)
 	for _, name := range slices.Sorted(maps.Keys(targets.Cloudflare)) {
 		provider, err := buildCloudflare(targets.Cloudflare[name], client, registry)
 		if err != nil {
 			return nil, nil, fmt.Errorf("target %q: %w", "cloudflare."+name, err)
 		}
 
-		destinations["cloudflare."+name] = enforcement.Target{
+		if prior, exists := zones[provider.RulesURL]; exists {
+			return nil, nil, fmt.Errorf("Cloudflare destinations %q and %q reference the same zone", prior, name) // nolint:staticcheck
+		}
+		zones[provider.RulesURL] = name
+
+		destinations[name] = enforcement.Target{
 			Provider:    provider,
 			Identity:    fingerprint(provider.RulesURL),
 			MaxAttempts: effectiveMaxAttempts(targets.Cloudflare[name].MaxAttempts, defaultLimit),

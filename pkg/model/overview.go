@@ -44,6 +44,8 @@ type DeliveryOverview struct {
 	Revision int64 `json:"revision"`
 	// DesiredState is the latest state requested by Warden.
 	DesiredState DecisionState `json:"desiredState"`
+	// ExpiresAt is the destination-specific desired expiry.
+	ExpiresAt time.Time `json:"expiresAt"`
 	// Destination is the configured target identifier.
 	Destination string `json:"destination"`
 	// Status is the current revision delivery lifecycle.

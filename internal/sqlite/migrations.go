@@ -38,10 +38,10 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	}
 
 	var count int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('notification_deliveries') WHERE name = 'sequence' AND type = 'INTEGER'`).Scan(&count); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM pragma_table_info('notification_deliveries') WHERE name = 'occurrence_id' AND type = 'TEXT') + (SELECT COUNT(*) FROM pragma_table_info('ban_sources') WHERE name = 'destination' AND type = 'TEXT') + (SELECT COUNT(*) FROM pragma_table_info('deliveries') WHERE name = 'revision' AND type = 'INTEGER')`).Scan(&count); err != nil {
 		return err
 	}
-	if count != 1 {
+	if count != 3 {
 		return fmt.Errorf("incompatible Warden database schema; initialize a fresh database")
 	}
 	return nil

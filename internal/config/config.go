@@ -9,16 +9,24 @@ import (
 	"github.com/gi8lino/keycloak-warden/internal/application/detection"
 )
 
-// Enforcements groups named desired-state destinations by provider.
-type Enforcements struct {
-	// Delivery contains the shared webhook and retry settings.
-	Delivery `yaml:",inline"`
+// Destinations groups named external destinations and shared delivery policy.
+type Destinations struct {
+	// MaxAttempts limits attempts per revision or occurrence; omission uses the default.
+	MaxAttempts *int `yaml:"max-attempts"`
+	// RetryInitialDelay overrides the initial retry pause.
+	RetryInitialDelay time.Duration `yaml:"retry-initial-delay"`
+	// RetryMaxDelay overrides the maximum retry pause.
+	RetryMaxDelay time.Duration `yaml:"retry-max-delay"`
+	// Webhook maps names to outbound HTTP destinations.
+	Webhook map[string]WebhookTarget `yaml:"webhook"`
 	// Cloudflare maps names to Cloudflare zones.
 	Cloudflare map[string]CloudflareTarget `yaml:"cloudflare"`
 }
 
 // WebhookTarget configures an outbound HTTP destination.
 type WebhookTarget struct {
+	// Role selects the webhook payload contract: notification (default) or enforcement.
+	Role string `yaml:"role"`
 	// MaxAttempts limits delivery attempts per revision or incident; omission inherits the default.
 	MaxAttempts *int `yaml:"max-attempts"`
 	// URL is the resolvable outbound webhook endpoint.
@@ -51,10 +59,10 @@ type Config struct {
 	ProtectedIPs []string `yaml:"protected-ips"`
 	// Rules contains the resolved, enabled detection rules.
 	Rules detection.Rules `yaml:"rules"`
-	// Enforcements groups named destinations by provider.
-	Enforcements Enforcements `yaml:"enforcements"`
-	// Notifications groups incident destinations and their retry settings.
-	Notifications Notifications `yaml:"notifications"`
+	// Destinations is the shared named external destination catalog.
+	Destinations Destinations `yaml:"destinations"`
+	// Manual contains defaults for operator actions.
+	Manual Manual `yaml:"manual"`
 }
 
 // Validate checks the detection rules, protected addresses and structural target configuration.
@@ -67,11 +75,11 @@ func (cfg Config) Validate() error {
 		return err
 	}
 
-	if err := cfg.Enforcements.Validate(); err != nil {
+	if err := cfg.Destinations.Validate(); err != nil {
 		return err
 	}
 
-	return cfg.Notifications.Validate(cfg.Rules)
+	return cfg.validateRouting()
 }
 
 // ObservationWindow returns the longest configured counting window.

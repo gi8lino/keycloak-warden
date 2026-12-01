@@ -38,7 +38,7 @@ func List(write output.Writer) error {
 			Kind:      rule.Selector.Kind,
 			Threshold: rule.Aggregation.Threshold,
 			Window:    rule.Aggregation.Window.String(),
-			Ban:       rule.Actions.Ban.String(),
+			Ban:       rule.Actions.Ban.Duration.String(),
 		})
 	}
 

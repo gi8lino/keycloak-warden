@@ -23,6 +23,7 @@ func Register(
 	command.SetPositionalFinalizeAll(ipaddress.Unique)
 
 	adminFlags := appflags.RegisterAdmin(command, serverFlags)
+	routing := appflags.RegisterManualRouting(command)
 
 	command.Run(func(ctx context.Context) error {
 		return run(
@@ -30,6 +31,7 @@ func Register(
 			*adminFlags.ApplicationURL,
 			*adminFlags.AdminToken,
 			command.Args(),
+			routing(),
 			write,
 			adminFlags.ClientOptions()...,
 		)

@@ -3,9 +3,10 @@
 CREATE TABLE ban_sources (
     ip TEXT NOT NULL REFERENCES decisions (ip) ON DELETE CASCADE,
     kind TEXT NOT NULL CHECK (kind IN ('automatic', 'manual')),
+    destination TEXT NOT NULL CHECK (destination <> ''),
     expires INTEGER NOT NULL,
     reason TEXT NOT NULL DEFAULT '',
-    PRIMARY KEY (ip, kind)
+    PRIMARY KEY (ip, kind, destination)
 );
 CREATE TABLE "decision_revisions" (
     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -24,11 +25,21 @@ CREATE TABLE decisions (
     revision INTEGER NOT NULL,
     state TEXT NOT NULL DEFAULT 'unbanned' CHECK (state IN ('banned', 'unbanned')),
     expires INTEGER NOT NULL,
-    failure_generation INTEGER NOT NULL DEFAULT 0
+    failure_generation INTEGER NOT NULL DEFAULT 0,
+    release_generation INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE ban_generations (
+    ip TEXT NOT NULL REFERENCES decisions (ip) ON DELETE CASCADE,
+    destination TEXT NOT NULL,
+    generation INTEGER NOT NULL,
+    PRIMARY KEY (ip, destination)
 );
 CREATE TABLE deliveries (
     ip TEXT NOT NULL REFERENCES decisions (ip),
     destination TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK (revision > 0),
+    state TEXT NOT NULL CHECK (state IN ('banned', 'unbanned')),
+    expires INTEGER NOT NULL,
     acknowledged INTEGER NOT NULL DEFAULT 0,
     retry_at INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (ip, destination)
@@ -48,7 +59,8 @@ CREATE TABLE delivery_history (
     ip TEXT NOT NULL REFERENCES decisions (ip) ON DELETE CASCADE,
     revision INTEGER NOT NULL,
     destination TEXT NOT NULL,
-    desired_state TEXT,
+    desired_state TEXT NOT NULL CHECK (desired_state IN ('banned', 'unbanned')),
+    expires INTEGER NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('pending', 'retrying', 'delivered', 'exhausted', 'superseded')),
     acknowledged_at INTEGER,
     superseded_by INTEGER,
@@ -98,6 +110,7 @@ CREATE TABLE incidents (
     count INTEGER NOT NULL,
     threshold INTEGER NOT NULL,
     ban_until INTEGER,
+    ban_destinations TEXT NOT NULL DEFAULT '[]',
     observe_only INTEGER NOT NULL CHECK (observe_only IN (0, 1))
 , group_by TEXT NOT NULL DEFAULT '', group_key TEXT NOT NULL DEFAULT '', group_identity_realm TEXT NOT NULL DEFAULT '', distinct_by TEXT NOT NULL DEFAULT '', window TEXT NOT NULL DEFAULT '', effective_ban_until INTEGER, decision_id TEXT NOT NULL DEFAULT '', decision_revision INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE notification_attempts (
@@ -110,7 +123,8 @@ CREATE TABLE notification_attempts (
 CREATE TABLE notification_deliveries (
     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
     id TEXT NOT NULL UNIQUE,
-    incident_id TEXT NOT NULL,
+    occurrence_id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('incident', 'manual-ban', 'manual-release')),
     destination TEXT NOT NULL REFERENCES notification_identities (name),
     payload TEXT NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
@@ -119,7 +133,7 @@ CREATE TABLE notification_deliveries (
     completed_at INTEGER,
     state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'delivered', 'exhausted')), identity TEXT, retry_baseline INTEGER NOT NULL DEFAULT 0 CHECK (retry_baseline >= 0 AND retry_baseline <= attempts),
     CHECK ((state = 'pending' AND completed_at IS NULL) OR (state <> 'pending' AND completed_at IS NOT NULL)),
-    UNIQUE (incident_id, destination)
+    UNIQUE (occurrence_id, destination)
 );
 CREATE TABLE notification_identities (
     name TEXT PRIMARY KEY,
@@ -136,6 +150,7 @@ CREATE TABLE source_changes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ip TEXT NOT NULL REFERENCES decisions (ip) ON DELETE CASCADE,
     kind TEXT NOT NULL,
+    destination TEXT NOT NULL,
     action TEXT NOT NULL CHECK (action IN ('added', 'updated', 'removed')),
     expires INTEGER NOT NULL,
     reason TEXT NOT NULL,
@@ -155,6 +170,7 @@ BEGIN
     INSERT INTO source_changes (
         ip,
         kind,
+        destination,
         action,
         expires,
         reason,
@@ -163,6 +179,7 @@ BEGIN
     VALUES (
         NEW.ip,
         NEW.kind,
+        NEW.destination,
         'added',
         NEW.expires,
         NEW.reason,
@@ -175,6 +192,7 @@ BEGIN
     INSERT INTO source_changes (
         ip,
         kind,
+        destination,
         action,
         expires,
         reason,
@@ -183,6 +201,7 @@ BEGIN
     VALUES (
         NEW.ip,
         NEW.kind,
+        NEW.destination,
         'updated',
         NEW.expires,
         NEW.reason,
@@ -194,6 +213,7 @@ BEGIN
     INSERT INTO source_changes (
         ip,
         kind,
+        destination,
         action,
         expires,
         reason,
@@ -202,6 +222,7 @@ BEGIN
     VALUES (
         OLD.ip,
         OLD.kind,
+        OLD.destination,
         'removed',
         OLD.expires,
         OLD.reason,

@@ -15,22 +15,26 @@ import (
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
-// enqueueNotifications persists occurrence snapshots in the same transaction as the incident.
-func (t *transaction) enqueueNotifications(ctx context.Context, incident model.Incident, destinations []string) error {
+// EnqueueNotification persists an immutable occurrence in the originating transaction.
+func (t *transaction) EnqueueNotification(ctx context.Context, occurrence model.Notification, destinations []string) error {
 	if len(destinations) == 0 {
 		return nil
 	}
 
-	payload, err := json.Marshal(incident)
+	if occurrence.ID == "" {
+		occurrence.ID = uuid.NewV7().String()
+	}
+
+	payload, err := json.Marshal(occurrence)
 	if err != nil {
 		return err
 	}
 
 	for _, destination := range destinations {
 		if _, err := t.tx.ExecContext(ctx, `
-INSERT INTO notification_deliveries (id, incident_id, destination, payload, next_at, identity)
-VALUES (?, ?, ?, ?, ?, (SELECT identity FROM notification_identities WHERE name = ?))
-`, uuid.NewV7().String(), incident.ID, destination, string(payload), incident.At.UnixMilli(), destination); err != nil {
+INSERT INTO notification_deliveries (id, occurrence_id, kind, destination, payload, next_at, identity)
+VALUES (?, ?, ?, ?, ?, ?, (SELECT identity FROM notification_identities WHERE name = ?))
+`, uuid.NewV7().String(), occurrence.ID, occurrence.Kind, destination, string(payload), occurrence.At.UnixMilli(), destination); err != nil {
 			return err
 		}
 	}
@@ -38,6 +42,28 @@ VALUES (?, ?, ?, ?, ?, (SELECT identity FROM notification_identities WHERE name 
 	t.notificationChanged = true
 
 	return nil
+}
+
+// ManagedNotificationTargets returns destinations with unfinished occurrence work.
+func (s *Store) ManagedNotificationTargets(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `
+SELECT DISTINCT destination FROM notification_deliveries WHERE state = 'pending' ORDER BY destination
+`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() // nolint:errcheck
+
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+
+	return names, rows.Err()
 }
 
 // BindNotificationIdentities rejects removal or reassignment of destinations with pending jobs.
@@ -130,7 +156,7 @@ LIMIT 1
 	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal([]byte(payload), &job.Incident); err != nil {
+	if err := json.Unmarshal([]byte(payload), &job.Notification); err != nil {
 		return nil, fmt.Errorf("decode persisted notification %s: %w", job.ID, err)
 	}
 

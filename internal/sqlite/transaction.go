@@ -15,7 +15,7 @@ type transaction struct {
 	tx *sql.Tx
 	// enforcementChanged records whether the transaction modified source or decision state.
 	enforcementChanged bool
-	// notificationChanged records whether the transaction queued incident deliveries.
+	// notificationChanged records whether the transaction queued occurrence deliveries.
 	notificationChanged bool
 }
 

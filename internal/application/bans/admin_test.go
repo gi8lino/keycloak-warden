@@ -2,7 +2,9 @@ package bans_test
 
 import (
 	"context"
+	"maps"
 	"net/netip"
+	"slices"
 	"testing"
 	"time"
 
@@ -27,6 +29,8 @@ type fakeStore struct {
 	id string
 	// targets records the destinations selected for delivery.
 	targets []string
+	// sources stores the manual reasons supplied by the workflow.
+	sources []model.Source
 	// released indicates that the fake decision sources were cleared.
 	released bool
 }
@@ -44,7 +48,7 @@ func (r *fakeStore) EnsureDecision(_ context.Context, ip string) error {
 }
 
 // Source returns no previously stored source.
-func (r *fakeStore) Source(context.Context, string, model.SourceKind) (model.Source, bool, error) {
+func (r *fakeStore) Source(context.Context, string, model.SourceKind, string) (model.Source, bool, error) {
 	return model.Source{}, false, nil
 }
 
@@ -53,6 +57,7 @@ func (r *fakeStore) PutSource(_ context.Context, ip string, source model.Source)
 	r.ip = ip
 	r.until = source.ExpiresAt
 	r.reason = source.Reason
+	r.sources = append(r.sources, source)
 
 	return nil
 }
@@ -68,13 +73,26 @@ func (r *fakeStore) Sources(context.Context, string, time.Time) ([]model.Source,
 		return nil, nil
 	}
 
-	return []model.Source{{Kind: model.SourceManual, ExpiresAt: r.until, Reason: r.reason}}, nil
+	return r.sources, nil
 }
 
 // SaveDecision records the target names supplied to the transaction.
-func (r *fakeStore) SaveDecision(_ context.Context, _, _ model.Decision, _ []model.Source, _ model.ChangeCause, _ bool, targets []string) error {
-	r.targets = append([]string(nil), targets...)
+func (r *fakeStore) SaveDecision(_ context.Context, _ model.Decision, _ []model.Source, _ model.ChangeCause, updates map[string]model.Decision) error {
+	r.targets = slices.Sorted(maps.Keys(updates))
 
+	return nil
+}
+
+// DestinationDecisions returns the existing target state for release tests.
+func (r *fakeStore) DestinationDecisions(context.Context, string) (map[string]model.Decision, error) {
+	if r.id != "" {
+		return map[string]model.Decision{"edge": {State: model.DecisionBanned, ExpiresAt: time.Now().Add(time.Hour)}}, nil
+	}
+	return nil, nil
+}
+
+// EnqueueNotification accepts the committed action in the fake transaction.
+func (r *fakeStore) EnqueueNotification(context.Context, model.Notification, []string) error {
 	return nil
 }
 
@@ -89,14 +107,14 @@ func (r *fakeStore) DecisionByID(_ context.Context, id string) (model.Decision, 
 }
 
 // DeleteSources records removal of the independent ban reasons.
-func (r *fakeStore) DeleteSources(context.Context, string) error {
+func (r *fakeStore) DeleteSources(context.Context, string, []string) error {
 	r.released = true
 
 	return nil
 }
 
 // AdvanceBanGeneration simulates advancing the observation generation.
-func (r *fakeStore) AdvanceBanGeneration(context.Context, string) error { return nil }
+func (r *fakeStore) AdvanceBanGeneration(context.Context, string, []string) error { return nil }
 
 // ExpiredSourceIPs returns no elapsed sources for administration tests.
 func (r *fakeStore) ExpiredSourceIPs(context.Context, time.Time) ([]string, error) {
@@ -129,7 +147,7 @@ func TestNewAdminService(t *testing.T) {
 	t.Run("accepts store", func(t *testing.T) {
 		t.Parallel()
 
-		service, err := bans.NewAdminService(&fakeStore{}, nil, bans.Policy{})
+		service, err := bans.NewAdminService(&fakeStore{}, model.DestinationCatalog{}, bans.Policy{})
 
 		require.NoError(t, err)
 		assert.NotNil(t, service)
@@ -138,7 +156,7 @@ func TestNewAdminService(t *testing.T) {
 	t.Run("rejects missing store", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := bans.NewAdminService(nil, nil, bans.Policy{})
+		_, err := bans.NewAdminService(nil, model.DestinationCatalog{}, bans.Policy{})
 
 		require.ErrorContains(t, err, "store")
 	})
@@ -151,7 +169,7 @@ func TestAdminServiceBanManual(t *testing.T) {
 		t.Helper()
 
 		store := &fakeStore{}
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -233,7 +251,7 @@ func TestAdminServiceBanManual(t *testing.T) {
 		t.Parallel()
 
 		store := &fakeStore{}
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -258,11 +276,11 @@ func TestAdminServiceRelease(t *testing.T) {
 		t.Parallel()
 
 		store := &fakeStore{}
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 
 		require.NoError(t, err)
 
-		_, err = service.Release(t.Context(), "decision-one", time.Now())
+		_, err = service.Release(t.Context(), "decision-one", model.ManualRouting{}, time.Now())
 
 		require.NoError(t, err)
 		assert.Equal(t, "decision-one", store.id)
@@ -275,7 +293,7 @@ func TestAdminServiceListActive(t *testing.T) {
 	t.Run("delegates to store", func(t *testing.T) {
 		t.Parallel()
 
-		service, err := bans.NewAdminService(&fakeStore{}, nil, bans.Policy{})
+		service, err := bans.NewAdminService(&fakeStore{}, model.DestinationCatalog{}, bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -293,7 +311,7 @@ func TestAdminServiceGetDecision(t *testing.T) {
 		t.Parallel()
 
 		store := &fakeStore{}
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -312,7 +330,7 @@ func TestAdminServiceTargets(t *testing.T) {
 
 		store := &fakeStore{}
 		targets := []string{"cloudflare.edge", "webhook.slack"}
-		service, err := bans.NewAdminService(store, targets, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog(targets), bans.Policy{})
 		require.NoError(t, err)
 
 		targets[0] = "modified"
@@ -326,17 +344,17 @@ func TestAdminServiceTargets(t *testing.T) {
 		assert.Equal(t, []string{"cloudflare.edge", "webhook.slack"}, store.targets)
 	})
 
-	t.Run("manual releases receive the configured destination names", func(t *testing.T) {
+	t.Run("manual releases use persisted destination names", func(t *testing.T) {
 		t.Parallel()
 
 		store := &fakeStore{}
-		service, err := bans.NewAdminService(store, []string{"webhook.slack"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"webhook.slack"}), bans.Policy{})
 		require.NoError(t, err)
 
-		_, err = service.Release(t.Context(), "decision-one", time.Now())
+		_, err = service.Release(t.Context(), "decision-one", model.ManualRouting{}, time.Now())
 
 		require.NoError(t, err)
-		assert.Equal(t, []string{"webhook.slack"}, store.targets)
+		assert.Equal(t, []string{"edge"}, store.targets)
 	})
 }
 
@@ -355,7 +373,7 @@ func TestAdminServiceGetDecisionPage(t *testing.T) {
 		t.Parallel()
 
 		store := &fakeStore{}
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		_, err = service.GetDecisionPage(t.Context(), "one", time.Now(), 100, 0)
@@ -368,7 +386,7 @@ func TestAdminServiceGetDecisionPage(t *testing.T) {
 		t.Parallel()
 
 		store := &fakeStore{}
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		_, err = service.GetDecisionPage(t.Context(), "one", time.Now(), 0, 0)

@@ -46,7 +46,7 @@ func readDeliveries(ctx context.Context, tx *sql.Tx, ip string) ([]model.Acknowl
 	rows, err := tx.QueryContext(
 		ctx,
 		`
-SELECT destination, acknowledged
+SELECT destination, acknowledged, revision, state, expires
 FROM deliveries
 WHERE ip = ?
 ORDER BY destination
@@ -60,11 +60,13 @@ ORDER BY destination
 	deliveries := []model.Acknowledgement{}
 	for rows.Next() {
 		var ack model.Acknowledgement
-		if err := rows.Scan(&ack.Destination, &ack.Revision); err != nil {
+		var expires int64
+		if err := rows.Scan(&ack.Destination, &ack.Revision, &ack.DesiredRevision, &ack.State, &expires); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}
 
+		ack.ExpiresAt = time.UnixMilli(expires).UTC()
 		deliveries = append(deliveries, ack)
 	}
 
@@ -84,11 +86,11 @@ func readBanSources(ctx context.Context, tx *sql.Tx, ip string, now time.Time) (
 	rows, err := tx.QueryContext(
 		ctx,
 		`
-SELECT kind, expires, reason
+SELECT kind, destination, expires, reason
 FROM ban_sources
 WHERE ip = ?
     AND expires > ?
-ORDER BY kind
+ORDER BY kind, destination
 `,
 		ip,
 		now.UnixMilli(),
@@ -101,7 +103,7 @@ ORDER BY kind
 	for rows.Next() {
 		var source model.Source
 		var until int64
-		if err := rows.Scan(&source.Kind, &until, &source.Reason); err != nil {
+		if err := rows.Scan(&source.Kind, &source.Destination, &until, &source.Reason); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}

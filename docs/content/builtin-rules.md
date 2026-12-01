@@ -18,7 +18,7 @@ rules:
     enabled: false
 ```
 
-Only `builtin.brute-force` requests enforcement by default. Other built-ins record incidents without banning addresses. A rule does not send notifications unless `actions.notify` selects configured destinations.
+All built-ins record incidents without banning addresses unless an explicit ban action selects enforcement destinations. A rule does not send notifications unless `actions.notify` selects configured destinations.
 
 Built-ins are disabled when absent or when `enabled` is omitted or false. Custom rules remain enabled by default for compatibility with existing configurations. At least one and at most 64 enabled rules are required. Unknown built-in names and unknown YAML fields are rejected even for disabled entries; disabled rules do not contribute to runtime policy, retention or destination requirements.
 
@@ -26,7 +26,7 @@ Built-ins are disabled when absent or when `enabled` is omitted or false. Custom
 
 | Rule                           | Event kind | Group by | Distinct | Threshold | Window | Default ban |
 | ------------------------------ | ---------- | -------- | -------- | --------: | ------ | ----------- |
-| `builtin.brute-force`          | user       | ip       | —        |         5 | 1m     | 15m         |
+| `builtin.brute-force`          | user       | ip       | —        |         5 | 1m     | —           |
 | `builtin.password-spraying`    | user       | ip       | user-id  |        10 | 5m     | —           |
 | `builtin.distributed-attack`   | user       | user-id  | ip       |        10 | 5m     | —           |
 | `builtin.credential-changes`   | user       | user-id  | —        |         1 | 1m     | —           |
@@ -50,25 +50,26 @@ rules:
       threshold: 10
       window: 2m
     actions:
-      ban: 30m
+      ban:
+        duration: 30m
+        destinations: [edge]
       notify: [slack-security]
   builtin.password-spraying:
     enabled: true
     actions:
       notify: [slack-security]
 
-enforcements:
+destinations:
   cloudflare:
     edge:
       zone-id: env:CLOUDFLARE_ZONE_ID
       api-token: env:CLOUDFLARE_API_TOKEN
-notifications:
   webhook:
     slack-security:
       url: env:SLACK_WEBHOOK_URL
 ```
 
-The supported built-in overrides are `aggregation.threshold`, `aggregation.window`, `actions.ban`, and `actions.notify`. Omitted or null override fields inherit the bundled value. An explicit `ban: 0s` disables an inherited ban; `notify: []` clears notification destinations. Explicit zero thresholds or windows are invalid, not a request to restore defaults.
+The supported built-in overrides are `aggregation.threshold`, `aggregation.window`, `actions.ban`, and `actions.notify`. Omitted or null override fields inherit the bundled value. `ban` is a structured action with `duration` and `destinations`; omission disables banning for all bundled definitions. `notify: []` clears notification destinations. Explicit zero thresholds or windows are invalid, not a request to restore defaults.
 
 Selectors, `group-by` and `distinct` are fixed for built-ins. To change matching or counting semantics, define a custom rule instead. The existing validation still applies: only IP-grouped rules can request bans, and notification references must identify configured destinations.
 
@@ -78,8 +79,6 @@ Selectors, `group-by` and `distinct` are fixed for built-ins. To change matching
 rules:
   builtin.brute-force:
     enabled: true
-    actions:
-      ban: 0s
 ```
 
 ### Mix built-in and custom rules

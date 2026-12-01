@@ -1,23 +1,38 @@
-{{- $event := .Payload.EventType -}}
-{{- if eq .Payload.EventKind "admin" -}}
-  {{- $event = printf "%s %s" .Payload.OperationType .Payload.ResourceType -}}
+{{- $title := "Security Incident" -}}
+{{- $message := "" -}}
+{{- if eq .Payload.Kind "incident" -}}
+{{- $incident := .Payload.Incident -}}
+{{- $event := $incident.EventType -}}
+{{- if eq $incident.EventKind "admin" -}}
+  {{- $event = printf "%s %s" $incident.OperationType $incident.ResourceType -}}
 {{- end -}}
-{{- $message := printf "Rule: %s\nEvent: %s\nRealm: %s\nGroup: %s = %s\nCount: %d / %d\nTime: %s" .Payload.Rule $event .Payload.RealmID .Payload.GroupBy .Payload.GroupKey .Payload.Count .Payload.Threshold (.Payload.At.UTC.Format "2006-01-02 15:04:05 UTC") -}}
-{{- if .Payload.BanUntil -}}
-  {{- if .Payload.ObserveOnly -}}
-    {{- $message = printf "%s\nHypothetical ban until: %s" $message (.Payload.BanUntil.UTC.Format "2006-01-02 15:04:05 UTC") -}}
+{{- $message = printf "Rule: %s\nEvent: %s\nRealm: %s\nGroup: %s = %s\nCount: %d / %d\nTime: %s" $incident.Rule $event $incident.RealmID $incident.GroupBy $incident.GroupKey $incident.Count $incident.Threshold ($incident.At.UTC.Format "2006-01-02 15:04:05 UTC") -}}
+{{- if $incident.BanUntil -}}
+  {{- if $incident.ObserveOnly -}}
+    {{- $message = printf "%s\nHypothetical ban until: %s" $message ($incident.BanUntil.UTC.Format "2006-01-02 15:04:05 UTC") -}}
   {{- else -}}
-    {{- $message = printf "%s\nBan requested until: %s" $message (.Payload.BanUntil.UTC.Format "2006-01-02 15:04:05 UTC") -}}
+    {{- $message = printf "%s\nBan requested until: %s" $message ($incident.BanUntil.UTC.Format "2006-01-02 15:04:05 UTC") -}}
   {{- end -}}
+{{- end -}}
+{{- else -}}
+{{- $action := .Payload.Manual -}}
+{{- if eq .Payload.Kind "manual-ban" -}}
+  {{- $title = "Manual Ban Requested" -}}
+  {{- $message = printf "IP: %s\nReason: %s\nDestinations: %v\nRequested until: %s" $action.Decision.IP $action.Reason $action.Destinations ($action.RequestedUntil.UTC.Format "2006-01-02 15:04:05 UTC") -}}
+{{- else -}}
+  {{- $title = "Manual Release Requested" -}}
+  {{- $message = printf "IP: %s\nDestinations: %v" $action.Decision.IP $action.Destinations -}}
+{{- end -}}
+{{- $message = printf "%s\nTime: %s\nDecision: %s" $message (.Payload.At.UTC.Format "2006-01-02 15:04:05 UTC") $action.Decision.ID -}}
 {{- end -}}
 {
   "channel": {{ .Vars.channel | json }},
-  "text": {{ printf "Warden incident #%s" .Payload.ID | json }},
+  "text": {{ printf "Warden notification #%s" .Payload.ID | json }},
   "mrkdwn": false,
   "blocks": [
     {
       "type": "header",
-      "text": {"type": "plain_text", "text": "🚨 Security Incident", "emoji": true}
+      "text": {"type": "plain_text", "text": {{ $title | json }}, "emoji": true}
     },
     {
       "type": "section",
@@ -26,7 +41,7 @@
     {
       "type": "context",
       "elements": [
-        {"type": "plain_text", "text": {{ printf "Warden incident: %s" .Payload.ID | json }}}
+        {"type": "plain_text", "text": {{ printf "Warden notification: %s" .Payload.ID | json }}}
       ]
     }
   ]

@@ -37,8 +37,8 @@ type aggregationConfig struct {
 
 // actionsConfig distinguishes explicit action overrides from inherited defaults.
 type actionsConfig struct {
-	// Ban overrides the requested duration; zero disables enforcement.
-	Ban *time.Duration `yaml:"ban"`
+	// Ban replaces the entire ban action, including its destination list.
+	Ban *detection.BanAction `yaml:"ban"`
 	// Notify replaces the notification destinations; an empty list removes them.
 	Notify *[]string `yaml:"notify"`
 }
@@ -109,6 +109,7 @@ func (c aggregationConfig) apply(aggregation *detection.Aggregation) {
 func (c actionsConfig) apply(actions *detection.Actions) {
 	if c.Ban != nil {
 		actions.Ban = *c.Ban
+		actions.Ban.Destinations = slices.Clone(c.Ban.Destinations)
 	}
 	if c.Notify != nil {
 		actions.Notify = slices.Clone(*c.Notify)

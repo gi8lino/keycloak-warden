@@ -13,6 +13,7 @@ import (
 
 // ManualBanRequest specifies a manual ban or extension.
 type ManualBanRequest struct {
+	model.ManualRouting
 	// IP identifies the address to ban.
 	IP string
 	// Duration is the requested ban duration.
@@ -24,19 +25,20 @@ type ManualBanRequest struct {
 // Ban creates or extends a manual ban.
 func (c *Client) Ban(ctx context.Context, request ManualBanRequest) (model.Record, error) {
 	return c.doBanRequest(ctx, http.MethodPost, "/bans", model.CreateBanRequest{
-		IP:       request.IP,
-		Duration: request.Duration.String(),
-		Reason:   request.Reason,
+		ManualRouting: request.ManualRouting,
+		IP:            request.IP,
+		Duration:      request.Duration.String(),
+		Reason:        request.Reason,
 	})
 }
 
-// Unban removes every active source for the specified decision ID.
-func (c *Client) Unban(ctx context.Context, decisionID string) (model.Record, error) {
+// Unban releases all or explicitly selected destinations for the specified decision ID.
+func (c *Client) Unban(ctx context.Context, decisionID string, routing model.ManualRouting) (model.Record, error) {
 	if !model.ValidID(decisionID) {
 		return model.Record{}, errors.New("invalid decision ID")
 	}
 
-	return c.doBanRequest(ctx, http.MethodDelete, "/bans/"+url.PathEscape(decisionID), nil)
+	return c.doBanRequest(ctx, http.MethodPost, "/bans/"+url.PathEscape(decisionID)+"/release", routing)
 }
 
 // Get retrieves one persisted decision with its newest bounded history page.
@@ -106,4 +108,11 @@ func (c *Client) doBanRequest(ctx context.Context, method, path string, payload 
 	}
 
 	return result, nil
+}
+
+// Destinations returns the safe manual-action catalog from the running server.
+func (c *Client) Destinations(ctx context.Context) (model.DestinationCatalog, error) {
+	var catalog model.DestinationCatalog
+	err := c.do(ctx, http.MethodGet, "/destinations", nil, &catalog)
+	return catalog, err
 }

@@ -18,7 +18,7 @@ func (r *Registry) InstrumentProvider(name string, provider enforcement.Provider
 
 // InstrumentNotificationProvider wraps incident delivery using independent notification metrics.
 func (r *Registry) InstrumentNotificationProvider(name string, provider notifications.Provider) notifications.Provider {
-	return instrumentProvider[model.Incident](r.enabled, name, provider, r.notificationAttempts, r.notificationDuration)
+	return instrumentProvider[model.Notification](r.enabled, name, provider, r.notificationAttempts, r.notificationDuration)
 }
 
 // deliveryProvider is the transport-neutral delivery contract.

@@ -26,8 +26,8 @@ func TestResolveRules(t *testing.T) {
 		assert.Equal(t, []string{"LOGIN_ERROR"}, rule.Selector.Events)
 		assert.Equal(t, 5, rule.Aggregation.Threshold)
 		assert.Equal(t, time.Minute, cfg.ObservationWindow())
-		assert.Equal(t, 15*time.Minute, rule.Actions.Ban)
-		assert.True(t, cfg.Rules.RequiresEnforcement())
+		assert.Zero(t, rule.Actions.Ban.Duration)
+		assert.False(t, cfg.Rules.RequiresEnforcement())
 	})
 
 	t.Run("overrides threshold window and actions", func(t *testing.T) {
@@ -40,9 +40,15 @@ func TestResolveRules(t *testing.T) {
       threshold: 10
       window: 2m
     actions:
-      ban: 30m
+      ban:
+        duration: 30m
+        destinations: [edge]
       notify: [security]
-notifications:
+destinations:
+  cloudflare:
+    edge:
+      zone-id: env:ZONE
+      api-token: env:TOKEN
   webhook:
     security:
       url: https://example.org
@@ -52,19 +58,19 @@ notifications:
 		rule := cfg.Rules["builtin.brute-force"]
 		assert.Equal(t, 10, rule.Aggregation.Threshold)
 		assert.Equal(t, 2*time.Minute, cfg.ObservationWindow())
-		assert.Equal(t, 30*time.Minute, rule.Actions.Ban)
+		assert.Equal(t, 30*time.Minute, rule.Actions.Ban.Duration)
 		assert.Equal(t, []string{"security"}, rule.Actions.Notify)
 		assert.Equal(t, []string{"LOGIN_ERROR"}, rule.Selector.Events)
 	})
 
-	t.Run("explicit zero disables inherited ban", func(t *testing.T) {
+	t.Run("explicit empty ban remains monitoring only", func(t *testing.T) {
 		t.Parallel()
 
 		cfg, err := Load(writeConfig(t, `rules:
   builtin.brute-force:
     enabled: true
     actions:
-      ban: 0s
+      ban: {}
       notify: []
 `))
 		require.NoError(t, err)
@@ -159,7 +165,7 @@ notifications:
 	t.Run("cannot add a ban to a realm-scoped rule", func(t *testing.T) {
 		t.Parallel()
 
-		cfg, err := Load(writeConfig(t, "rules:\n  builtin.role-changes:\n    enabled: true\n    actions:\n      ban: 15m\n"))
+		cfg, err := Load(writeConfig(t, "rules:\n  builtin.role-changes:\n    enabled: true\n    actions:\n      ban:\n        duration: 15m\n        destinations: [ops]\n"))
 		require.NoError(t, err)
 		require.ErrorContains(t, cfg.Validate(), "ban actions require group-by: ip")
 	})
@@ -169,7 +175,7 @@ notifications:
 
 		cfg, err := Load(writeConfig(t, "rules:\n  builtin.brute-force:\n    enabled: true\n    actions:\n      notify: [missing]\n"))
 		require.NoError(t, err)
-		require.ErrorContains(t, cfg.Validate(), "unknown notification destination")
+		require.ErrorContains(t, cfg.Validate(), "unknown destination")
 	})
 
 	t.Run("rejects unknown override fields", func(t *testing.T) {

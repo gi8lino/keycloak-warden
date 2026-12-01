@@ -6,5 +6,3 @@ aggregation:
   group-by: ip
   threshold: 5
   window: 1m
-actions:
-  ban: 15m

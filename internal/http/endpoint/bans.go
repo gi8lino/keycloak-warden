@@ -19,7 +19,8 @@ import (
 // BanAdministration manages administrative ban operations.
 type BanAdministration interface {
 	BanManual(context.Context, bans.ManualBanRequest, time.Time) (model.Record, error)
-	Release(context.Context, string, time.Time) (model.Record, error)
+	Release(context.Context, string, model.ManualRouting, time.Time) (model.Record, error)
+	Destinations() model.DestinationCatalog
 	ListActive(context.Context, time.Time) ([]model.Record, error)
 	GetDecisionPage(context.Context, string, time.Time, int, int64) (model.Record, error)
 }
@@ -45,9 +46,10 @@ func CreateBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc 
 		}
 
 		record, err := service.BanManual(r.Context(), bans.ManualBanRequest{
-			IP:       ip,
-			Duration: duration,
-			Reason:   payload.Reason,
+			ManualRouting: payload.ManualRouting,
+			IP:            ip,
+			Duration:      duration,
+			Reason:        payload.Reason,
 		}, time.Now())
 		if writeBanError(w, logger, err) {
 			return
@@ -146,15 +148,23 @@ func GetBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
 	}
 }
 
-// DeleteBan clears all active ban sources and resets detection for the decision.
-func DeleteBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
+// ReleaseBan clears selected active ban sources and resets their detection counts.
+func ReleaseBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !model.ValidID(r.PathValue("id")) {
 			httpresponse.Problem(w, http.StatusBadRequest, "Invalid decision ID.")
 			return
 		}
 
-		record, err := service.Release(r.Context(), r.PathValue("id"), time.Now())
+		var routing *model.ManualRouting
+		if !decodeAdminPayload(w, r, &routing, "Invalid release request.", "Release request is too large.") {
+			return
+		}
+		if routing == nil {
+			httpresponse.Problem(w, http.StatusBadRequest, "Expected a release object.")
+			return
+		}
+		record, err := service.Release(r.Context(), r.PathValue("id"), *routing, time.Now())
 		if writeBanError(w, logger, err) {
 			return
 		}
@@ -191,4 +201,11 @@ func writeBanError(w http.ResponseWriter, logger *slog.Logger, err error) bool {
 	}
 
 	return true
+}
+
+// Destinations returns the sanitized manual-action configuration.
+func Destinations(service BanAdministration) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		httpresponse.Respond(w, http.StatusOK, service.Destinations())
+	}
 }

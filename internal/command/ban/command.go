@@ -28,6 +28,7 @@ func Register(
 	command.SetPositionalFinalizeAll(ipaddress.Unique)
 
 	adminFlags := appflags.RegisterAdmin(command, serverFlags)
+	routing := appflags.RegisterManualRouting(command)
 	duration := command.Duration("duration", 0, "Manual ban lifetime").
 		Section(sectionBan).
 		Required().
@@ -47,6 +48,7 @@ func Register(
 			command.Args(),
 			*duration,
 			*reason,
+			routing(),
 			write,
 			adminFlags.ClientOptions()...,
 		)

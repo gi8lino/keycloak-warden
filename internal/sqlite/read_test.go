@@ -28,10 +28,10 @@ func TestBulkBanListing(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Millisecond)
 
 		// Insert out of IP order so the listing order must be enforced by SQL.
-		third, err := bans.ApplyManualBan(ctx, store, "203.0.113.30", now.Add(time.Hour), "third", now, []string{"zeta", "alpha"})
+		third, err := bans.ApplyManualBan(ctx, store, "203.0.113.30", now.Add(time.Hour), "third", now, []string{"zeta", "alpha"}, nil)
 		require.NoError(t, err)
 
-		first, err := bans.ApplyManualBan(ctx, store, "203.0.113.10", now.Add(time.Hour), "first", now, []string{"zeta", "alpha"})
+		first, err := bans.ApplyManualBan(ctx, store, "203.0.113.10", now.Add(time.Hour), "first", now, []string{"zeta", "alpha"}, nil)
 		require.NoError(t, err)
 
 		event := failed("bulk-first")
@@ -43,7 +43,7 @@ func TestBulkBanListing(t *testing.T) {
 		_, err = processor.Process(ctx, event, func() time.Time { return now })
 		require.NoError(t, err)
 
-		second, err := bans.ApplyManualBan(ctx, store, "203.0.113.20", now.Add(time.Hour), "second", now, []string{"zeta", "alpha"})
+		second, err := bans.ApplyManualBan(ctx, store, "203.0.113.20", now.Add(time.Hour), "second", now, []string{"zeta", "alpha"}, nil)
 		require.NoError(t, err)
 
 		views, err := store.ListActive(ctx, now)
@@ -52,10 +52,10 @@ func TestBulkBanListing(t *testing.T) {
 		assert.Equal(t, first.Decision.ID, views[0].Decision.ID)
 		assert.Equal(t, second.Decision.ID, views[1].Decision.ID)
 		assert.Equal(t, third.Decision.ID, views[2].Decision.ID)
-		require.Len(t, views[1].Sources, 2)
+		require.Len(t, views[1].Sources, 4)
 		assert.Equal(t, model.SourceAutomatic, views[1].Sources[0].Kind)
-		assert.Equal(t, model.SourceManual, views[1].Sources[1].Kind)
-		assert.Equal(t, "second", views[1].Sources[1].Reason)
+		assert.Equal(t, model.SourceManual, views[1].Sources[2].Kind)
+		assert.Equal(t, "second", views[1].Sources[2].Reason)
 
 		for _, view := range views {
 			require.Len(t, view.Deliveries, 2)
@@ -66,7 +66,7 @@ func TestBulkBanListing(t *testing.T) {
 		}
 
 		// A release must not appear in the bulk list or leak its deliveries.
-		_, err = bans.ReleaseAllSources(ctx, store, second.Decision.ID, now.Add(time.Second), []string{"zeta", "alpha"})
+		_, err = bans.ReleaseSources(ctx, store, second.Decision.ID, now.Add(time.Second), nil, nil)
 		require.NoError(t, err)
 
 		remaining, err := store.ListActive(ctx, now.Add(time.Second))
@@ -91,7 +91,7 @@ func assertCorruptedBanRow(t *testing.T, update string) {
 	store, _ := openStore(t, path, "edge")
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Millisecond)
-	created, err := bans.ApplyManualBan(ctx, store, "203.0.113.71", now.Add(time.Hour), "investigation", now, []string{"edge"})
+	created, err := bans.ApplyManualBan(ctx, store, "203.0.113.71", now.Add(time.Hour), "investigation", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 	require.NoError(t, store.Close())
 

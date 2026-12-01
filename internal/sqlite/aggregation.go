@@ -61,12 +61,16 @@ func matchQuery(criteria detection.MatchQuery) (string, []any) {
 
 	// Manual release resets ban counting without deleting replay-protection observations.
 	if criteria.CurrentGeneration {
-		where = append(where, `generation = COALESCE((
-            SELECT failure_generation
+		where = append(where, `generation >= COALESCE((
+            SELECT release_generation
             FROM decisions
             WHERE ip = ?
         ), 0)`)
 		args = append(args, criteria.Key)
+		if criteria.Destination != "" {
+			where = append(where, `generation >= COALESCE((SELECT generation FROM ban_generations WHERE ip = ? AND destination = ?), 0)`)
+			args = append(args, criteria.Key, criteria.Destination)
+		}
 	}
 
 	if criteria.ExcludeEventID != "" {

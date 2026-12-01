@@ -26,7 +26,7 @@ func TestRuleValidate(t *testing.T) {
 			Window:    time.Second,
 		},
 		Actions: Actions{
-			Ban: time.Second,
+			Ban: BanAction{Duration: time.Second},
 		},
 	}
 
@@ -195,7 +195,7 @@ func TestRuleValidate(t *testing.T) {
 		t.Parallel()
 
 		rule := base
-		rule.Actions.Ban = time.Second - 1
+		rule.Actions.Ban.Duration = time.Second - 1
 
 		assert.ErrorContains(t, rule.Validate(), "ban must be at least one second")
 	})
@@ -241,7 +241,7 @@ func TestRuleValidate(t *testing.T) {
 		t.Parallel()
 
 		rule := base
-		rule.Actions.Ban = 0
+		rule.Actions.Ban.Duration = 0
 
 		assert.NoError(t, rule.Validate())
 	})
@@ -414,7 +414,7 @@ func TestNamedRule(t *testing.T) {
 
 		rule := admin
 		rule.Aggregation.GroupBy = GroupIP
-		rule.Actions.Ban = time.Minute
+		rule.Actions.Ban.Duration = time.Minute
 
 		require.NoError(t, rule.Validate())
 
@@ -441,7 +441,7 @@ func TestNamedRule(t *testing.T) {
 
 		rule := admin
 		rule.Aggregation.GroupBy = GroupIP
-		rule.Actions.Ban = time.Minute
+		rule.Actions.Ban.Duration = time.Minute
 
 		require.NoError(t, rule.Validate())
 		assert.False(t, rule.Matches(event))
@@ -458,7 +458,7 @@ func TestNamedRule(t *testing.T) {
 		t.Parallel()
 
 		rule := admin
-		rule.Actions.Ban = time.Minute
+		rule.Actions.Ban.Duration = time.Minute
 
 		assert.ErrorContains(t, rule.Validate(), "group-by: ip")
 	})
@@ -479,7 +479,7 @@ func TestNamedRule(t *testing.T) {
 				Window:    time.Minute,
 			},
 			Actions: Actions{
-				Ban: time.Hour,
+				Ban: BanAction{Duration: time.Hour},
 			},
 		}
 		input := events.Envelope{

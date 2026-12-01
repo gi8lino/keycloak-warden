@@ -54,7 +54,9 @@ type Incident struct {
 	Threshold int `json:"threshold"`
 	// BanUntil is the requested automatic ban expiry when applicable.
 	BanUntil *time.Time `json:"banUntil,omitempty"`
-	// EffectiveBanUntil is the longest requested automatic ban expiry across qualifying rules.
+	// BanDestinations identifies the destinations selected by this rule.
+	BanDestinations []string `json:"banDestinations,omitempty"`
+	// EffectiveBanUntil is the longest requested automatic expiry for this rule’s destinations.
 	EffectiveBanUntil *time.Time `json:"effectiveBanUntil,omitempty"`
 	// DecisionID identifies the revised decision when enforcement changed.
 	DecisionID string `json:"decisionId,omitempty"`

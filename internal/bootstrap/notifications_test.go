@@ -24,19 +24,19 @@ func TestNotifications(t *testing.T) {
 			BodyTemplate: `literal:{"id": {{ .Payload.ID | json }}, "channel": {{ .Vars.channel | json }}}`,
 			TemplateVars: map[string]string{"channel": "example"},
 		}
-		notificationTargets, err := Notifications(config.Notifications{
+		notificationTargets, err := Notifications(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{"ops": settings},
 		})
 		require.NoError(t, err)
 
-		enforcementTargets, _, err := Destinations(config.Enforcements{
+		enforcementTargets, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{"ops": settings},
 		})
 		require.NoError(t, err)
 
 		notification := notificationTargets["ops"]
-		enforcement := enforcementTargets["webhook.ops"]
-		assert.IsType(t, webhook.Provider[model.Incident]{}, notification.Provider)
+		enforcement := enforcementTargets["ops"]
+		assert.IsType(t, webhook.Provider[model.Notification]{}, notification.Provider)
 		assert.IsType(t, webhook.Provider[model.Decision]{}, enforcement.Provider)
 		assert.Equal(t, enforcement.Identity, notification.Identity)
 		assert.Equal(t, enforcement.MaxAttempts, notification.MaxAttempts)
@@ -45,7 +45,7 @@ func TestNotifications(t *testing.T) {
 	t.Run("rejects a decision-only template for an incident", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Notifications(config.Notifications{
+		_, err := Notifications(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"ops": {
 					URL:          "https://example.org/hook",
@@ -102,7 +102,7 @@ func TestDeploymentTemplates(t *testing.T) {
 func assertBanTemplate(t *testing.T, name string, vars map[string]string) {
 	t.Helper()
 
-	_, _, err := Destinations(config.Enforcements{
+	_, _, err := Destinations(config.Destinations{
 		Webhook: map[string]config.WebhookTarget{
 			"example": {
 				URL:          "https://example.org/hook",
@@ -118,7 +118,7 @@ func assertBanTemplate(t *testing.T, name string, vars map[string]string) {
 func assertIncidentTemplate(t *testing.T, name string, vars map[string]string) {
 	t.Helper()
 
-	_, err := Notifications(config.Notifications{
+	_, err := Notifications(config.Destinations{
 		Webhook: map[string]config.WebhookTarget{
 			"example": {
 				URL:          "https://example.org/hook",

@@ -125,7 +125,8 @@ SELECT
     d.id,
     h.ip,
     h.revision,
-    d.state,
+    h.desired_state,
+    h.expires,
     h.destination,
     h.status,
     CASE WHEN h.status = 'delivered' THEN h.revision ELSE COALESCE(q.acknowledged, 0) END,
@@ -156,13 +157,13 @@ SELECT
     )
 FROM delivery_history AS h
 JOIN decisions AS d ON d.ip = h.ip
-    AND d.revision = h.revision
 LEFT JOIN decision_revisions AS r ON r.ip = h.ip
     AND r.revision = h.revision
 LEFT JOIN deliveries AS q ON q.ip = h.ip
     AND q.destination = h.destination
 LEFT JOIN destination_backoff AS b ON b.destination = h.destination
-WHERE (? = '' OR h.status = ?)
+WHERE h.revision = q.revision
+    AND (? = '' OR h.status = ?)
     AND (? = '' OR h.destination = ?)
 ORDER BY COALESCE(r.changed_at, 0) DESC, h.ip, h.destination
 LIMIT ? OFFSET ?
@@ -181,12 +182,14 @@ LIMIT ? OFFSET ?
 	for rows.Next() {
 		var item model.DeliveryOverview
 		var changed, last, next sql.NullInt64
+		var expires int64
 		var diagnostic sql.NullString
 		if err := rows.Scan(
 			&item.DecisionID,
 			&item.IPAddress,
 			&item.Revision,
 			&item.DesiredState,
+			&expires,
 			&item.Destination,
 			&item.Status,
 			&item.AcknowledgedRevision,
@@ -204,6 +207,7 @@ LIMIT ? OFFSET ?
 			break
 		}
 
+		item.ExpiresAt = time.UnixMilli(expires).UTC()
 		item.ChangedAt = optionalTime(changed)
 		item.LastAttemptAt = optionalTime(last)
 

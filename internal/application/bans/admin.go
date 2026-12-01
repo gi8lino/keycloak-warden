@@ -49,6 +49,7 @@ type Store interface {
 
 // ManualBanRequest specifies a manual ban or extension.
 type ManualBanRequest struct {
+	model.ManualRouting
 	// IP identifies the unicast address to ban.
 	IP netip.Addr
 	// Duration is the requested ban duration.
@@ -61,22 +62,22 @@ type ManualBanRequest struct {
 type AdminService struct {
 	// store provides transactional persistence for administrative operations.
 	store Store
-	// targets identifies the configured destinations for revised decisions.
-	targets []string
+	// manual controls routing for manual administrative actions.
+	manual model.DestinationCatalog
 	// policy controls admission of new bans.
 	policy Policy
 }
 
 // NewAdminService constructs administrative operations with ban admission policy.
-func NewAdminService(store Store, targets []string, policy Policy) (*AdminService, error) {
+func NewAdminService(store Store, manual model.DestinationCatalog, policy Policy) (*AdminService, error) {
 	if store == nil {
 		return nil, errors.New("ban store is required")
 	}
 
 	return &AdminService{
-		store:   store,
-		targets: slices.Clone(targets),
-		policy:  policy,
+		store:  store,
+		manual: cloneCatalog(manual),
+		policy: policy,
 	}, nil
 }
 
@@ -95,11 +96,15 @@ func (s *AdminService) BanManual(ctx context.Context, request ManualBanRequest, 
 		return model.Record{}, ErrObserveOnly
 	}
 
-	if len(s.targets) == 0 {
+	targets, notify, err := s.resolveRouting(request.ManualRouting, false)
+	if err != nil {
+		return model.Record{}, err
+	}
+	if len(targets) == 0 {
 		return model.Record{}, ErrNoDestinations
 	}
 
-	return ApplyManualBan(ctx, s.store, ip.String(), now.Add(request.Duration), reason, now, s.targets)
+	return ApplyManualBan(ctx, s.store, ip.String(), now.Add(request.Duration), reason, now, targets, notify)
 }
 
 // validateManualBanRequest validates and normalizes a manual ban request.
@@ -131,9 +136,13 @@ func validReason(reason string, max int) bool {
 	return len(reason) > 0 && len(reason) <= max
 }
 
-// Release clears all active sources and resets detection for the specified decision.
-func (s *AdminService) Release(ctx context.Context, id string, now time.Time) (model.Record, error) {
-	return ReleaseAllSources(ctx, s.store, id, now, s.targets)
+// Release clears selected sources (all if omitted) and resets their detection counts.
+func (s *AdminService) Release(ctx context.Context, id string, routing model.ManualRouting, now time.Time) (model.Record, error) {
+	targets, notify, err := s.resolveRouting(routing, true)
+	if err != nil {
+		return model.Record{}, err
+	}
+	return ReleaseSources(ctx, s.store, id, now, targets, notify)
 }
 
 // ListActive returns effective blocks with their automatic and manual sources.
@@ -160,4 +169,59 @@ func (s *AdminService) GetDecisionPage(
 	}
 
 	return s.store.GetDecisionPage(ctx, id, now, bounds)
+}
+
+// cloneCatalog prevents caller mutations from changing the live policy.
+func cloneCatalog(c model.DestinationCatalog) model.DestinationCatalog {
+	c.Items = slices.Clone(c.Items)
+	c.Defaults.Destinations = slices.Clone(c.Defaults.Destinations)
+	c.Defaults.Notify = slices.Clone(c.Defaults.Notify)
+	return c
+}
+
+// Destinations returns safe metadata for administrative clients.
+func (s *AdminService) Destinations() model.DestinationCatalog {
+	return cloneCatalog(s.manual)
+}
+
+// resolveRouting distinguishes omitted defaults from explicit selections.
+func (s *AdminService) resolveRouting(routing model.ManualRouting, release bool) ([]string, []string, error) {
+	targets := routing.Destinations
+	if targets == nil && !release {
+		targets = s.manual.Defaults.Destinations
+	}
+
+	notify := routing.Notify
+	if notify == nil {
+		notify = s.manual.Defaults.Notify
+	}
+
+	if routing.Destinations != nil && len(targets) == 0 {
+		return nil, nil, fmt.Errorf("%w: destinations must not be empty", ErrInvalid)
+	}
+
+	if err := s.validateSelection(targets, "enforcement"); err != nil {
+		return nil, nil, err
+	}
+
+	if err := s.validateSelection(notify, "notification"); err != nil {
+		return nil, nil, err
+	}
+
+	return targets, notify, nil
+}
+
+// validateSelection rejects unknown, duplicated and role-incompatible names.
+func (s *AdminService) validateSelection(names []string, role string) error {
+	seen := make(map[string]struct{}, len(names))
+	for _, name := range names {
+		if _, exists := seen[name]; exists {
+			return fmt.Errorf("%w: duplicate destination %q", ErrInvalid, name)
+		}
+		seen[name] = struct{}{}
+		if !slices.ContainsFunc(s.manual.Items, func(d model.Destination) bool { return d.Name == name && d.Role == role }) {
+			return fmt.Errorf("%w: unknown %s destination %q", ErrInvalid, role, name)
+		}
+	}
+	return nil
 }

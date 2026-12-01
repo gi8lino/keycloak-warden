@@ -36,7 +36,7 @@ func TestNotificationQueue(t *testing.T) {
 
 		rule := ipRule(t, "notify", 2, 0)
 		rule.Actions.Notify = []string{"slack-ops", "msteams-admin"}
-		service, err := ingestion.New(store, []detection.Rule{rule}, nil, bans.Policy{})
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		clock := func() time.Time { return now }
@@ -82,7 +82,7 @@ func TestNotificationQueue(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, job)
 		assert.Equal(t, "slack-ops", job.Destination)
-		assert.Equal(t, result.Incidents[0].ID, job.Incident.ID)
+		assert.Equal(t, result.Incidents[0].ID, job.Notification.ID)
 		require.NoError(t, reopened.FinishNotification(ctx, *job, notifications.Complete(*job, nil, 3, now, time.Second)))
 
 		job, err = reopened.NextNotification(ctx, now)
@@ -106,7 +106,7 @@ func TestNotificationQueue(t *testing.T) {
 
 		rule := ipRule(t, "notify", 1, time.Minute)
 		rule.Actions.Notify = []string{"slack-ops", "siem"}
-		service, err := ingestion.New(store, []detection.Rule{rule}, nil, bans.Policy{ObserveOnly: true})
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"edge"}), bans.Policy{ObserveOnly: true})
 		require.NoError(t, err)
 
 		result, err := service.Process(ctx, namedLogin(t, "one", "hq", "user", "203.0.113.1", now), func() time.Time { return now })
@@ -116,7 +116,7 @@ func TestNotificationQueue(t *testing.T) {
 		job, err := store.NextNotification(ctx, now)
 		require.NoError(t, err)
 		require.NotNil(t, job)
-		assert.True(t, job.Incident.ObserveOnly)
+		assert.True(t, job.Notification.Incident.ObserveOnly)
 		assert.Equal(t, "slack-ops", job.Destination)
 		require.NoError(t, store.FinishNotification(ctx, *job, notifications.Complete(*job, errors.New("receiver unavailable"), 2, now, time.Minute)))
 		require.ErrorContains(t, store.BindNotificationIdentities(ctx, map[string]string{"slack-ops": "changed", "siem": "two"}), "pending deliveries")
@@ -157,7 +157,7 @@ func TestNotificationQueue(t *testing.T) {
 		store := openAtomicityStore(t)
 		rule := ipRule(t, "notify", 1, 0)
 		rule.Actions.Notify = []string{"slack-ops"}
-		service, err := ingestion.New(store, []detection.Rule{rule}, nil, bans.Policy{})
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		event := namedLogin(t, "one", "hq", "user", "203.0.113.1", now)

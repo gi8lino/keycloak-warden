@@ -52,7 +52,7 @@ func (noOpBanAdministration) BanManual(context.Context, bans.ManualBanRequest, t
 }
 
 // Release returns an empty release for authentication tests.
-func (noOpBanAdministration) Release(context.Context, string, time.Time) (model.Record, error) {
+func (noOpBanAdministration) Release(context.Context, string, model.ManualRouting, time.Time) (model.Record, error) {
 	return model.Record{}, nil
 }
 
@@ -92,7 +92,7 @@ func liveBanHandlers(t *testing.T) (http.Handler, http.Handler) {
 
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
-	service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+	service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 
 	require.NoError(t, err)
 
@@ -202,7 +202,7 @@ func TestNewApplication(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, get.Code)
 
-		removed := adminRequest(application, http.MethodDelete, "/bans/"+id, "admin-token", "")
+		removed := adminRequest(application, http.MethodPost, "/bans/"+id+"/release", "admin-token", "{}")
 
 		require.Equal(t, http.StatusOK, removed.Code, removed.Body.String())
 		require.NoError(t, json.Unmarshal(removed.Body.Bytes(), &view))
@@ -210,7 +210,7 @@ func TestNewApplication(t *testing.T) {
 		assert.Empty(t, view.Sources)
 		assert.Len(t, view.Deliveries, 1)
 
-		duplicate := adminRequest(application, http.MethodDelete, "/bans/"+id, "admin-token", "")
+		duplicate := adminRequest(application, http.MethodPost, "/bans/"+id+"/release", "admin-token", "{}")
 
 		assert.Equal(t, http.StatusNotFound, duplicate.Code)
 	})
@@ -230,14 +230,14 @@ func TestNewApplication(t *testing.T) {
 				Window:    time.Minute,
 			},
 			Actions: detection.Actions{
-				Ban: time.Minute,
+				Ban: detection.BanAction{Duration: time.Minute},
 			},
 		}
 		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "warden.db"))
 
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, store.Close()) })
-		ingest, err := ingestion.New(store, []detection.Rule{rule}, []string{"edge"}, bans.Policy{})
+		ingest, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"edge"}), bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -264,7 +264,7 @@ func TestNewApplication(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, auto)
 
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -288,7 +288,7 @@ func TestNewApplication(t *testing.T) {
 		require.Len(t, all[0].Sources, 1)
 		assert.Equal(t, model.SourceAutomatic, all[0].Sources[0].Kind)
 
-		removed := adminRequest(application, http.MethodDelete, "/bans/"+auto.ID, "admin-token", "")
+		removed := adminRequest(application, http.MethodPost, "/bans/"+auto.ID+"/release", "admin-token", "{}")
 
 		require.Equal(t, http.StatusOK, removed.Code, removed.Body.String())
 
@@ -318,7 +318,7 @@ func TestNewApplication(t *testing.T) {
 		assert.Equal(t, http.StatusNotFound, adminRequest(h.Application, http.MethodPost, "/bans", "", "").Code)
 		assert.Equal(t, http.StatusNotFound, adminRequest(h.Application, http.MethodGet, "/bans", "", "").Code)
 		assert.Equal(t, http.StatusNotFound, adminRequest(h.Application, http.MethodGet, "/bans/id", "", "").Code)
-		assert.Equal(t, http.StatusNotFound, adminRequest(h.Application, http.MethodDelete, "/bans/id", "", "").Code)
+		assert.Equal(t, http.StatusNotFound, adminRequest(h.Application, http.MethodPost, "/bans/id"+"/release", "", "{}").Code)
 	})
 
 	t.Run("rejects duplicate authorization headers", func(t *testing.T) {
@@ -381,7 +381,7 @@ func TestNewApplication(t *testing.T) {
 		assert.Equal(
 			t,
 			http.StatusUnauthorized,
-			adminRequest(h.Application, http.MethodDelete, "/bans/id", "secret", "").Code,
+			adminRequest(h.Application, http.MethodPost, "/bans/id"+"/release", "secret", "{}").Code,
 		)
 	})
 
@@ -396,7 +396,7 @@ func TestNewApplication(t *testing.T) {
 		assert.Equal(
 			t,
 			http.StatusNotFound,
-			adminRequest(management, http.MethodDelete, "/bans/id", "admin-token", "").Code,
+			adminRequest(management, http.MethodPost, "/bans/id"+"/release", "admin-token", "{}").Code,
 		)
 	})
 
@@ -436,7 +436,7 @@ func TestNewApplication(t *testing.T) {
 				Threshold: 1,
 			},
 			Actions: detection.Actions{
-				Ban: 3 * time.Second,
+				Ban: detection.BanAction{Duration: 3 * time.Second},
 			},
 		}
 		store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "warden.db"))
@@ -452,7 +452,7 @@ func TestNewApplication(t *testing.T) {
 				MaxAttempts: retry.DefaultMaxAttempts,
 			},
 		}
-		expirer, err := bans.NewExpiryService(store, []string{"notify"})
+		expirer, err := bans.NewExpiryService(store)
 		require.NoError(t, err)
 
 		runner := enforcement.Start(t.Context(), store, expirer, destinations, retry.DefaultRetryPolicy(), slog.Default())
@@ -464,7 +464,7 @@ func TestNewApplication(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Snitch-Timestamp", ts)
 		req.Header.Set("X-Snitch-Signature", signing.Signature("inbound", ts, []byte(body)))
-		processor, err := ingestion.New(store, []detection.Rule{rule}, []string{"notify"}, bans.Policy{})
+		processor, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"notify"}), bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -558,7 +558,7 @@ func TestIncidentsRoute(t *testing.T) {
 	operations, err := overview.NewService(store)
 	require.NoError(t, err)
 
-	processor, err := ingestion.New(store, []detection.Rule{{
+	processor, err := ingestion.New(store, withTestDestinations([]detection.Rule{{
 		Name: "admin-audit",
 		Selector: detection.Selector{
 			Kind: events.KindAdmin,
@@ -568,7 +568,7 @@ func TestIncidentsRoute(t *testing.T) {
 			Threshold: 1,
 			Window:    time.Minute,
 		},
-	}}, nil, bans.Policy{})
+	}}, []string{"edge"}), bans.Policy{})
 	require.NoError(t, err)
 
 	application := newTestServer(server.Config{
@@ -924,4 +924,8 @@ func newTestServer(config server.Config) appkithttpserver.Handlers {
 	}
 
 	return server.New(config)
+}
+
+func (noOpBanAdministration) Destinations() model.DestinationCatalog {
+	return model.DestinationCatalog{}
 }

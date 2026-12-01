@@ -70,8 +70,8 @@ func TestRun(t *testing.T) {
 		t.Parallel()
 
 		options := testOptions(t)
-		options.Config.Enforcements.RetryInitialDelay = 20 * time.Second
-		options.Config.Enforcements.RetryMaxDelay = 10 * time.Second
+		options.Config.Destinations.RetryInitialDelay = 20 * time.Second
+		options.Config.Destinations.RetryMaxDelay = 10 * time.Second
 
 		err := Run(t.Context(), options)
 
@@ -87,10 +87,11 @@ func TestRun(t *testing.T) {
 
 		options := testOptions(t)
 		options.ObserveOnly = false
+		options.Config.Destinations = config.Destinations{}
 
 		err := Run(t.Context(), options)
 
-		require.ErrorContains(t, err, "automatic ban rules require at least one enforcement destination")
+		require.ErrorContains(t, err, "unknown destination")
 
 		_, statErr := os.Stat(options.Database)
 
@@ -125,6 +126,7 @@ func testOptions(t *testing.T) Options {
 		ListenAddress:           "127.0.0.1:0",
 		ManagementListenAddress: "127.0.0.1:0",
 		Config: config.Config{
+			Destinations: config.Destinations{Cloudflare: map[string]config.CloudflareTarget{"edge": {ZoneID: "env:ZONE", APIToken: "env:TOKEN"}}},
 			Rules: detection.Rules{"brute-force": {
 				Selector: detection.Selector{
 					Kind:   events.KindUser,
@@ -136,7 +138,7 @@ func testOptions(t *testing.T) Options {
 					Window:    time.Minute,
 				},
 				Actions: detection.Actions{
-					Ban: time.Minute,
+					Ban: detection.BanAction{Duration: time.Minute, Destinations: []string{"edge"}},
 				},
 			}},
 		},

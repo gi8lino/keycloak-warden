@@ -14,6 +14,8 @@ const (
 
 // Source describes one active reason to block an IP address.
 type Source struct {
+	// Destination identifies the enforcement target governed by this source.
+	Destination string `json:"destination" yaml:"destination"`
 	// Kind identifies the automatic or manual source of a block.
 	Kind SourceKind `json:"kind" yaml:"kind"`
 	// ExpiresAt is the UTC deadline for this source.
@@ -24,6 +26,8 @@ type Source struct {
 
 // SourceChange is a persisted source mutation, independent of effective decision revisions.
 type SourceChange struct {
+	// Destination identifies the enforcement target affected by this mutation.
+	Destination string `json:"destination" yaml:"destination"`
 	// ID is the append-only sequence within Warden's source journal.
 	ID int64 `json:"id" yaml:"id"`
 	// Kind identifies the source that was added, edited, or removed.

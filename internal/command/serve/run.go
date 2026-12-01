@@ -3,7 +3,9 @@ package serve
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/containeroo/httpkit/grace"
@@ -79,23 +81,6 @@ func Run(parent context.Context, options Options) (err error) {
 		ObserveOnly: options.ObserveOnly,
 	}
 
-	var destinations map[string]enforcement.Target
-	var names []string
-	if !options.ObserveOnly {
-		destinations, names, err = bootstrap.Destinations(options.Config.Enforcements)
-		if err != nil {
-			return err
-		}
-		if options.Config.Rules.RequiresEnforcement() && len(names) == 0 {
-			return errors.New("automatic ban rules require at least one enforcement destination")
-		}
-	}
-
-	notificationTargets, err := bootstrap.Notifications(options.Config.Notifications)
-	if err != nil {
-		return err
-	}
-
 	ctx, stop := grace.SignalContext(parent)
 	defer stop()
 
@@ -106,6 +91,53 @@ func Run(parent context.Context, options Options) (err error) {
 	defer func() {
 		err = errors.Join(err, store.Close())
 	}()
+
+	// Preserve the roles of unfinished work when its last rule reference is removed.
+	if err := bootstrap.ValidateAdmission(ctx, store, policy, time.Now()); err != nil {
+		return err
+	}
+	managed, err := store.ManagedTargets(ctx)
+	if err != nil {
+		return err
+	}
+	pending, err := store.ManagedNotificationTargets(ctx)
+	if err != nil {
+		return err
+	}
+	enforcementNames := options.Config.EnforcementNames()
+	notificationNames := options.Config.NotificationNames()
+	for _, name := range managed {
+		if !slices.Contains(enforcementNames, name) {
+			return fmt.Errorf("enforcement destination %q has outstanding work; reconcile it before removing or changing its role", name)
+		}
+	}
+	for _, name := range pending {
+		if !slices.Contains(notificationNames, name) {
+			return fmt.Errorf("notification destination %q has outstanding work; drain it before removing or changing its role", name)
+		}
+	}
+
+	var destinations map[string]enforcement.Target
+	var names []string
+	if !options.ObserveOnly {
+		selected, err := options.Config.Destinations.Select(enforcementNames)
+		if err != nil {
+			return err
+		}
+		destinations, names, err = bootstrap.Destinations(selected)
+		if err != nil {
+			return err
+		}
+	}
+
+	selected, err := options.Config.Destinations.Select(notificationNames)
+	if err != nil {
+		return err
+	}
+	notificationTargets, err := bootstrap.Notifications(selected)
+	if err != nil {
+		return err
+	}
 
 	return execute(ctx, options, store, policy, destinations, names, notificationTargets)
 }

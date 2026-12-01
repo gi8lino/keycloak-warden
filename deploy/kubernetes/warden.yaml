@@ -5,10 +5,17 @@ protected-ips:
 
 # See docs/content/detection-rules.md for rule fields and Snitch event settings.
 # Enable optional monitoring rules below after configuring Snitch.
+manual:
+  destinations: [edge]
+  notify: [slack-bot]
+
 rules:
   builtin.brute-force:
     enabled: true
     actions:
+      ban:
+        duration: 15m
+        destinations: [edge]
       notify: [slack-security, slack-bot]
 
   builtin.password-spraying:
@@ -41,34 +48,12 @@ rules:
   builtin.admin-activity-burst:
     enabled: false
 
-enforcements:
+destinations:
   cloudflare:
     edge:
       zone-id: env:CLOUDFLARE_ZONE_ID
       api-token: env:CLOUDFLARE_API_TOKEN
 
-  # Optional ban/unban message destinations (separate from incident notifications).
-  # webhook:
-  #   slack-security:
-  #     url: env:SLACK_WEBHOOK_URL
-  #     body-template: file:/config/templates/ban-slack-api.json.tmpl
-  #   slack-bot:
-  #     url: https://slack.com/api/chat.postMessage
-  #     headers:
-  #       Authorization: env:SLACK_AUTHORIZATION
-  #     template-vars:
-  #       channel: env:SLACK_CHANNEL
-  #     body-template: file:/config/templates/ban-slack-bot.json.tmpl
-  #     response:
-  #       json:
-  #         pointer: /ok
-  #         equals: true
-  #         error-pointer: /error
-  #   msteams:
-  #     url: env:MSTEAMS_WEBHOOK_URL
-  #     body-template: file:/config/templates/ban-msteams.json.tmpl
-
-notifications:
   webhook:
     slack-security:
       url: env:SLACK_WEBHOOK_URL

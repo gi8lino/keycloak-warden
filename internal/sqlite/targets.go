@@ -24,8 +24,8 @@ func managedTargets(ctx context.Context, q interface {
 SELECT DISTINCT q.destination
 FROM deliveries AS q
 JOIN decisions AS d USING (ip)
-WHERE d.state = 'banned'
-    OR q.acknowledged < d.revision
+WHERE q.state = 'banned'
+    OR q.acknowledged < q.revision
 ORDER BY q.destination
 `)
 	if err != nil {

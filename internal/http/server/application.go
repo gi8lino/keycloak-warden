@@ -26,6 +26,7 @@ func newApplication(config Config) http.Handler {
 	// An absent administrator credential disables every administrative route.
 	if config.AdminToken != "" && config.BanAdmin != nil {
 		guard := middleware.AuthenticateAdmin(config.AdminToken)
+		mux.Handle("GET /destinations", httpkitmiddleware.Chain(endpoint.Destinations(config.BanAdmin), guard))
 
 		mux.Handle("POST /bans", httpkitmiddleware.Chain(
 			endpoint.CreateBan(config.BanAdmin, config.Logger),
@@ -39,8 +40,8 @@ func newApplication(config Config) http.Handler {
 			endpoint.GetBan(config.BanAdmin, config.Logger),
 			guard,
 		))
-		mux.Handle("DELETE /bans/{id}", httpkitmiddleware.Chain(
-			endpoint.DeleteBan(config.BanAdmin, config.Logger),
+		mux.Handle("POST /bans/{id}/release", httpkitmiddleware.Chain(
+			endpoint.ReleaseBan(config.BanAdmin, config.Logger),
 			guard,
 		))
 	}

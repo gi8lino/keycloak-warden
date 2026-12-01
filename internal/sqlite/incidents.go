@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"encoding/json"
 	"uuid"
 
 	"github.com/gi8lino/keycloak-warden/pkg/model"
@@ -19,7 +20,12 @@ func (t *transaction) RecordIncident(ctx context.Context, item model.Incident, d
 		effectiveBanUntil = item.EffectiveBanUntil.UnixMilli()
 	}
 
-	_, err := t.tx.ExecContext(
+	destinationsJSON, err := json.Marshal(item.BanDestinations)
+	if err != nil {
+		return "", err
+	}
+
+	_, err = t.tx.ExecContext(
 		ctx,
 		`
 INSERT INTO incidents (
@@ -43,6 +49,7 @@ INSERT INTO incidents (
     count,
     threshold,
     ban_until,
+    ban_destinations,
     observe_only,
     group_by,
     group_key,
@@ -54,6 +61,7 @@ INSERT INTO incidents (
     decision_revision
 )
 VALUES (
+    ?,
     ?,
     ?,
     ?,
@@ -105,6 +113,7 @@ VALUES (
 		item.Count,
 		item.Threshold,
 		banUntil,
+		string(destinationsJSON),
 		item.ObserveOnly,
 		item.GroupBy,
 		item.GroupKey,
@@ -119,7 +128,12 @@ VALUES (
 		return "", err
 	}
 
-	if err := t.enqueueNotifications(ctx, item, destinations); err != nil {
+	if err := t.EnqueueNotification(ctx, model.Notification{
+		ID:       item.ID,
+		Kind:     model.NotificationIncident,
+		At:       item.At,
+		Incident: &item,
+	}, destinations); err != nil {
 		return "", err
 	}
 

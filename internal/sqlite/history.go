@@ -11,7 +11,7 @@ import (
 )
 
 // syncDeliveryHistory registers queued destinations and retires unfinished earlier revisions.
-func syncDeliveryHistory(ctx context.Context, tx *sql.Tx, d model.Decision) error {
+func syncDeliveryHistory(ctx context.Context, tx *sql.Tx, destination string, d model.Decision) error {
 	if _, err := tx.ExecContext(
 		ctx,
 		`
@@ -20,42 +20,23 @@ SET
     status = ?,
     superseded_by = ?
 WHERE ip = ?
+    AND destination = ?
     AND revision < ?
     AND status IN ('pending', 'retrying')
 `,
 		model.DeliverySuperseded,
 		d.Revision,
 		d.IP,
+		destination,
 		d.Revision,
 	); err != nil {
 		return err
 	}
 
-	_, err := tx.ExecContext(
-		ctx,
-		`
-INSERT INTO delivery_history (
-    ip,
-    revision,
-    destination,
-    desired_state,
-    status
-)
-SELECT
-    ip,
-    ?,
-    destination,
-    ?,
-    ?
-FROM deliveries
-WHERE ip = ?
-ON CONFLICT DO NOTHING
-`,
-		d.Revision,
-		d.State,
-		model.DeliveryPending,
-		d.IP,
-	)
+	_, err := tx.ExecContext(ctx, `
+INSERT INTO delivery_history (ip, revision, destination, desired_state, expires, status)
+VALUES (?, ?, ?, ?, ?, ?)
+`, d.IP, d.Revision, destination, d.State, d.ExpiresAt.UnixMilli(), model.DeliveryPending)
 
 	return err
 }
@@ -186,7 +167,8 @@ WITH page AS (
 SELECT
     h.destination,
     h.revision,
-    COALESCE(h.desired_state, ''),
+    h.desired_state,
+    h.expires,
     h.status,
     h.acknowledged_at,
     COALESCE(h.superseded_by, 0),
@@ -230,11 +212,13 @@ ORDER BY h.revision DESC, h.destination, a.number
 	for rows.Next() {
 		var d model.Delivery
 		var acknowledged, retry, number, completed sql.NullInt64
+		var expires int64
 		var message sql.NullString
 		if err := rows.Scan(
 			&d.Destination,
 			&d.Revision,
 			&d.DesiredState,
+			&expires,
 			&d.Status,
 			&acknowledged,
 			&d.SupersededByRevision,
@@ -245,6 +229,8 @@ ORDER BY h.revision DESC, h.destination, a.number
 		); err != nil {
 			return nil, false, err
 		}
+
+		d.ExpiresAt = time.UnixMilli(expires).UTC()
 
 		if startsNewDelivery(history, d) {
 			if len(history) == page.Groups {

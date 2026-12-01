@@ -2,6 +2,9 @@ package bans
 
 import (
 	"context"
+	"errors"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/gi8lino/keycloak-warden/pkg/model"
@@ -13,15 +16,17 @@ type Transaction interface {
 	// EnsureDecision creates the stable identity used by independent ban sources.
 	EnsureDecision(context.Context, string) error
 	// Source reads an existing source, including one which has already expired.
-	Source(context.Context, string, model.SourceKind) (model.Source, bool, error)
+	Source(context.Context, string, model.SourceKind, string) (model.Source, bool, error)
 	// PutSource persists the source exactly as supplied by the application.
 	PutSource(context.Context, string, model.Source) error
 	// Decision reads the current desired state for an address.
 	Decision(context.Context, string) (model.Decision, error)
 	// Sources reads the active reasons for a decision at the supplied time.
 	Sources(context.Context, string, time.Time) ([]model.Source, error)
-	// SaveDecision atomically persists a calculated state and synchronizes delivery work.
-	SaveDecision(context.Context, model.Decision, model.Decision, []model.Source, model.ChangeCause, bool, []string) error
+	// DestinationDecisions reads each destination’s persisted desired state.
+	DestinationDecisions(context.Context, string) (map[string]model.Decision, error)
+	// SaveDecision persists the aggregate journal revision and only changed destination states.
+	SaveDecision(context.Context, model.Decision, []model.Source, model.ChangeCause, map[string]model.Decision) error
 }
 
 // MutationTransaction adds storage operations used by administrative and expiry workflows.
@@ -29,25 +34,30 @@ type MutationTransaction interface {
 	Transaction
 	// DecisionByID loads a persisted decision for administrative release.
 	DecisionByID(context.Context, string) (model.Decision, error)
-	// DeleteSources clears every reason for a specified address.
-	DeleteSources(context.Context, string) error
-	// AdvanceBanGeneration advances the failed-login observation generation.
-	AdvanceBanGeneration(context.Context, string) error
+	// DeleteSources clears selected reasons for an address, or all when targets is nil.
+	DeleteSources(context.Context, string, []string) error
+	// AdvanceBanGeneration resets counting for selected destinations, or all when targets is nil.
+	AdvanceBanGeneration(context.Context, string, []string) error
 	// ExpiredSourceIPs lists addresses that require expiry reconciliation.
 	ExpiredSourceIPs(context.Context, time.Time) ([]string, error)
 	// DeleteExpiredSources removes elapsed sources at the given time.
 	DeleteExpiredSources(context.Context, time.Time) error
+	// EnqueueNotification stores an administrative occurrence atomically with the decision.
+	EnqueueNotification(context.Context, model.Notification, []string) error
 	// Record returns the decision and its sources within the transaction.
 	Record(context.Context, string, time.Time) (model.Record, error)
 }
 
 // ExtendSource applies the non-shortening expiry policy before persisting a source.
 func ExtendSource(ctx context.Context, tx Transaction, ip string, source model.Source) error {
+	if source.Destination == "" {
+		return errors.New("ban source destination is required")
+	}
 	if err := tx.EnsureDecision(ctx, ip); err != nil {
 		return err
 	}
 
-	previous, exists, err := tx.Source(ctx, ip, source.Kind)
+	previous, exists, err := tx.Source(ctx, ip, source.Kind, source.Destination)
 	if err != nil {
 		return err
 	}
@@ -65,9 +75,8 @@ func ReconcileDecision(
 	tx Transaction,
 	ip string,
 	now time.Time,
-	targets []string,
 ) (model.Decision, bool, error) {
-	return ReconcileDecisionWithCause(ctx, tx, ip, now, targets, model.ChangeReconciled)
+	return ReconcileDecisionWithCause(ctx, tx, ip, now, model.ChangeReconciled)
 }
 
 // ReconcileDecisionWithCause records why this effective revision changed.
@@ -76,7 +85,6 @@ func ReconcileDecisionWithCause(
 	tx Transaction,
 	ip string,
 	now time.Time,
-	targets []string,
 	cause model.ChangeCause,
 ) (model.Decision, bool, error) {
 	previous, err := tx.Decision(ctx, ip)
@@ -91,9 +99,51 @@ func ReconcileDecisionWithCause(
 
 	next, changed := Reconcile(previous, sources, now)
 
-	if err := tx.SaveDecision(ctx, previous, next, sources, cause, changed, targets); err != nil {
+	current, err := tx.DestinationDecisions(ctx, ip)
+	if err != nil {
 		return model.Decision{}, false, err
 	}
 
-	return next, changed, nil
+	byDestination := make(map[string][]model.Source)
+	for _, source := range sources {
+		byDestination[source.Destination] = append(byDestination[source.Destination], source)
+	}
+	for name := range current {
+		if _, exists := byDestination[name]; !exists {
+			byDestination[name] = nil
+		}
+	}
+
+	updates := make(map[string]model.Decision)
+	for _, name := range slices.Sorted(maps.Keys(byDestination)) {
+		prior, exists := current[name]
+		if !exists {
+			prior = model.Decision{
+				ID:    previous.ID,
+				IP:    ip,
+				State: model.DecisionUnbanned,
+			}
+		}
+		desired, modified := Reconcile(prior, byDestination[name], now)
+		if modified {
+			updates[name] = desired
+		}
+	}
+
+	if !changed && len(updates) == 0 {
+		return next, false, nil
+	}
+	// The aggregate revision orders audit history; each changed destination adopts
+	// that revision independently. Unchanged targets retain their retry state.
+	next.Revision = previous.Revision + 1
+	for name, desired := range updates {
+		desired.Revision = next.Revision
+		updates[name] = desired
+	}
+
+	if err := tx.SaveDecision(ctx, next, sources, cause, updates); err != nil {
+		return model.Decision{}, false, err
+	}
+
+	return next, true, nil
 }

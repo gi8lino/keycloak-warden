@@ -14,10 +14,10 @@ type fileConfig struct {
 	ProtectedIPs []string `yaml:"protected-ips"`
 	// Rules contains custom definitions and built-in overrides.
 	Rules map[string]ruleConfig `yaml:"rules"`
-	// Enforcements groups named enforcement destinations.
-	Enforcements Enforcements `yaml:"enforcements"`
-	// Notifications groups named incident destinations.
-	Notifications Notifications `yaml:"notifications"`
+	// Destinations holds the shared catalog.
+	Destinations Destinations `yaml:"destinations"`
+	// Manual contains defaults for operator actions.
+	Manual Manual `yaml:"manual"`
 }
 
 // Load reads one strict YAML document and resolves enabled detection rules.
@@ -48,9 +48,9 @@ func Load(path string) (Config, error) {
 	}
 
 	return Config{
-		ProtectedIPs:  raw.ProtectedIPs,
-		Rules:         rules,
-		Enforcements:  raw.Enforcements,
-		Notifications: raw.Notifications,
+		ProtectedIPs: raw.ProtectedIPs,
+		Rules:        rules,
+		Destinations: raw.Destinations,
+		Manual:       raw.Manual,
 	}, nil
 }

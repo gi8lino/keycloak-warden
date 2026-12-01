@@ -16,10 +16,10 @@ import (
 )
 
 // senderFunc adapts a test function to an incident sender.
-type senderFunc func(context.Context, model.Incident) error
+type senderFunc func(context.Context, model.Notification) error
 
 // Deliver calls the configured test sender.
-func (f senderFunc) Deliver(ctx context.Context, incident model.Incident) error {
+func (f senderFunc) Deliver(ctx context.Context, incident model.Notification) error {
 	return f(ctx, incident)
 }
 
@@ -139,7 +139,7 @@ func TestRunner(t *testing.T) {
 		}
 		targets := map[string]Target{
 			"slack-ops": {
-				Provider: senderFunc(func(_ context.Context, item model.Incident) error {
+				Provider: senderFunc(func(_ context.Context, item model.Notification) error {
 					assert.Equal(t, "018f1234-5678-7000-8000-000000000007", item.ID)
 
 					return errors.New("receiver unavailable")
@@ -152,9 +152,9 @@ func TestRunner(t *testing.T) {
 		defer runner.Close()
 
 		q.jobs <- Job{
-			ID:          "018f1234-5678-7000-8000-000000000001",
-			Incident:    model.Incident{ID: "018f1234-5678-7000-8000-000000000007"},
-			Destination: "slack-ops",
+			ID:           "018f1234-5678-7000-8000-000000000001",
+			Notification: model.Notification{ID: "018f1234-5678-7000-8000-000000000007"},
+			Destination:  "slack-ops",
 		}
 		q.wakeup <- struct{}{}
 		var result Completion
@@ -180,7 +180,7 @@ func TestRunner(t *testing.T) {
 		started := make(chan struct{})
 		targets := map[string]Target{
 			"audit": {
-				Provider: senderFunc(func(ctx context.Context, _ model.Incident) error {
+				Provider: senderFunc(func(ctx context.Context, _ model.Notification) error {
 					close(started)
 					<-ctx.Done()
 

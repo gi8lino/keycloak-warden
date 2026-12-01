@@ -2,12 +2,53 @@ package model
 
 import "time"
 
-// NotificationDelivery describes one retained incident occurrence delivery.
+// NotificationKind identifies the event that caused an occurrence notification.
+type NotificationKind string
+
+const (
+	// NotificationIncident reports a detection threshold crossing.
+	NotificationIncident NotificationKind = "incident"
+	// NotificationManualBan reports a committed manual ban request.
+	NotificationManualBan NotificationKind = "manual-ban"
+	// NotificationManualRelease reports a committed manual release.
+	NotificationManualRelease NotificationKind = "manual-release"
+)
+
+// Notification is the immutable occurrence sent to a notification webhook.
+// Exactly one of Incident and Manual is present, according to Kind.
+type Notification struct {
+	// ID identifies this occurrence independently of each delivery.
+	ID string `json:"id"`
+	// Kind identifies the originating workflow.
+	Kind NotificationKind `json:"kind"`
+	// At is the time of the committed action or threshold hit.
+	At time.Time `json:"at"`
+	// Incident contains detection context for incident notifications.
+	Incident *Incident `json:"incident,omitempty"`
+	// Manual contains the committed administrative action for manual notifications.
+	Manual *ManualAction `json:"manual,omitempty"`
+}
+
+// ManualAction describes an administrative request, not external delivery success.
+type ManualAction struct {
+	// Decision is the aggregate desired state after the request.
+	Decision Decision `json:"decision"`
+	// Destinations identifies the targets selected by the operation.
+	Destinations []string `json:"destinations"`
+	// Reason is the supplied explanation for a manual ban.
+	Reason string `json:"reason,omitempty"`
+	// RequestedUntil is the requested manual expiry, absent for releases.
+	RequestedUntil *time.Time `json:"requestedUntil,omitempty"`
+}
+
+// NotificationDelivery describes one retained occurrence delivery.
 type NotificationDelivery struct {
-	// ID identifies the delivery independently of its incident.
+	// ID identifies the delivery independently of its occurrence.
 	ID string `json:"id" yaml:"id"`
-	// IncidentID identifies the original incident, which may have been pruned.
-	IncidentID string `json:"incidentId" yaml:"incidentId"`
+	// OccurrenceID identifies the original immutable notification occurrence.
+	OccurrenceID string `json:"occurrenceId" yaml:"occurrenceId"`
+	// Kind identifies the originating workflow.
+	Kind NotificationKind `json:"kind" yaml:"kind"`
 	// Destination is the configured webhook name.
 	Destination string `json:"destination" yaml:"destination"`
 	// Status is pending, retrying, delivered or exhausted.

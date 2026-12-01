@@ -22,24 +22,24 @@ func (s *Store) Next(ctx context.Context, now time.Time) (*enforcement.Job, erro
 		`
 SELECT
     d.id,
-    d.revision,
+    q.revision,
     d.ip,
-    d.state,
-    d.expires,
+    q.state,
+    q.expires,
     q.destination,
     COALESCE(b.delay_ms, 0)
 FROM deliveries AS q
 JOIN decisions AS d USING (ip)
 JOIN delivery_history AS h ON h.ip = q.ip
     AND h.destination = q.destination
-    AND h.revision = d.revision
+    AND h.revision = q.revision
 LEFT JOIN destination_backoff AS b ON b.destination = q.destination
-WHERE q.acknowledged < d.revision
+WHERE q.acknowledged < q.revision
     AND h.status IN ('pending', 'retrying')
     AND COALESCE(b.retry_at, 0) <= ?
     AND q.retry_at <= ?
-    AND (d.state = ? OR d.expires > ?)
-ORDER BY q.retry_at, d.expires, q.destination
+    AND (q.state = ? OR q.expires > ?)
+ORDER BY q.retry_at, q.expires, q.destination
 LIMIT 1
 `,
 		now.UnixMilli(),
@@ -92,7 +92,7 @@ func (s *Store) Finish(ctx context.Context, job enforcement.Job, deliveryErr err
 	// Record the completed attempt, but never let a stale result change current
 	// acknowledgements, retry scheduling, backoff, or superseded history status.
 	var revision int64
-	if err := tx.QueryRowContext(ctx, "SELECT revision FROM decisions WHERE ip = ?", job.Decision.IP).Scan(&revision); err != nil {
+	if err := tx.QueryRowContext(ctx, "SELECT revision FROM deliveries WHERE ip = ? AND destination = ?", job.Decision.IP, job.Destination).Scan(&revision); err != nil {
 		return err
 	}
 	if revision != job.Decision.Revision {
@@ -184,9 +184,9 @@ FROM (
     JOIN decisions AS d USING (ip)
     JOIN delivery_history AS h ON h.ip = q.ip
         AND h.destination = q.destination
-        AND h.revision = d.revision
+        AND h.revision = q.revision
     LEFT JOIN destination_backoff AS b ON b.destination = q.destination
-    WHERE q.acknowledged < d.revision
+    WHERE q.acknowledged < q.revision
         AND h.status IN ('pending', 'retrying')
 )
 `).Scan(&due)

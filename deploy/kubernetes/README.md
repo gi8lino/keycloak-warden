@@ -22,7 +22,7 @@ Give the [Cloudflare API token](https://dash.cloudflare.com/profile/api-tokens) 
 
 Set `CLOUDFLARE_ZONE_ID` (32 hexadecimal characters) and `CLOUDFLARE_API_TOKEN` in your copied Kubernetes Secret.
 
-The example configures `enforcements.cloudflare.edge`; Warden resolves `zone-id: env:CLOUDFLARE_ZONE_ID` and `api-token: env:CLOUDFLARE_API_TOKEN` at startup. Additional Cloudflare accounts or zones can be configured as separate named targets.
+The example configures `destinations.cloudflare.edge`; Warden resolves `zone-id: env:CLOUDFLARE_ZONE_ID` and `api-token: env:CLOUDFLARE_API_TOKEN` at startup. Additional Cloudflare accounts or zones can be configured as separate named targets.
 
 ### Incident notifications
 
@@ -38,7 +38,7 @@ The example sends brute-force incidents to two named Slack webhooks while Cloudf
 | `incident-msteams.json.tmpl`   | Incident Adaptive Card for Teams Workflows          |
 
 ```yaml
-notifications:
+destinations:
   webhook:
     slack-security:
       url: env:SLACK_WEBHOOK_URL
@@ -57,9 +57,9 @@ notifications:
           error-pointer: /error
 ```
 
-The `builtin.brute-force` rule selects `[slack-security, slack-bot]` under `actions.notify`. Remove unused definitions and references. To enable Teams, uncomment `notifications.webhook.msteams-administrators`, add `MSTEAMS_WEBHOOK_URL` to the Secret, and reference `msteams-administrators` in the desired rule. Confirm that the endpoint accepts the chosen card format.
+The `builtin.brute-force` rule explicitly bans at `edge` and selects `[slack-security, slack-bot]` under `actions.notify`. Remove unused definitions and references. To enable Teams, uncomment `destinations.webhook.msteams-administrators`, add `MSTEAMS_WEBHOOK_URL` to the Secret, and reference `msteams-administrators` in the desired rule. Confirm that the endpoint accepts the chosen card format.
 
-Notifications are sent on incident creation, not automatic ban renewal or release. Enable the commented `enforcements.webhook` entries with ban templates to also receive ban/unban updates. Both kinds of templates use `.Payload` for typed fields and `.Vars` for resolved template variables. Without a template, webhooks send canonical JSON.
+Notifications are sent on incident creation and, when configured, manual ban and manual release. Automatic renewal and expiry do not send occurrence notifications. The incident templates handle all three notification kinds; use the ban templates only for separately named enforcement webhooks. Both template contracts expose `.Payload` and `.Vars`.
 
 Drain pending notifications and reconcile outstanding enforcement obligations before removing or renaming destinations. Warden refuses to remove destinations with outstanding obligations.
 
@@ -75,7 +75,7 @@ Webhook `url`, `body-template`, and `headers` values, along with Cloudflare `zon
 
 Use `literal:` to preserve values that would otherwise be interpreted as resolver references. `secret:` removes trailing line endings but preserves spaces and tabs; `file:` trims surrounding whitespace. Secrets are read at startup, so restart Warden after changing them.
 
-Every configured destination is resolved at startup; notifications are sent only when selected by a rule. Required values must resolve to nonblank strings, and invalid references fail startup.
+Every configured destination is resolved at startup (except enforcement in observe-only mode); notifications are sent only when selected by a rule or manual action. Webhooks that enforce decisions declare `role: enforcement`. Required values must resolve to nonblank strings, and invalid references fail startup.
 
 Header names are literal and validated. Content-Type is reserved, and Warden requires HTTPS webhook URLs except for explicit loopback hosts.
 
@@ -136,7 +136,7 @@ kubectl -n keycloak exec deployment/keycloak-warden -- \
   /warden unban 203.0.113.42
 ```
 
-Unbanning clears both manual and automatic bans for that IP address.
+Unbanning clears both manual and automatic bans for that IP address by default. Use `--destinations edge` to release only the named destination. Both commands accept `--notify` to override the shared manual notification defaults.
 
 If you customize the application port or route prefix, set `WARDEN__LISTEN_ADDRESS` and `WARDEN__ROUTE_PREFIX` in the container environment so the CLI and server share them.
 

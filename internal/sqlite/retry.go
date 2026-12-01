@@ -30,20 +30,20 @@ SELECT
         SELECT MAX(a.number)
         FROM delivery_attempts a
         WHERE a.ip = d.ip
-            AND a.revision = d.revision
+            AND a.revision = q.revision
             AND a.destination = h.destination
     ), 0)
 FROM decisions d
-JOIN delivery_history h ON h.ip = d.ip
-    AND h.revision = d.revision
 JOIN deliveries q ON q.ip = d.ip
-    AND q.destination = h.destination
+JOIN delivery_history h ON h.ip = d.ip
+    AND h.destination = q.destination
+    AND h.revision = q.revision
 WHERE d.id = ?
-    AND d.revision = ?
+    AND q.revision = ?
     AND h.destination = ?
     AND h.status = 'exhausted'
-    AND q.acknowledged < d.revision
-    AND (d.state = 'unbanned' OR d.expires > ?)
+    AND q.acknowledged < q.revision
+    AND (q.state = 'unbanned' OR q.expires > ?)
 `,
 		request.DecisionID,
 		request.Revision,

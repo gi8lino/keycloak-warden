@@ -3,7 +3,9 @@ package ingestion_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/netip"
+	"slices"
 	"testing"
 	"time"
 
@@ -48,6 +50,8 @@ type fakeTx struct {
 	blocked bool
 	// unchanged models a threshold hit that did not revise the effective decision.
 	unchanged bool
+	// sources stores destination-scoped test reasons.
+	sources []model.Source
 	// targets records destinations passed to the transaction.
 	targets []string
 	// until captures the requested automatic ban expiry.
@@ -85,13 +89,14 @@ func (tx *fakeTx) EnsureDecision(context.Context, string) error {
 }
 
 // Source reports that the automatic source is not yet stored.
-func (tx *fakeTx) Source(context.Context, string, model.SourceKind) (model.Source, bool, error) {
+func (tx *fakeTx) Source(context.Context, string, model.SourceKind, string) (model.Source, bool, error) {
 	return model.Source{}, false, nil
 }
 
 // PutSource records the source selected by the detection policy.
 func (tx *fakeTx) PutSource(_ context.Context, _ string, source model.Source) error {
 	tx.until = source.ExpiresAt
+	tx.sources = append(tx.sources, source)
 
 	return nil
 }
@@ -110,12 +115,27 @@ func (tx *fakeTx) Decision(_ context.Context, ip string) (model.Decision, error)
 
 // Sources exposes the new automatic source to application reconciliation.
 func (tx *fakeTx) Sources(context.Context, string, time.Time) ([]model.Source, error) {
-	return []model.Source{{Kind: model.SourceAutomatic, ExpiresAt: tx.until}}, nil
+	return tx.sources, nil
+}
+
+// DestinationDecisions returns an already-applied state for unchanged observations.
+func (tx *fakeTx) DestinationDecisions(ctx context.Context, ip string) (map[string]model.Decision, error) {
+	result := make(map[string]model.Decision)
+	if tx.unchanged {
+		for _, source := range tx.sources {
+			decision, err := tx.Decision(ctx, ip)
+			if err != nil {
+				return nil, err
+			}
+			result[source.Destination] = decision
+		}
+	}
+	return result, nil
 }
 
 // SaveDecision records destination identifiers from the application.
-func (tx *fakeTx) SaveDecision(_ context.Context, _, _ model.Decision, _ []model.Source, _ model.ChangeCause, _ bool, targets []string) error {
-	tx.targets = append([]string(nil), targets...)
+func (tx *fakeTx) SaveDecision(_ context.Context, _ model.Decision, _ []model.Source, _ model.ChangeCause, updates map[string]model.Decision) error {
+	tx.targets = slices.Sorted(maps.Keys(updates))
 
 	return nil
 }
@@ -126,7 +146,7 @@ func TestNew(t *testing.T) {
 	t.Run("rejects missing repository", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := ingestion.New(nil, []detection.Rule{{
+		_, err := ingestion.New(nil, withTestDestinations([]detection.Rule{{
 			Name: "brute-force",
 			Selector: detection.Selector{
 				Kind:   events.KindUser,
@@ -138,9 +158,9 @@ func TestNew(t *testing.T) {
 				Window:    time.Minute,
 			},
 			Actions: detection.Actions{
-				Ban: time.Minute,
+				Ban: detection.BanAction{Duration: time.Minute},
 			},
-		}}, nil, bans.Policy{})
+		}}, []string{"edge"}), bans.Policy{})
 
 		require.ErrorContains(t, err, "repository")
 	})
@@ -148,7 +168,7 @@ func TestNew(t *testing.T) {
 	t.Run("rejects invalid rule", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := ingestion.New(&fakeRepository{}, []detection.Rule{{}}, nil, bans.Policy{})
+		_, err := ingestion.New(&fakeRepository{}, withTestDestinations([]detection.Rule{{}}, []string{"edge"}), bans.Policy{})
 
 		require.ErrorContains(t, err, "threshold")
 	})
@@ -175,7 +195,7 @@ func processEvent(t *testing.T, event events.Envelope, count int, inserted bool)
 
 	tx := &fakeTx{inserted: inserted, count: count}
 	repo := &fakeRepository{tx: tx}
-	service, err := ingestion.New(repo, []detection.Rule{{
+	service, err := ingestion.New(repo, withTestDestinations([]detection.Rule{{
 		Name: "brute-force",
 		Selector: detection.Selector{
 			Kind:   events.KindUser,
@@ -187,9 +207,9 @@ func processEvent(t *testing.T, event events.Envelope, count int, inserted bool)
 			Window:    time.Minute,
 		},
 		Actions: detection.Actions{
-			Ban: 15 * time.Minute,
+			Ban: detection.BanAction{Duration: 15 * time.Minute},
 		},
-	}}, nil, bans.Policy{})
+	}}, []string{"edge"}), bans.Policy{})
 
 	require.NoError(t, err)
 
@@ -310,7 +330,7 @@ func assertProcessingOutcome(t *testing.T, kind, ip string, inserted bool, count
 		unchanged: unchanged,
 	}
 	repo := &fakeRepository{tx: tx}
-	service, err := ingestion.New(repo, []detection.Rule{{
+	service, err := ingestion.New(repo, withTestDestinations([]detection.Rule{{
 		Name: "brute-force",
 		Selector: detection.Selector{
 			Kind:   events.KindUser,
@@ -322,9 +342,9 @@ func assertProcessingOutcome(t *testing.T, kind, ip string, inserted bool, count
 			Window:    time.Minute,
 		},
 		Actions: detection.Actions{
-			Ban: 15 * time.Minute,
+			Ban: detection.BanAction{Duration: 15 * time.Minute},
 		},
-	}}, nil, bans.Policy{})
+	}}, []string{"edge"}), bans.Policy{})
 	require.NoError(t, err)
 
 	event := validEvent()
@@ -405,7 +425,7 @@ func TestServicePassesTargetsToStorage(t *testing.T) {
 		tx := &fakeTx{inserted: true, count: 1}
 		repo := &fakeRepository{tx: tx}
 		targets := []string{"cloudflare.edge", "webhook.slack"}
-		service, err := ingestion.New(repo, []detection.Rule{{
+		service, err := ingestion.New(repo, withTestDestinations([]detection.Rule{{
 			Name: "brute-force",
 			Selector: detection.Selector{
 				Kind:   events.KindUser,
@@ -417,9 +437,9 @@ func TestServicePassesTargetsToStorage(t *testing.T) {
 				Window:    time.Minute,
 			},
 			Actions: detection.Actions{
-				Ban: 15 * time.Minute,
+				Ban: detection.BanAction{Duration: 15 * time.Minute},
 			},
-		}}, targets, bans.Policy{})
+		}}, targets), bans.Policy{})
 		require.NoError(t, err)
 
 		targets[0] = "modified"
@@ -438,7 +458,7 @@ func TestServiceProcessCommitFailure(t *testing.T) {
 
 		tx := &fakeTx{inserted: true, count: 5}
 		repository := &fakeRepository{tx: tx, commitErr: errors.New("commit failed")}
-		service, err := ingestion.New(repository, []detection.Rule{{
+		service, err := ingestion.New(repository, withTestDestinations([]detection.Rule{{
 			Name: "brute-force",
 			Selector: detection.Selector{
 				Kind:   events.KindUser,
@@ -450,9 +470,9 @@ func TestServiceProcessCommitFailure(t *testing.T) {
 				Window:    time.Minute,
 			},
 			Actions: detection.Actions{
-				Ban: time.Minute,
+				Ban: detection.BanAction{Duration: time.Minute},
 			},
-		}}, []string{"edge"}, bans.Policy{})
+		}}, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		result, err := service.Process(t.Context(), validEvent(), time.Now)
@@ -475,7 +495,7 @@ func TestProtectedEvents(t *testing.T) {
 		require.NoError(t, err)
 
 		repo := &fakeRepository{tx: &fakeTx{inserted: true, count: 1}}
-		service, err := ingestion.New(repo, []detection.Rule{{
+		service, err := ingestion.New(repo, withTestDestinations([]detection.Rule{{
 			Name: "brute-force",
 			Selector: detection.Selector{
 				Kind:   events.KindUser,
@@ -487,9 +507,9 @@ func TestProtectedEvents(t *testing.T) {
 				Window:    time.Minute,
 			},
 			Actions: detection.Actions{
-				Ban: 15 * time.Minute,
+				Ban: detection.BanAction{Duration: 15 * time.Minute},
 			},
-		}}, nil, bans.Policy{Protection: protection})
+		}}, []string{"edge"}), bans.Policy{Protection: protection})
 		require.NoError(t, err)
 
 		result, err := service.Process(t.Context(), validEvent(), time.Now)
@@ -509,7 +529,7 @@ func TestProtectedEvents(t *testing.T) {
 		require.NoError(t, err)
 
 		repo := &fakeRepository{tx: &fakeTx{inserted: true, count: 5}}
-		service, err := ingestion.New(repo, []detection.Rule{{
+		service, err := ingestion.New(repo, withTestDestinations([]detection.Rule{{
 			Name: "brute-force",
 			Selector: detection.Selector{
 				Kind:   events.KindUser,
@@ -521,9 +541,9 @@ func TestProtectedEvents(t *testing.T) {
 				Window:    time.Minute,
 			},
 			Actions: detection.Actions{
-				Ban: 15 * time.Minute,
+				Ban: detection.BanAction{Duration: 15 * time.Minute},
 			},
-		}}, nil, bans.Policy{
+		}}, []string{"edge"}), bans.Policy{
 			Protection:  protection,
 			ObserveOnly: true,
 		})
@@ -548,7 +568,7 @@ func TestProtectedEvents(t *testing.T) {
 		require.NoError(t, err)
 
 		repo := &fakeRepository{tx: &fakeTx{inserted: true, count: 4}}
-		service, err := ingestion.New(repo, []detection.Rule{{
+		service, err := ingestion.New(repo, withTestDestinations([]detection.Rule{{
 			Name: "brute-force",
 			Selector: detection.Selector{
 				Kind:   events.KindUser,
@@ -560,9 +580,9 @@ func TestProtectedEvents(t *testing.T) {
 				Window:    time.Minute,
 			},
 			Actions: detection.Actions{
-				Ban: 15 * time.Minute,
+				Ban: detection.BanAction{Duration: 15 * time.Minute},
 			},
-		}}, nil, bans.Policy{Protection: protection})
+		}}, []string{"edge"}), bans.Policy{Protection: protection})
 		require.NoError(t, err)
 
 		result, err := service.Process(t.Context(), validEvent(), time.Now)

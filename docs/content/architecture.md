@@ -35,7 +35,7 @@ Snitch snapshots native user and opt-in administrative event metadata and submit
 
 At startup, [built-in rules](builtin-rules.md) are resolved from embedded YAML definitions and explicit overrides. Only enabled, validated rules reach ingestion, regardless of whether they are built-in or custom.
 
-Ingestion selects matching rules, deduplicates the observation, counts each rule's aggregation key within its receive-time window and records named threshold hits. Ban rules request an IP block through `bans`; overlapping rules reconcile the longest qualifying duration once. Observation, incident, notification admission and decision writes commit together. Incidents reference an existing effective decision even if it did not change.
+Ingestion selects matching rules, deduplicates the observation, counts each rule's aggregation key within its receive-time window and records named threshold hits. Ban rules request an IP block through `bans`; overlapping rules reconcile the longest qualifying duration for each selected destination. Observation, incident, notification admission and decision writes commit together. Incidents reference an existing effective decision even if it did not change.
 
 | Package                     | Responsibility                                                              |
 | --------------------------- | --------------------------------------------------------------------------- |
@@ -56,15 +56,15 @@ Incident records are independent of ban revisions and are available through the 
 
 An append-only source mutation journal records persisted additions, changes and removals independently of decision revisions; source-only edits do not trigger outbound reconciliation. These records start with the source journal migration and are bounded on individual inspection.
 
-A decision's `state` is either `banned` or `unbanned`. This is **Warden's desired state**, not proof that an external system has already applied it. Each destination acknowledges revisions independently, and unsuccessful deliveries are retried.
+The aggregate decision summarizes the IP; each destination has its own desired revision, state and expiry. A decision's `state` is either `banned` or `unbanned`. This is **Warden's desired state**, not proof that an external system has already applied it. Each destination acknowledges revisions independently, and unsuccessful deliveries are retried.
 
 SQLite stores these values in the constrained `decisions.state` column.
 
-Automatic expiry or a manual unban changes the desired state to `unbanned`. A manual ban and an automatic ban are independent sources; releasing an IP removes the active reasons for blocking it.
+Automatic expiry or a manual unban changes the desired state to `unbanned`. A manual ban and an automatic ban are independent sources for each destination; releasing an IP removes the active reasons for blocking it.
 
 Maintenance computes the observation retention cutoff from the longest configured detection window (at least 24 hours) and supplies that cutoff directly to SQLite. Incident retention is independent. Destination identity fingerprints are persisted to protect existing enforcement obligations from reassignment.
 
-The administrative API, `list-active`, and `inspect` return the same record shape: `decision`, `sources`, and `deliveries`. `sources` describes the independent currently active automatic or manual reasons for a block, while `deliveries` contains the last acknowledged revision for each destination. A released decision retains its historical identity and delivery acknowledgements, but has no active sources.
+The administrative API, `list-active`, and `inspect` return the same record shape: `decision`, `sources`, and `deliveries`. `sources` describes the independent currently active automatic or manual reasons for a block, while `deliveries` contains the desired state, expiry, desired revision and acknowledged revision for each destination. A released decision retains its historical identity and delivery acknowledgements, but has no active sources.
 
 A webhook receives only the desired decision (`id`, `revision`, `ipAddress`, `state`, and `expiresAt`). Failure observations are retained internally for detection and replay protection, not exported as part of the decision.
 
@@ -96,7 +96,7 @@ flowchart TD
 
 ## Delivery retry backoff
 
-The `enforcement` package calculates the capped exponential retry delay (default 10 seconds up to 5 minutes, configurable under `enforcements` with `retry-initial-delay` and `retry-max-delay`) using the destination's last persisted delay. SQLite only loads the previous delay and atomically stores the calculated pause and retry deadline along with the attempt result.
+The `enforcement` package calculates the capped exponential retry delay (default 10 seconds up to 5 minutes, configurable under `destinations` with `retry-initial-delay` and `retry-max-delay`) using the destination's last persisted delay. SQLite only loads the previous delay and atomically stores the calculated pause and retry deadline along with the attempt result.
 
 ## Expiry and release workflows
 
@@ -112,4 +112,4 @@ Warden appends an immutable revision snapshot whenever the effective desired dec
 
 The authenticated `/decisions/history` query reads this journal. `/deliveries` instead reads the current revision from existing delivery tables, including release attempts.
 
-Both delivery sections embed the same YAML delivery settings and use `internal/retry` for capped exponential backoff. The generic webhook provider renders typed payloads and delegates single-attempt HTTP delivery to Notifykit's `SendBody` API. Warden supplies the HTTP client, request and response limits, URL policy and destination identity; its own workers remain responsible for persistent retries. The provider is unaware of ban or incident semantics. Notification history and explicit retries are independently persisted; operator retries never reset lifetime attempt numbering.
+Both delivery workflows use the shared destination catalog and retry defaults and use `internal/retry` for capped exponential backoff. The generic webhook provider renders typed payloads and delegates single-attempt HTTP delivery to Notifykit's `SendBody` API. Warden supplies the HTTP client, request and response limits, URL policy and destination identity; its own workers remain responsible for persistent retries. The provider is unaware of ban or incident semantics. Manual ban and release notifications share the occurrence queue with incidents and commit atomically with the action. Notification history and explicit retries are independently persisted; operator retries never reset lifetime attempt numbering.

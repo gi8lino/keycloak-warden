@@ -25,7 +25,7 @@ warden serve --config=warden.yaml --database=/data/warden.db
 
 Use `warden serve --observe-only` (or `WARDEN__OBSERVE_ONLY=true`) to record hypothetical bans without invoking enforcement providers. Configured incident notifications remain active. This mode defaults to off. See [Configuration](/configuration/) for startup safety requirements.
 
-Configure `retry-initial-delay: 10s` and `retry-max-delay: 5m` independently under `enforcements` and `notifications` in YAML (defaults shown). See [Configuration](configuration.md) for validation and restart behavior.
+Configure `retry-initial-delay: 10s` and `retry-max-delay: 5m` under `destinations` in YAML (defaults shown). See [Configuration](configuration.md) for validation and restart behavior.
 
 A shared Snitch secret is required; set `WARDEN__SNITCH_SECRET` securely or pass `--snitch-secret`.
 
@@ -43,7 +43,7 @@ warden unban 203.0.113.10 \
   --admin-token="$WARDEN_ADMIN_TOKEN"
 ```
 
-Both commands accept multiple addresses. All administrative commands accept `--application-url` and `--admin-token`. They also accept `--request-timeout` (default `10s`), `--maintenance-timeout` (default `35s`), and `--max-response-bytes` (default `1048576`) to bound the administrative HTTP client. Both timeouts must be positive; the response limit must also be less than `MaxInt64`. When the server is not local, set `--application-url=https://your-warden.example/warden` (with the actual base path) to reach the application API. The server must be running.
+Both commands accept multiple addresses. Manual bans default to `manual.destinations`; `--destinations edge-production,edge-staging` overrides them. Release defaults to all persisted active destinations; `--destinations edge-production` releases only that target. Both commands accept `--notify slack-security` to override `manual.notify`, or `--notify=""` to suppress occurrence notifications. All administrative commands accept `--application-url` and `--admin-token`. They also accept `--request-timeout` (default `10s`), `--maintenance-timeout` (default `35s`), and `--max-response-bytes` (default `1048576`) to bound the administrative HTTP client. Both timeouts must be positive; the response limit must also be less than `MaxInt64`. When the server is not local, set `--application-url=https://your-warden.example/warden` (with the actual base path) to reach the application API. The server must be running.
 
 ## Inspect persisted state
 
@@ -98,7 +98,7 @@ See [Configuration](configuration.md) for runtime flags and [API](api.md) for th
 After fixing the destination and restarting Warden if credentials changed, use the stable decision ID, exact destination, and current revision from `inspect` or WebUI:
 
 ```sh
-warden retry-delivery 018f1234-5678-7000-8000-000000000001 webhook.receiver \
+warden retry-delivery 018f1234-5678-7000-8000-000000000001 receiver \
   --revision 4 --actor operator
 ```
 

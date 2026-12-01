@@ -77,7 +77,7 @@ func TestDeliveryReplayAfterRestart(t *testing.T) {
 				assert.NoError(t, store.Close())
 			}
 		})
-		ban, err := bans.ApplyManualBan(ctx, store, "203.0.113.25", now.Add(time.Hour), "incident", now, []string{"cloudflare.edge"})
+		ban, err := bans.ApplyManualBan(ctx, store, "203.0.113.25", now.Add(time.Hour), "incident", now, []string{"cloudflare.edge"}, nil)
 		require.NoError(t, err)
 
 		job, err := store.Next(ctx, now)
@@ -105,7 +105,7 @@ func TestDeliveryReplayAfterRestart(t *testing.T) {
 		require.NoError(t, err)
 		assert.Nil(t, pending)
 
-		_, err = bans.ReleaseAllSources(ctx, store, ban.Decision.ID, now.Add(time.Second), []string{"cloudflare.edge"})
+		_, err = bans.ReleaseSources(ctx, store, ban.Decision.ID, now.Add(time.Second), nil, nil)
 		require.NoError(t, err)
 
 		job, err = store.Next(ctx, now.Add(time.Second))
@@ -151,7 +151,7 @@ func openStore(t *testing.T, path string, targets ...string) (*sqlite.Store, *in
 			Window:    time.Minute,
 		},
 		Actions: detection.Actions{
-			Ban: 2 * time.Minute,
+			Ban: detection.BanAction{Duration: 2 * time.Minute},
 		},
 	}
 	store, err := sqlite.Open(t.Context(), path)
@@ -159,7 +159,7 @@ func openStore(t *testing.T, path string, targets ...string) (*sqlite.Store, *in
 
 	require.NoError(t, enforcement.ValidateTargets(t.Context(), store, targets))
 
-	processor, err := ingestion.New(store, []detection.Rule{rule}, targets, bans.Policy{})
+	processor, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, targets), bans.Policy{})
 	require.NoError(t, err)
 
 	return store, processor
@@ -265,13 +265,13 @@ func TestStoreWork(t *testing.T) {
 		assert.Equal(t, *extended, view.Decision)
 		assert.Equal(
 			t,
-			[]model.Acknowledgement{{Destination: "a", Revision: 0}, {Destination: "b", Revision: 1}},
+			[]model.Acknowledgement{{Destination: "a", Revision: 0, DesiredRevision: extended.Revision, State: model.DecisionBanned, ExpiresAt: extended.ExpiresAt}, {Destination: "b", Revision: 1, DesiredRevision: extended.Revision, State: model.DecisionBanned, ExpiresAt: extended.ExpiresAt}},
 			view.Deliveries,
 		)
 
 		now = extended.ExpiresAt
 
-		_, err = bans.ExpireSources(ctx, store, now, []string{"a", "b"})
+		_, err = bans.ExpireSources(ctx, store, now)
 		require.NoError(t, err)
 
 		firstRelease, err := store.Next(ctx, now)
@@ -300,8 +300,8 @@ func TestStoreWork(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, []model.Acknowledgement{
-			{Destination: "a", Revision: 3},
-			{Destination: "b", Revision: 3},
+			{Destination: "a", Revision: 3, DesiredRevision: 3, State: model.DecisionUnbanned, ExpiresAt: extended.ExpiresAt},
+			{Destination: "b", Revision: 3, DesiredRevision: 3, State: model.DecisionUnbanned, ExpiresAt: extended.ExpiresAt},
 		}, releasedRecord.Deliveries)
 
 		active, err = store.ListActive(ctx, now)
@@ -363,7 +363,7 @@ func TestStoreClosedErrors(t *testing.T) {
 
 	assert.Error(t, err)
 
-	_, err = bans.ExpireSources(t.Context(), store, time.Now(), nil)
+	_, err = bans.ExpireSources(t.Context(), store, time.Now())
 
 	assert.Error(t, err)
 	assert.Error(t, store.TransactObservation(t.Context(), func(ingestion.Transaction) error {

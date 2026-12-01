@@ -27,7 +27,7 @@ func TestConfigureDestinations(t *testing.T) {
 
 		rule := ipRule(t, "audit", 1, 0)
 		rule.Actions.Notify = []string{"audit"}
-		service, err := ingestion.New(store, []detection.Rule{rule}, nil, bans.Policy{})
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		_, err = service.Process(ctx, namedLogin(t, "one", "hq", "user", "203.0.113.1", now), func() time.Time { return now })

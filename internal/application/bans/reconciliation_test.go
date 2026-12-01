@@ -2,6 +2,8 @@ package bans
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -41,7 +43,7 @@ func (p *policyTx) EnsureDecision(context.Context, string) error {
 }
 
 // Source returns the existing source and whether it exists.
-func (p *policyTx) Source(context.Context, string, model.SourceKind) (model.Source, bool, error) {
+func (p *policyTx) Source(context.Context, string, model.SourceKind, string) (model.Source, bool, error) {
 	return p.oldSource, p.oldSourceExists, nil
 }
 
@@ -63,11 +65,24 @@ func (p *policyTx) Sources(context.Context, string, time.Time) ([]model.Source, 
 	return p.currentSources, nil
 }
 
+// DestinationDecisions returns target-specific prior state when the IP is already banned.
+func (p *policyTx) DestinationDecisions(context.Context, string) (map[string]model.Decision, error) {
+	if p.prior.State == model.DecisionBanned {
+		return map[string]model.Decision{"edge": p.prior}, nil
+	}
+	return nil, nil
+}
+
+// EnqueueNotification accepts the committed action in the fake transaction.
+func (p *policyTx) EnqueueNotification(context.Context, model.Notification, []string) error {
+	return nil
+}
+
 // SaveDecision captures the reconciled state and its delivery destinations.
-func (p *policyTx) SaveDecision(_ context.Context, _, next model.Decision, _ []model.Source, _ model.ChangeCause, changed bool, targets []string) error {
+func (p *policyTx) SaveDecision(_ context.Context, next model.Decision, _ []model.Source, _ model.ChangeCause, updates map[string]model.Decision) error {
 	p.saved = next
-	p.savedChanged = changed
-	p.savedTargets = append([]string(nil), targets...)
+	p.savedChanged = true
+	p.savedTargets = slices.Sorted(maps.Keys(updates))
 
 	return nil
 }
@@ -80,11 +95,11 @@ func TestExtendSource(t *testing.T) {
 
 		now := time.Now()
 		tx := &policyTx{
-			oldSource:       model.Source{Kind: model.SourceManual, ExpiresAt: now.Add(time.Hour)},
+			oldSource:       model.Source{Destination: "edge", Kind: model.SourceManual, ExpiresAt: now.Add(time.Hour)},
 			oldSourceExists: true,
 		}
 		err := ExtendSource(t.Context(), tx, "203.0.113.1", model.Source{
-			Kind: model.SourceManual, ExpiresAt: now.Add(time.Minute), Reason: "renewal",
+			Destination: "edge", Kind: model.SourceManual, ExpiresAt: now.Add(time.Minute), Reason: "renewal",
 		})
 
 		require.NoError(t, err)
@@ -99,7 +114,7 @@ func TestExtendSource(t *testing.T) {
 		until := time.Now().Add(time.Hour)
 		tx := &policyTx{}
 		err := ExtendSource(t.Context(), tx, "203.0.113.2", model.Source{
-			Kind: model.SourceAutomatic, ExpiresAt: until,
+			Destination: "edge", Kind: model.SourceAutomatic, ExpiresAt: until,
 		})
 
 		require.NoError(t, err)
@@ -118,16 +133,16 @@ func TestReconcileDecisionTransaction(t *testing.T) {
 		previous := model.Decision{ID: "id", IP: "203.0.113.3", State: model.DecisionUnbanned, Revision: 1}
 		tx := &policyTx{
 			prior:          previous,
-			currentSources: []model.Source{{Kind: model.SourceManual, ExpiresAt: now.Add(time.Hour)}},
+			currentSources: []model.Source{{Destination: "edge", Kind: model.SourceManual, ExpiresAt: now.Add(time.Hour)}},
 		}
-		next, changed, err := ReconcileDecision(t.Context(), tx, previous.IP, now, []string{"cloudflare.edge"})
+		next, changed, err := ReconcileDecision(t.Context(), tx, previous.IP, now)
 
 		require.NoError(t, err)
 		assert.True(t, changed)
 		assert.EqualValues(t, 2, next.Revision)
 		assert.Equal(t, model.DecisionBanned, next.State)
 		assert.Equal(t, next, tx.saved)
-		assert.Equal(t, []string{"cloudflare.edge"}, tx.savedTargets)
+		assert.Equal(t, []string{"edge"}, tx.savedTargets)
 	})
 
 	t.Run("does not change revision when effective policy is unchanged", func(t *testing.T) {
@@ -140,9 +155,9 @@ func TestReconcileDecisionTransaction(t *testing.T) {
 		}
 		tx := &policyTx{
 			prior:          previous,
-			currentSources: []model.Source{{Kind: model.SourceManual, ExpiresAt: previous.ExpiresAt}},
+			currentSources: []model.Source{{Destination: "edge", Kind: model.SourceManual, ExpiresAt: previous.ExpiresAt}},
 		}
-		next, changed, err := ReconcileDecision(t.Context(), tx, previous.IP, now, nil)
+		next, changed, err := ReconcileDecision(t.Context(), tx, previous.IP, now)
 
 		require.NoError(t, err)
 		assert.False(t, changed)
@@ -161,14 +176,14 @@ func (p *policyTx) DecisionByID(context.Context, string) (model.Decision, error)
 }
 
 // DeleteSources clears all reasons inside the test transaction.
-func (p *policyTx) DeleteSources(context.Context, string) error {
+func (p *policyTx) DeleteSources(context.Context, string, []string) error {
 	p.currentSources = nil
 
 	return nil
 }
 
 // AdvanceBanGeneration accepts the observation generation change in the test transaction.
-func (p *policyTx) AdvanceBanGeneration(context.Context, string) error { return nil }
+func (p *policyTx) AdvanceBanGeneration(context.Context, string, []string) error { return nil }
 
 // ExpiredSourceIPs returns addresses with elapsed reasons in the test transaction.
 func (p *policyTx) ExpiredSourceIPs(context.Context, time.Time) ([]string, error) {

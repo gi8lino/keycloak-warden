@@ -3,6 +3,7 @@ package bans
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"time"
 
@@ -24,11 +25,12 @@ func ApplyManualBan(
 	reason string,
 	now time.Time,
 	targets []string,
+	notify []string,
 ) (model.Record, error) {
 	var record model.Record
 	err := store.TransactDecision(ctx, func(tx MutationTransaction) error {
 		var err error
-		record, err = applyManualBan(ctx, tx, ip, until, reason, now, targets)
+		record, err = applyManualBan(ctx, tx, ip, until, reason, now, targets, notify)
 
 		return err
 	})
@@ -48,35 +50,56 @@ func applyManualBan(
 	reason string,
 	now time.Time,
 	targets []string,
+	notify []string,
 ) (model.Record, error) {
-	if err := ExtendSource(ctx, tx, ip, model.Source{
-		Kind:      model.SourceManual,
-		ExpiresAt: until,
-		Reason:    reason,
-	}); err != nil {
+	if len(targets) == 0 {
+		return model.Record{}, ErrNoDestinations
+	}
+	for _, destination := range targets {
+		if err := ExtendSource(ctx, tx, ip, model.Source{
+			Kind:        model.SourceManual,
+			Destination: destination,
+			ExpiresAt:   until,
+			Reason:      reason,
+		}); err != nil {
+			return model.Record{}, err
+		}
+	}
+
+	decision, _, err := ReconcileDecisionWithCause(ctx, tx, ip, now, model.ChangeManual)
+	if err != nil {
 		return model.Record{}, err
 	}
 
-	decision, _, err := ReconcileDecisionWithCause(ctx, tx, ip, now, targets, model.ChangeManual)
-	if err != nil {
+	if err := tx.EnqueueNotification(ctx, model.Notification{
+		Kind: model.NotificationManualBan,
+		At:   now.UTC(),
+		Manual: &model.ManualAction{
+			Decision:       decision,
+			Destinations:   slices.Clone(targets),
+			Reason:         reason,
+			RequestedUntil: new(until.UTC()),
+		},
+	}, notify); err != nil {
 		return model.Record{}, err
 	}
 
 	return tx.Record(ctx, decision.ID, now)
 }
 
-// ReleaseAllSources clears active reasons and starts a fresh observation generation.
-func ReleaseAllSources(
+// ReleaseSources clears active reasons and starts a fresh observation generation.
+func ReleaseSources(
 	ctx context.Context,
 	store Writer,
 	id string,
 	now time.Time,
 	targets []string,
+	notify []string,
 ) (model.Record, error) {
 	var record model.Record
 	err := store.TransactDecision(ctx, func(tx MutationTransaction) error {
 		var err error
-		record, err = releaseAllSources(ctx, tx, id, now, targets)
+		record, err = releaseSources(ctx, tx, id, now, targets, notify)
 
 		return err
 	})
@@ -87,13 +110,14 @@ func ReleaseAllSources(
 	return record, nil
 }
 
-// releaseAllSources validates the requested release and updates its sources and decision atomically.
-func releaseAllSources(
+// releaseSources validates the requested release and updates its sources and decision atomically.
+func releaseSources(
 	ctx context.Context,
 	tx MutationTransaction,
 	id string,
 	now time.Time,
 	targets []string,
+	notify []string,
 ) (model.Record, error) {
 	current, err := tx.DecisionByID(ctx, id)
 	if errors.Is(err, ErrNotFound) {
@@ -107,17 +131,42 @@ func releaseAllSources(
 		return model.Record{}, ErrNotFound
 	}
 
-	if err := tx.DeleteSources(ctx, current.IP); err != nil {
+	destinations, err := tx.DestinationDecisions(ctx, current.IP)
+	if err != nil {
+		return model.Record{}, err
+	}
+	var released []string
+	for _, name := range slices.Sorted(maps.Keys(destinations)) {
+		if destinations[name].State == model.DecisionBanned && (targets == nil || slices.Contains(targets, name)) {
+			released = append(released, name)
+		}
+	}
+
+	if len(released) == 0 || (targets != nil && len(released) != len(targets)) {
+		return model.Record{}, ErrNotFound
+	}
+	if err := tx.DeleteSources(ctx, current.IP, targets); err != nil {
 		return model.Record{}, err
 	}
 
 	// Retain producer IDs for replay protection while resetting the count.
-	if err := tx.AdvanceBanGeneration(ctx, current.IP); err != nil {
+	if err := tx.AdvanceBanGeneration(ctx, current.IP, targets); err != nil {
 		return model.Record{}, err
 	}
 
-	next, _, err := ReconcileDecisionWithCause(ctx, tx, current.IP, now, targets, model.ChangeRelease)
+	next, _, err := ReconcileDecisionWithCause(ctx, tx, current.IP, now, model.ChangeRelease)
 	if err != nil {
+		return model.Record{}, err
+	}
+
+	if err := tx.EnqueueNotification(ctx, model.Notification{
+		Kind: model.NotificationManualRelease,
+		At:   now.UTC(),
+		Manual: &model.ManualAction{
+			Decision:     next,
+			Destinations: released,
+		},
+	}, notify); err != nil {
 		return model.Record{}, err
 	}
 
@@ -129,12 +178,11 @@ func ExpireSources(
 	ctx context.Context,
 	store Writer,
 	now time.Time,
-	targets []string,
 ) ([]model.Decision, error) {
 	var released []model.Decision
 	err := store.TransactDecision(ctx, func(tx MutationTransaction) error {
 		var err error
-		released, err = expireSources(ctx, tx, now, targets)
+		released, err = expireSources(ctx, tx, now)
 
 		return err
 	})
@@ -150,7 +198,6 @@ func expireSources(
 	ctx context.Context,
 	tx MutationTransaction,
 	now time.Time,
-	targets []string,
 ) ([]model.Decision, error) {
 	ips, err := tx.ExpiredSourceIPs(ctx, now)
 	if err != nil {
@@ -166,7 +213,7 @@ func expireSources(
 
 	var released []model.Decision
 	for _, ip := range ips {
-		decision, changed, err := ReconcileDecisionWithCause(ctx, tx, ip, now, targets, model.ChangeExpiry)
+		decision, changed, err := ReconcileDecisionWithCause(ctx, tx, ip, now, model.ChangeExpiry)
 		if err != nil {
 			return nil, err
 		}
@@ -180,26 +227,24 @@ func expireSources(
 	return released, nil
 }
 
-// ExpiryService owns the configured destination list for expiry reconciliation.
+// ExpiryService reconciles persisted source expirations.
 type ExpiryService struct {
 	// store runs expiry operations within a single transaction.
 	store Writer
-	// targets are the configured destination identifiers for new revisions.
-	targets []string
 }
 
 // NewExpiryService constructs the application expiry workflow.
-func NewExpiryService(store Writer, targets []string) (*ExpiryService, error) {
+func NewExpiryService(store Writer) (*ExpiryService, error) {
 	if store == nil {
 		return nil, errors.New("expiry store is required")
 	}
 
-	return &ExpiryService{store: store, targets: slices.Clone(targets)}, nil
+	return &ExpiryService{store: store}, nil
 }
 
 // Expire reconciles all elapsed sources in one transaction.
 func (s *ExpiryService) Expire(ctx context.Context, now time.Time) ([]model.Decision, error) {
-	return ExpireSources(ctx, s.store, now, s.targets)
+	return ExpireSources(ctx, s.store, now)
 }
 
 // ApplyAutomaticBan extends the automatic source and reconciles its decision in the caller's transaction.
@@ -210,9 +255,18 @@ func ApplyAutomaticBan(
 	until, now time.Time,
 	targets []string,
 ) (model.Decision, bool, error) {
-	if err := ExtendSource(ctx, tx, ip, model.Source{Kind: model.SourceAutomatic, ExpiresAt: until}); err != nil {
-		return model.Decision{}, false, err
+	if len(targets) == 0 {
+		return model.Decision{}, false, ErrNoDestinations
+	}
+	for _, destination := range targets {
+		if err := ExtendSource(ctx, tx, ip, model.Source{
+			Kind:        model.SourceAutomatic,
+			Destination: destination,
+			ExpiresAt:   until,
+		}); err != nil {
+			return model.Decision{}, false, err
+		}
 	}
 
-	return ReconcileDecisionWithCause(ctx, tx, ip, now, targets, model.ChangeAutomatic)
+	return ReconcileDecisionWithCause(ctx, tx, ip, now, model.ChangeAutomatic)
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/gi8lino/keycloak-warden/internal/command/output"
 	"github.com/gi8lino/keycloak-warden/pkg/client"
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
 // run resolves validated addresses to active decision IDs and reports batch results.
@@ -15,6 +16,7 @@ func run(
 	ctx context.Context,
 	applicationURL, token string,
 	addresses []string,
+	routing model.ManualRouting,
 	write output.Writer,
 	opts ...client.Option,
 ) error {
@@ -28,7 +30,7 @@ func run(
 		return fmt.Errorf("list active bans: %w", err)
 	}
 
-	batch, failures := execute(ctx, client, addresses, decisionIDsByIP(active))
+	batch, failures := execute(ctx, client, addresses, decisionIDsByIP(active), routing)
 
 	if err := write(batch); err != nil {
 		failures = append(failures, err)

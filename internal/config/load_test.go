@@ -38,10 +38,13 @@ rules:
       threshold: 2
       window: 1m
     actions:
-      ban: 3m
-enforcements:
+      ban:
+        duration: 3m
+        destinations: [ops]
+destinations:
   webhook:
     ops:
+      role: enforcement
       url: env:WEBHOOK_URL
       body-template: file:/config/slack.tmpl
       headers:
@@ -56,13 +59,13 @@ enforcements:
 		require.NoError(t, err)
 		require.NoError(t, cfg.Validate())
 		assert.Equal(t, 2, cfg.Rules["brute-force"].Aggregation.Threshold)
-		assert.Equal(t, 3*time.Minute, cfg.Rules["brute-force"].Actions.Ban)
-		assert.Equal(t, "env:WEBHOOK_URL", cfg.Enforcements.Webhook["ops"].URL)
-		assert.Equal(t, "file:/config/slack.tmpl", cfg.Enforcements.Webhook["ops"].BodyTemplate)
-		assert.Equal(t, "env:WEBHOOK_AUTHORIZATION", cfg.Enforcements.Webhook["ops"].Headers["Authorization"])
-		assert.Equal(t, "warden", cfg.Enforcements.Webhook["ops"].Headers["X-Source"])
-		assert.Equal(t, "env:CLOUDFLARE_ZONE_ID", cfg.Enforcements.Cloudflare["primary"].ZoneID)
-		assert.Equal(t, "env:CLOUDFLARE_API_TOKEN", cfg.Enforcements.Cloudflare["primary"].APIToken)
+		assert.Equal(t, 3*time.Minute, cfg.Rules["brute-force"].Actions.Ban.Duration)
+		assert.Equal(t, "env:WEBHOOK_URL", cfg.Destinations.Webhook["ops"].URL)
+		assert.Equal(t, "file:/config/slack.tmpl", cfg.Destinations.Webhook["ops"].BodyTemplate)
+		assert.Equal(t, "env:WEBHOOK_AUTHORIZATION", cfg.Destinations.Webhook["ops"].Headers["Authorization"])
+		assert.Equal(t, "warden", cfg.Destinations.Webhook["ops"].Headers["X-Source"])
+		assert.Equal(t, "env:CLOUDFLARE_ZONE_ID", cfg.Destinations.Cloudflare["primary"].ZoneID)
+		assert.Equal(t, "env:CLOUDFLARE_API_TOKEN", cfg.Destinations.Cloudflare["primary"].APIToken)
 	})
 
 	t.Run("accepts a quoted rule name with punctuation", func(t *testing.T) {
@@ -118,10 +121,13 @@ rules:
       threshold: 2
       window: 1m
     actions:
-      ban: 3m
-enforcements:
+      ban:
+        duration: 3m
+        destinations: [ops]
+destinations:
   webhook:
     ops:
+      role: enforcement
       url: https://example.org
       headers:
         CONTENT-TYPE: text/plain
@@ -133,7 +139,7 @@ enforcements:
 	t.Run("rejects old flat target format", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Load(writeConfig(t, "enforcements:\n  edge:\n    provider: cloudflare\n    zone-id: example\n"))
+		_, err := Load(writeConfig(t, "destinations:\n  edge:\n    provider: cloudflare\n    zone-id: example\n"))
 
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
@@ -141,7 +147,7 @@ enforcements:
 	t.Run("rejects provider fields inside webhook", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Load(writeConfig(t, "enforcements:\n  webhook:\n    ops:\n      url: https://example.org\n      provider: webhook\n"))
+		_, err := Load(writeConfig(t, "destinations:\n  webhook:\n    ops:\n      role: enforcement\n      url: https://example.org\n      provider: webhook\n"))
 
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
@@ -149,7 +155,7 @@ enforcements:
 	t.Run("rejects signing secret field", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Load(writeConfig(t, "enforcements:\n  webhook:\n    ops:\n      url: https://example.org\n      signing-secret: old\n"))
+		_, err := Load(writeConfig(t, "destinations:\n  webhook:\n    ops:\n      role: enforcement\n      url: https://example.org\n      signing-secret: old\n"))
 
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
@@ -157,7 +163,7 @@ enforcements:
 	t.Run("rejects unknown provider group", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Load(writeConfig(t, "enforcements:\n  other:\n    edge:\n      url: https://example.org\n"))
+		_, err := Load(writeConfig(t, "destinations:\n  other:\n    edge:\n      url: https://example.org\n"))
 
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
@@ -189,7 +195,7 @@ enforcements:
 	t.Run("rejects duplicate nested keys", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Load(writeConfig(t, "enforcements:\n  webhook:\n    ops:\n      headers:\n        X-Key: a\n        X-Key: b\n"))
+		_, err := Load(writeConfig(t, "destinations:\n  webhook:\n    ops:\n      headers:\n        X-Key: a\n        X-Key: b\n"))
 
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
@@ -205,7 +211,7 @@ enforcements:
 	t.Run("rejects invalid duration", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Load(writeConfig(t, "rules:\n  brute-force:\n    selector:\n      kind: user\n      events: [LOGIN_ERROR]\n    aggregation:\n      group-by: ip\n      threshold: 2\n      window: not-a-duration\n    actions:\n      ban: 15m\n"))
+		_, err := Load(writeConfig(t, "rules:\n  brute-force:\n    selector:\n      kind: user\n      events: [LOGIN_ERROR]\n    aggregation:\n      group-by: ip\n      threshold: 2\n      window: not-a-duration\n    actions:\n      ban:\n        duration: 15m\n        destinations: [ops]\n"))
 
 		require.ErrorContains(t, err, "invalid Warden YAML")
 	})
@@ -245,7 +251,7 @@ enforcements:
 	t.Run("does not silently default detection rule", func(t *testing.T) {
 		t.Parallel()
 
-		cfg, err := Load(writeConfig(t, "enforcements: {}\n"))
+		cfg, err := Load(writeConfig(t, "destinations: {}\n"))
 		require.NoError(t, err)
 		assert.Empty(t, cfg.Rules)
 		require.ErrorContains(t, cfg.Validate(), "configure between one and 64 rules")
@@ -267,7 +273,7 @@ func TestAttemptLimits(t *testing.T) {
 		t.Parallel()
 
 		cfg, err := Load(writeConfig(t, `
-enforcements:
+destinations:
   max-attempts: 4
   webhook:
     receiver:
@@ -282,29 +288,29 @@ enforcements:
       max-attempts: 1
 `))
 		require.NoError(t, err)
-		require.NoError(t, cfg.Enforcements.Validate())
-		require.NotNil(t, cfg.Enforcements.MaxAttempts)
-		assert.Equal(t, 4, *cfg.Enforcements.MaxAttempts)
-		assert.Nil(t, cfg.Enforcements.Webhook["receiver"].MaxAttempts)
-		require.NotNil(t, cfg.Enforcements.Webhook["slack"].MaxAttempts)
-		assert.Equal(t, 2, *cfg.Enforcements.Webhook["slack"].MaxAttempts)
-		require.NotNil(t, cfg.Enforcements.Cloudflare["edge"].MaxAttempts)
-		assert.Equal(t, 1, *cfg.Enforcements.Cloudflare["edge"].MaxAttempts)
+		require.NoError(t, cfg.Destinations.Validate())
+		require.NotNil(t, cfg.Destinations.MaxAttempts)
+		assert.Equal(t, 4, *cfg.Destinations.MaxAttempts)
+		assert.Nil(t, cfg.Destinations.Webhook["receiver"].MaxAttempts)
+		require.NotNil(t, cfg.Destinations.Webhook["slack"].MaxAttempts)
+		assert.Equal(t, 2, *cfg.Destinations.Webhook["slack"].MaxAttempts)
+		require.NotNil(t, cfg.Destinations.Cloudflare["edge"].MaxAttempts)
+		assert.Equal(t, 1, *cfg.Destinations.Cloudflare["edge"].MaxAttempts)
 	})
 
 	t.Run("rejects an explicit zero", func(t *testing.T) {
 		t.Parallel()
 
-		cfg, err := Load(writeConfig(t, "enforcements:\n  max-attempts: 0\n  webhook:\n    receiver:\n      url: https://example.org\n"))
+		cfg, err := Load(writeConfig(t, "destinations:\n  max-attempts: 0\n  webhook:\n    receiver:\n      url: https://example.org\n"))
 		require.NoError(t, err)
-		require.ErrorContains(t, cfg.Enforcements.Validate(), "max-attempts")
+		require.ErrorContains(t, cfg.Destinations.Validate(), "max-attempts")
 	})
 }
 
 func TestAdmissionConfiguration(t *testing.T) {
 	t.Parallel()
 
-	t.Run("accepts protection without targets", func(t *testing.T) {
+	t.Run("accepts protection for monitoring without destinations", func(t *testing.T) {
 		t.Parallel()
 
 		cfg, err := Load(writeConfig(t, `protected-ips:
@@ -320,7 +326,7 @@ rules:
       threshold: 2
       window: 1m
     actions:
-      ban: 15m
+      ban: {}
 `))
 		require.NoError(t, err)
 		require.NoError(t, cfg.Validate())
@@ -349,7 +355,9 @@ rules:
       threshold: 2
       window: 1m
     actions:
-      ban: 15m
+      ban:
+        duration: 15m
+        destinations: [ops]
 `))
 		require.NoError(t, err)
 		require.ErrorContains(t, cfg.Validate(), "invalid protected IP or CIDR")
@@ -373,7 +381,9 @@ rules:
       threshold: 5
       window: 1m
     actions:
-      ban: 15m
+      ban:
+        duration: 15m
+        destinations: [ops]
   role-changes:
     selector:
       kind: admin
@@ -384,6 +394,11 @@ rules:
       group-by: realm
       threshold: 1
       window: 2m
+destinations:
+  webhook:
+    ops:
+      role: enforcement
+      url: https://example.org
 `))
 		require.NoError(t, err)
 		require.NoError(t, cfg.Validate())

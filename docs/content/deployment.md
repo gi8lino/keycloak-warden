@@ -50,6 +50,12 @@ Check the [release notes](https://github.com/gi8lino/keycloak-warden/releases), 
 
 See [Operations](operations.md) for health endpoints and baseline migration maintenance.
 
-### UUIDv7 schema reset
+### Destination-scoped schema reset
 
-This breaking schema change requires a new Warden database. The single initial SQL schema does not convert existing databases. Back up the old database, drain pending notifications, release existing bans and reconcile all enforcement destinations before switching to a fresh database path. Do not simply delete a live database: external firewalls may retain active blocks. Upgrade Web UI to a matching Warden client release and update incident templates to format `.Payload.ID` as a string.
+This breaking release requires a fresh database and updated YAML configuration. There is no conversion of the previous schema. Before switching database paths, release existing bans and confirm that all external providers have reconciled them, drain pending notifications, and back up the old database. Deleting SQLite data does not release Cloudflare rules or external firewall blocks.
+
+Upgrade WebUI to a version supporting destination-specific desired revisions and notification occurrence IDs. Update notification templates to use the new typed envelope. See [Configuration](configuration.md).
+
+### Destination-scoped manual routing
+
+This release requires a fresh Warden database. Release and reconcile existing external blocks and drain notifications before replacing the database. The initial schema does not convert older databases. Upgrade WebUI and the Go client together with Warden.

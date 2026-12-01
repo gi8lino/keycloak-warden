@@ -28,7 +28,7 @@ func TestFinishIgnoresStaleDeliveryFailure(t *testing.T) {
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Millisecond)
 
-	first, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(time.Hour), "investigation", now, []string{"edge"})
+	first, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(time.Hour), "investigation", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 
 	job, err := store.Next(ctx, now)
@@ -37,7 +37,7 @@ func TestFinishIgnoresStaleDeliveryFailure(t *testing.T) {
 	assert.Equal(t, first.Decision.Revision, job.Decision.Revision)
 
 	// The desired state changes while the old revision is in flight.
-	second, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(2*time.Hour), "extended", now, []string{"edge"})
+	second, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(2*time.Hour), "extended", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 	require.Greater(t, second.Decision.Revision, first.Decision.Revision)
 
@@ -68,7 +68,7 @@ func TestDeliveryAttemptsSurviveRetryAndRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "history.db")
 	store, _ := openStore(t, path, "slack")
 	now := time.Now().UTC().Truncate(time.Millisecond)
-	record, err := bans.ApplyManualBan(ctx, store, "192.0.2.5", now.Add(time.Hour), "test", now, []string{"slack"})
+	record, err := bans.ApplyManualBan(ctx, store, "192.0.2.5", now.Add(time.Hour), "test", now, []string{"slack"}, nil)
 	require.NoError(t, err)
 
 	job, err := store.Next(ctx, now)
@@ -122,7 +122,7 @@ func TestFinishRetryDelay(t *testing.T) {
 		t.Cleanup(func() { assert.NoError(t, db.Close()) })
 		ctx := t.Context()
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		_, err = bans.ApplyManualBan(ctx, store, "203.0.113.91", now.Add(time.Hour), "incident", now, []string{"edge"})
+		_, err = bans.ApplyManualBan(ctx, store, "203.0.113.91", now.Add(time.Hour), "incident", now, []string{"edge"}, nil)
 		require.NoError(t, err)
 
 		job, err := store.Next(ctx, now)
@@ -149,7 +149,7 @@ func TestFinishRetryDelay(t *testing.T) {
 		t.Cleanup(func() { assert.NoError(t, db.Close()) })
 		ctx := t.Context()
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		_, err = bans.ApplyManualBan(ctx, store, "203.0.113.92", now.Add(time.Hour), "incident", now, []string{"edge"})
+		_, err = bans.ApplyManualBan(ctx, store, "203.0.113.92", now.Add(time.Hour), "incident", now, []string{"edge"}, nil)
 		require.NoError(t, err)
 
 		job, err := store.Next(ctx, now)
@@ -207,7 +207,7 @@ func TestDestinationBackoff(t *testing.T) {
 
 	for _, seconds := range []int{10, 20, 40, 80, 160, 300, 300} {
 		due := now.Add(time.Duration(seconds) * time.Second)
-		_, err = bans.ExpireSources(ctx, store, due.Add(-time.Millisecond), []string{"edge"})
+		_, err = bans.ExpireSources(ctx, store, due.Add(-time.Millisecond))
 		require.NoError(t, err)
 
 		pending, err := store.Next(ctx, due.Add(-time.Millisecond))
@@ -261,10 +261,10 @@ func TestWorkerSchedule(t *testing.T) {
 		rollback := errors.New("rollback")
 		err = store.TransactObservation(ctx, func(tx ingestion.Transaction) error {
 			err := bans.ExtendSource(ctx, tx, "203.0.113.2", model.Source{
-				Kind: model.SourceAutomatic, ExpiresAt: now.Add(time.Hour),
+				Destination: "receiver", Kind: model.SourceAutomatic, ExpiresAt: now.Add(time.Hour),
 			})
 			if err == nil {
-				_, _, err = bans.ReconcileDecision(ctx, tx, "203.0.113.2", now, []string{"receiver"})
+				_, _, err = bans.ReconcileDecision(ctx, tx, "203.0.113.2", now)
 			}
 
 			require.NoError(t, err)
@@ -297,7 +297,7 @@ func TestWorkerSchedule(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "state.db")
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		store, _ := openStore(t, path, "receiver")
-		_, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(8*time.Second), "test", now, []string{"receiver"})
+		_, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(8*time.Second), "test", now, []string{"receiver"}, nil)
 		require.NoError(t, err)
 
 		job, err := store.Next(ctx, now)
@@ -313,7 +313,7 @@ func TestWorkerSchedule(t *testing.T) {
 		require.NoError(t, err)
 		require.True(t, now.Add(8*time.Second).Equal(due))
 
-		_, err = bans.ExpireSources(ctx, store, due, []string{"receiver"})
+		_, err = bans.ExpireSources(ctx, store, due)
 		require.NoError(t, err)
 
 		due, err = store.NextDeadline(ctx)
@@ -339,7 +339,7 @@ func TestAttemptBudget(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "budget.db")
 	store, _ := openStore(t, path, "receiver")
 	now := time.Now().UTC().Truncate(time.Millisecond)
-	record, err := bans.ApplyManualBan(ctx, store, "192.0.2.1", now.Add(time.Hour), "test", now, []string{"receiver"})
+	record, err := bans.ApplyManualBan(ctx, store, "192.0.2.1", now.Add(time.Hour), "test", now, []string{"receiver"}, nil)
 	require.NoError(t, err)
 
 	for range 3 {
@@ -381,7 +381,7 @@ func TestAttemptBudget(t *testing.T) {
 	require.NotNil(t, job)
 	require.NoError(t, store.Finish(ctx, *job, errors.New("still unavailable"), 4, now, retry.DefaultRetryPolicy().NextDelay(job.PreviousDelay)))
 
-	_, err = bans.ReleaseAllSources(ctx, store, record.Decision.ID, now, []string{"receiver"})
+	_, err = bans.ReleaseSources(ctx, store, record.Decision.ID, now, nil, nil)
 	require.NoError(t, err)
 
 	job, err = store.Next(ctx, now.Add(5*time.Minute))
@@ -400,14 +400,14 @@ func TestFinishIgnoresStaleDeliverySuccess(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	now := time.Now().UTC().Truncate(time.Millisecond)
 
-	first, err := bans.ApplyManualBan(ctx, store, "203.0.113.67", now.Add(time.Hour), "initial", now, []string{"edge"})
+	first, err := bans.ApplyManualBan(ctx, store, "203.0.113.67", now.Add(time.Hour), "initial", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 
 	job, err := store.Next(ctx, now)
 	require.NoError(t, err)
 	require.NotNil(t, job)
 
-	second, err := bans.ApplyManualBan(ctx, store, "203.0.113.67", now.Add(2*time.Hour), "extended", now, []string{"edge"})
+	second, err := bans.ApplyManualBan(ctx, store, "203.0.113.67", now.Add(2*time.Hour), "extended", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 	require.Greater(t, second.Decision.Revision, first.Decision.Revision)
 
@@ -437,18 +437,18 @@ func TestRapidBanReleaseBanWithInflightDelivery(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	now := time.Now().UTC().Truncate(time.Millisecond)
 
-	first, err := bans.ApplyManualBan(ctx, store, "203.0.113.68", now.Add(time.Hour), "initial", now, []string{"edge"})
+	first, err := bans.ApplyManualBan(ctx, store, "203.0.113.68", now.Add(time.Hour), "initial", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 
 	inFlight, err := store.Next(ctx, now)
 	require.NoError(t, err)
 	require.NotNil(t, inFlight)
 
-	released, err := bans.ReleaseAllSources(ctx, store, first.Decision.ID, now.Add(time.Second), []string{"edge"})
+	released, err := bans.ReleaseSources(ctx, store, first.Decision.ID, now.Add(time.Second), nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, model.DecisionUnbanned, released.Decision.State)
 
-	newBan, err := bans.ApplyManualBan(ctx, store, "203.0.113.68", now.Add(2*time.Hour), "second", now.Add(2*time.Second), []string{"edge"})
+	newBan, err := bans.ApplyManualBan(ctx, store, "203.0.113.68", now.Add(2*time.Hour), "second", now.Add(2*time.Second), []string{"edge"}, nil)
 	require.NoError(t, err)
 	assert.Equal(t, model.DecisionBanned, newBan.Decision.State)
 	assert.Greater(t, newBan.Decision.Revision, released.Decision.Revision)
@@ -482,7 +482,7 @@ func TestDeliveryHistoryPaging(t *testing.T) {
 
 	var id string
 	for i := 1; i <= 20; i++ {
-		ban, err := bans.ApplyManualBan(ctx, store, "203.0.113.69", now.Add(time.Duration(i)*time.Hour), "extended", now, []string{"edge", "notifications"})
+		ban, err := bans.ApplyManualBan(ctx, store, "203.0.113.69", now.Add(time.Duration(i)*time.Hour), "extended", now, []string{"edge", "notifications"}, nil)
 		require.NoError(t, err)
 
 		id = ban.Decision.ID
@@ -502,7 +502,7 @@ func TestDeliveryHistoryPaging(t *testing.T) {
 	assert.Equal(t, 2, first.HistoryNextPage)
 	require.Len(t, first.DeliveryHistory, bans.HistoryPageSize)
 
-	_, err = bans.ApplyManualBan(ctx, store, "203.0.113.69", now.Add(21*time.Hour), "new revision between pages", now, []string{"edge", "notifications"})
+	_, err = bans.ApplyManualBan(ctx, store, "203.0.113.69", now.Add(21*time.Hour), "new revision between pages", now, []string{"edge", "notifications"}, nil)
 	require.NoError(t, err)
 
 	second, err := store.GetDecisionPage(ctx, id, now, testHistoryPage(t, 2, first.Decision.Revision))
@@ -540,7 +540,7 @@ func TestDeliveryAttemptHistoryBounded(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	now := time.Now().UTC().Truncate(time.Millisecond)
 
-	record, err := bans.ApplyManualBan(ctx, store, "203.0.113.70", now.Add(time.Hour), "incident", now, []string{"edge"})
+	record, err := bans.ApplyManualBan(ctx, store, "203.0.113.70", now.Add(time.Hour), "incident", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 
 	job, err := store.Next(ctx, now)

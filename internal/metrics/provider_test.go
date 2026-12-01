@@ -66,7 +66,7 @@ type notificationProviderStub struct {
 }
 
 // Deliver returns the configured outcome.
-func (p notificationProviderStub) Deliver(context.Context, model.Incident) error { return p.err }
+func (p notificationProviderStub) Deliver(context.Context, model.Notification) error { return p.err }
 
 func TestInstrumentNotificationProvider(t *testing.T) {
 	t.Parallel()
@@ -76,11 +76,11 @@ func TestInstrumentNotificationProvider(t *testing.T) {
 
 		registry := NewRegistry(true, "test")
 		success := registry.InstrumentNotificationProvider("audit", notificationProviderStub{})
-		require.NoError(t, success.Deliver(t.Context(), model.Incident{}))
+		require.NoError(t, success.Deliver(t.Context(), model.Notification{}))
 
 		failure := registry.InstrumentNotificationProvider("audit", notificationProviderStub{err: errors.New("unavailable")})
 
-		require.Error(t, failure.Deliver(t.Context(), model.Incident{}))
+		require.Error(t, failure.Deliver(t.Context(), model.Notification{}))
 
 		output := scrape(t, registry)
 

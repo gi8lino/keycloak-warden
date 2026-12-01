@@ -141,7 +141,7 @@ func TestRun(t *testing.T) {
 
 		require.NoError(t, os.WriteFile(
 			path,
-			[]byte("listen-address: 127.0.0.1:8081\nrules:\n  brute-force:\n    selector:\n      kind: user\n      events: [LOGIN_ERROR]\n    aggregation:\n      group-by: ip\n      threshold: 2\n      window: 1m\n    actions:\n      ban: 15m\n"),
+			[]byte("listen-address: 127.0.0.1:8081\nrules:\n  brute-force:\n    selector:\n      kind: user\n      events: [LOGIN_ERROR]\n    aggregation:\n      group-by: ip\n      threshold: 2\n      window: 1m\n"),
 			0o600,
 		))
 
@@ -160,7 +160,7 @@ func TestRun(t *testing.T) {
 
 		path := filepath.Join(t.TempDir(), "warden.yaml")
 
-		require.NoError(t, os.WriteFile(path, []byte("rules:\n  brute-force:\n    selector:\n      kind: user\n      events: [LOGIN_ERROR]\n    aggregation:\n      group-by: ip\n      threshold: 2\n      window: 1m\n    actions:\n      ban: 15m\n"), 0o600))
+		require.NoError(t, os.WriteFile(path, []byte("rules:\n  brute-force:\n    selector:\n      kind: user\n      events: [LOGIN_ERROR]\n    aggregation:\n      group-by: ip\n      threshold: 2\n      window: 1m\n"), 0o600))
 
 		var stderr bytes.Buffer
 		err := Run(t.Context(), []string{
@@ -483,10 +483,10 @@ func TestRun(t *testing.T) {
 			switch r.Method {
 			case http.MethodGet:
 				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000003","ipAddress":"203.0.113.10"}}]`))
-			case http.MethodDelete:
+			case http.MethodPost:
 				deletes.Add(1)
 
-				assert.Equal(t, "/bans/018f1234-5678-7000-8000-000000000003", r.URL.Path)
+				assert.Equal(t, "/bans/018f1234-5678-7000-8000-000000000003/release", r.URL.Path)
 
 				_, _ = w.Write([]byte(`{"decision":{"state":"unbanned"},"sources":[],"deliveries":[]}`))
 			default:

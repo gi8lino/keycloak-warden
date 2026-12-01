@@ -34,10 +34,13 @@ rules:
       threshold: 2
       window: 1m
     actions:
-      ban: 1m
-enforcements:
+      ban:
+        duration: 1m
+        destinations: [ops]
+destinations:
   webhook:
-    local:
+    ops:
+      role: enforcement
       url: http://127.0.0.1:8090/hook
 `
 	output, err := runServeCommand(t, config, args...)
@@ -413,7 +416,9 @@ rules:
       threshold: 2
       window: 1m
     actions:
-      ban: 1m
+      ban:
+        duration: 1m
+        destinations: [ops]
 `
 
 func TestObserveOnlyFlag(t *testing.T) {
@@ -424,24 +429,25 @@ func TestObserveOnlyFlag(t *testing.T) {
 
 		_, err := runServeCommand(t, observeOnlyConfig)
 
-		require.ErrorContains(t, err, "automatic ban rules require at least one enforcement destination")
+		require.ErrorContains(t, err, "unknown destination")
 	})
 
-	t.Run("allows startup without destinations", func(t *testing.T) {
+	t.Run("observe-only still rejects undefined destination references", func(t *testing.T) {
 		t.Parallel()
 
 		logs, err := runServeCommand(t, observeOnlyConfig, "--observe-only")
 
-		require.ErrorContains(t, err, "address already in use")
+		require.ErrorContains(t, err, "unknown destination")
 		assert.Contains(t, logs, `"observe_only":true`)
 	})
 
 	t.Run("does not resolve configured provider credentials", func(t *testing.T) {
 		t.Parallel()
 
-		cfg := observeOnlyConfig + `enforcements:
+		cfg := observeOnlyConfig + `destinations:
   webhook:
-    local:
+    ops:
+      role: enforcement
       url: file:/nonexistent/warden-observe-only-url
 `
 		_, err := runServeCommand(t, cfg, "--observe-only")
@@ -452,9 +458,10 @@ func TestObserveOnlyFlag(t *testing.T) {
 	t.Run("still rejects invalid target structure", func(t *testing.T) {
 		t.Parallel()
 
-		cfg := observeOnlyConfig + `enforcements:
+		cfg := observeOnlyConfig + `destinations:
   webhook:
-    local:
+    ops:
+      role: enforcement
       url: ""
 `
 		_, err := runServeCommand(t, cfg, "--observe-only")
@@ -469,12 +476,12 @@ func TestObserveOnlyEnvironment(t *testing.T) {
 
 	logs, err := runServeCommand(t, observeOnlyConfig)
 
-	require.ErrorContains(t, err, "address already in use")
+	require.ErrorContains(t, err, "unknown destination")
 	assert.Contains(t, logs, `"observe_only":true`)
 
 	_, err = runServeCommand(t, observeOnlyConfig, "--observe-only=false")
 
-	require.ErrorContains(t, err, "automatic ban rules require at least one enforcement destination")
+	require.ErrorContains(t, err, "unknown destination")
 }
 
 func TestRetryDelayConfiguration(t *testing.T) {
@@ -490,29 +497,30 @@ func TestRetryDelayConfiguration(t *testing.T) {
 		assert.Contains(t, line, `"notification_retry_initial_delay":"10s"`)
 	})
 
-	t.Run("uses independent YAML overrides", func(t *testing.T) {
+	t.Run("uses shared YAML overrides", func(t *testing.T) {
 		t.Parallel()
 
-		cfg := observeOnlyConfig + `enforcements:
+		cfg := observeOnlyConfig + `destinations:
   retry-initial-delay: 2s
   retry-max-delay: 30s
-notifications:
-  retry-initial-delay: 4s
-  retry-max-delay: 1m
+  webhook:
+    ops:
+      role: enforcement
+      url: file:/nonexistent/warden-observe-only-url
 `
 		logs, err := runServeCommand(t, cfg, "--observe-only")
 
 		require.ErrorContains(t, err, "address already in use")
 		assert.Contains(t, logs, `"retry_initial_delay":"2s"`)
 		assert.Contains(t, logs, `"retry_max_delay":"30s"`)
-		assert.Contains(t, logs, `"notification_retry_initial_delay":"4s"`)
-		assert.Contains(t, logs, `"notification_retry_max_delay":"1m0s"`)
+		assert.Contains(t, logs, `"notification_retry_initial_delay":"2s"`)
+		assert.Contains(t, logs, `"notification_retry_max_delay":"30s"`)
 	})
 
 	t.Run("rejects inverted delays before starting listeners", func(t *testing.T) {
 		t.Parallel()
 
-		cfg := observeOnlyConfig + `enforcements:
+		cfg := observeOnlyConfig + `destinations:
   retry-initial-delay: 20s
   retry-max-delay: 10s
 `
@@ -524,7 +532,7 @@ notifications:
 	t.Run("rejects submillisecond delays", func(t *testing.T) {
 		t.Parallel()
 
-		cfg := observeOnlyConfig + `enforcements:
+		cfg := observeOnlyConfig + `destinations:
   retry-initial-delay: 500us
 `
 		_, err := runServeCommand(t, cfg, "--observe-only")

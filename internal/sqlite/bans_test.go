@@ -24,7 +24,7 @@ func TestStoreApplyManualBan(t *testing.T) {
 		ctx := t.Context()
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		store, _ := openStore(t, path, "edge")
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -48,7 +48,7 @@ func TestStoreApplyManualBan(t *testing.T) {
 		store, _ = openStore(t, path, "edge")
 		defer store.Close() // nolint:errcheck
 
-		service, err = bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err = bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -69,13 +69,13 @@ func TestStoreApplyManualBan(t *testing.T) {
 		assert.Equal(t, created.Decision.ExpiresAt, updated.Decision.ExpiresAt)
 		assert.Equal(t, "still investigating", updated.Sources[0].Reason)
 
-		released, err := bans.ExpireSources(ctx, store, created.Decision.ExpiresAt, []string{"edge"})
+		released, err := bans.ExpireSources(ctx, store, created.Decision.ExpiresAt)
 		require.NoError(t, err)
 		require.Len(t, released, 1)
 		assert.Equal(t, created.Decision.ID, released[0].ID)
 		assert.Equal(t, model.DecisionUnbanned, released[0].State)
 
-		released, err = bans.ExpireSources(ctx, store, created.Decision.ExpiresAt, []string{"edge"})
+		released, err = bans.ExpireSources(ctx, store, created.Decision.ExpiresAt)
 		require.NoError(t, err)
 		assert.Empty(t, released, "expiration must only be reported once")
 
@@ -101,7 +101,7 @@ func TestStoreApplyManualBan(t *testing.T) {
 		store, ingestion := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
 		defer store.Close() // nolint:errcheck
 
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -124,7 +124,7 @@ func TestStoreApplyManualBan(t *testing.T) {
 
 		require.NoError(t, err)
 
-		released, err := bans.ExpireSources(ctx, store, auto.ExpiresAt, []string{"edge"})
+		released, err := bans.ExpireSources(ctx, store, auto.ExpiresAt)
 		require.NoError(t, err)
 		assert.Empty(t, released, "a manual source still keeps the effective ban active")
 
@@ -138,7 +138,7 @@ func TestStoreApplyManualBan(t *testing.T) {
 	})
 }
 
-func TestStoreReleaseAllSources(t *testing.T) {
+func TestStoreReleaseSources(t *testing.T) {
 	t.Parallel()
 
 	t.Run("removes manual and automatic sources and resets observation generation", func(t *testing.T) {
@@ -147,7 +147,7 @@ func TestStoreReleaseAllSources(t *testing.T) {
 		store, ingestion := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
 		defer store.Close() // nolint:errcheck
 
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -175,7 +175,7 @@ func TestStoreReleaseAllSources(t *testing.T) {
 		assert.Equal(t, model.SourceAutomatic, manual.Sources[0].Kind)
 		assert.Equal(t, model.SourceManual, manual.Sources[1].Kind)
 
-		unbanned, err := service.Release(ctx, manual.Decision.ID, now.Add(time.Second))
+		unbanned, err := service.Release(ctx, manual.Decision.ID, model.ManualRouting{}, now.Add(time.Second))
 
 		require.NoError(t, err)
 		assert.Equal(t, model.DecisionUnbanned, unbanned.Decision.State)
@@ -194,7 +194,7 @@ func TestStoreReleaseAllSources(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, views)
 
-		_, err = service.Release(ctx, manual.Decision.ID, now.Add(2*time.Second))
+		_, err = service.Release(ctx, manual.Decision.ID, model.ManualRouting{}, now.Add(2*time.Second))
 
 		require.ErrorIs(t, err, bans.ErrNotFound)
 
@@ -223,7 +223,7 @@ func TestStoreReleaseAllSources(t *testing.T) {
 		store, ingestion := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
 		defer store.Close() // nolint:errcheck
 
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -238,7 +238,7 @@ func TestStoreReleaseAllSources(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, auto)
 
-		result, err := service.Release(ctx, auto.ID, now.Add(time.Second))
+		result, err := service.Release(ctx, auto.ID, model.ManualRouting{}, now.Add(time.Second))
 
 		require.NoError(t, err)
 		assert.Equal(t, model.DecisionUnbanned, result.Decision.State)
@@ -257,7 +257,7 @@ func TestStoreReleaseAllSources(t *testing.T) {
 		store, _ := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
 		defer store.Close() // nolint:errcheck
 
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -270,7 +270,7 @@ func TestStoreReleaseAllSources(t *testing.T) {
 
 		require.NoError(t, err)
 
-		result, err := service.Release(t.Context(), created.Decision.ID, now.Add(time.Second))
+		result, err := service.Release(t.Context(), created.Decision.ID, model.ManualRouting{}, now.Add(time.Second))
 
 		require.NoError(t, err)
 		assert.Equal(t, model.DecisionUnbanned, result.Decision.State)
@@ -284,10 +284,10 @@ func TestStoreListActive(t *testing.T) {
 	t.Run("identifies both automatic and manual ban sources", func(t *testing.T) {
 		t.Parallel()
 
-		store, ingestion := openStore(t, filepath.Join(t.TempDir(), "warden.db"))
+		store, ingestion := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
 		defer store.Close() // nolint:errcheck
 
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 
 		require.NoError(t, err)
 
@@ -314,7 +314,9 @@ func TestStoreListActive(t *testing.T) {
 		require.Len(t, views, 1)
 		require.Len(t, views[0].Sources, 2)
 		assert.Equal(t, model.SourceAutomatic, views[0].Sources[0].Kind)
+		assert.Equal(t, "edge", views[0].Sources[0].Destination)
 		assert.Equal(t, model.SourceManual, views[0].Sources[1].Kind)
+		assert.Equal(t, "edge", views[0].Sources[1].Destination)
 		assert.Equal(t, "manual review", views[0].Sources[1].Reason)
 	})
 }
@@ -325,7 +327,7 @@ func TestRetiredDestination(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "warden.db")
 	ctx := t.Context()
 	store, _ := openStore(t, path, "old")
-	service, err := bans.NewAdminService(store, []string{"old"}, bans.Policy{})
+	service, err := bans.NewAdminService(store, testManualCatalog([]string{"old"}), bans.Policy{})
 
 	require.NoError(t, err)
 
@@ -339,7 +341,7 @@ func TestRetiredDestination(t *testing.T) {
 
 	require.NoError(t, err)
 
-	_, err = service.Release(ctx, view.Decision.ID, now)
+	_, err = service.Release(ctx, view.Decision.ID, model.ManualRouting{}, now)
 
 	require.NoError(t, err)
 
@@ -353,15 +355,16 @@ func TestRetiredDestination(t *testing.T) {
 	store, _ = openStore(t, path, "new")
 	defer store.Close() // nolint:errcheck
 
-	service, err = bans.NewAdminService(store, []string{"new"}, bans.Policy{})
+	service, err = bans.NewAdminService(store, testManualCatalog([]string{"new"}), bans.Policy{})
 
 	require.NoError(t, err)
 
 	view, err = service.BanManual(ctx, request, now)
 
 	require.NoError(t, err)
-	require.Len(t, view.Deliveries, 1)
+	require.Len(t, view.Deliveries, 2)
 	assert.Equal(t, "new", view.Deliveries[0].Destination)
+	assert.Equal(t, model.DecisionUnbanned, view.Deliveries[1].State)
 
 	job, err = store.Next(ctx, now)
 
@@ -377,7 +380,7 @@ func TestIdempotentManualBan(t *testing.T) {
 	store, _ := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
 	defer store.Close() // nolint:errcheck
 
-	service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+	service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 	require.NoError(t, err)
 
 	now := time.Now().UTC().Truncate(time.Millisecond)
@@ -429,7 +432,7 @@ func TestExpiringShorterSourceIsNoOp(t *testing.T) {
 	store, ingestion := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
 	defer store.Close() // nolint:errcheck
 
-	service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+	service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 	require.NoError(t, err)
 
 	now := time.Now().UTC().Truncate(time.Millisecond)
@@ -448,7 +451,7 @@ func TestExpiringShorterSourceIsNoOp(t *testing.T) {
 	assert.Len(t, manual.Sources, 2)
 
 	// Automatic expiry removes a source but does not change the effective block.
-	_, err = bans.ExpireSources(t.Context(), store, now.Add(16*time.Minute), []string{"edge"})
+	_, err = bans.ExpireSources(t.Context(), store, now.Add(16*time.Minute))
 	require.NoError(t, err)
 
 	remaining, err := service.GetDecision(t.Context(), manual.Decision.ID, now.Add(16*time.Minute))
@@ -457,7 +460,7 @@ func TestExpiringShorterSourceIsNoOp(t *testing.T) {
 	assert.Equal(t, manual.Decision, remaining.Decision)
 
 	// The final expiry creates one release and repeated maintenance is a no-op.
-	_, err = bans.ExpireSources(t.Context(), store, now.Add(time.Hour), []string{"edge"})
+	_, err = bans.ExpireSources(t.Context(), store, now.Add(time.Hour))
 	require.NoError(t, err)
 
 	released, err := service.GetDecision(t.Context(), manual.Decision.ID, now.Add(time.Hour))
@@ -465,7 +468,7 @@ func TestExpiringShorterSourceIsNoOp(t *testing.T) {
 	assert.Equal(t, model.DecisionUnbanned, released.Decision.State)
 	assert.Equal(t, manual.Decision.Revision+1, released.Decision.Revision)
 
-	_, err = bans.ExpireSources(t.Context(), store, now.Add(time.Hour), []string{"edge"})
+	_, err = bans.ExpireSources(t.Context(), store, now.Add(time.Hour))
 	require.NoError(t, err)
 
 	again, err := service.GetDecision(t.Context(), manual.Decision.ID, now.Add(time.Hour))

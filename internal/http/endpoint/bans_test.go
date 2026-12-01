@@ -96,7 +96,7 @@ func (s *scriptedAdministration) BanManual(_ context.Context, request bans.Manua
 }
 
 // Release captures the selected decision and returns the scripted outcome.
-func (s *scriptedAdministration) Release(_ context.Context, id string, _ time.Time) (model.Record, error) {
+func (s *scriptedAdministration) Release(_ context.Context, id string, _ model.ManualRouting, _ time.Time) (model.Record, error) {
 	s.calls++
 	s.id = id
 
@@ -259,7 +259,7 @@ func TestBanAdministrationHandlers(t *testing.T) {
 	t.Run("release decision", func(t *testing.T) {
 		t.Parallel()
 
-		assertBanAdministrationHandler(t, http.MethodDelete, "/bans/018f1234-5678-7000-8000-000000000001", endpoint.DeleteBan, `"event":"ban_sources_removed"`, true)
+		assertBanAdministrationHandler(t, http.MethodPost, "/bans/018f1234-5678-7000-8000-000000000001/release", endpoint.ReleaseBan, `"event":"ban_sources_removed"`, true)
 	})
 }
 
@@ -292,7 +292,8 @@ func assertBanAdministrationHandler(t *testing.T, method, path string, handler f
 	}
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
-	request := httptest.NewRequest(method, path, nil)
+	request := httptest.NewRequest(method, path, strings.NewReader("{}"))
+	request.Header.Set("Content-Type", "application/json")
 	request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 	response := httptest.NewRecorder()
 	handler(service, logger)(response, request)
@@ -411,19 +412,19 @@ func TestBanAdministrationErrors(t *testing.T) {
 		t.Run("invalid input", func(t *testing.T) {
 			t.Parallel()
 
-			assertBanAdministrationError(t, http.MethodDelete, "/bans/018f1234-5678-7000-8000-000000000001", "", endpoint.DeleteBan, bans.ErrInvalid, http.StatusBadRequest)
+			assertBanAdministrationError(t, http.MethodPost, "/bans/018f1234-5678-7000-8000-000000000001/release", "{}", endpoint.ReleaseBan, bans.ErrInvalid, http.StatusBadRequest)
 		})
 
 		t.Run("missing decision", func(t *testing.T) {
 			t.Parallel()
 
-			assertBanAdministrationError(t, http.MethodDelete, "/bans/018f1234-5678-7000-8000-000000000001", "", endpoint.DeleteBan, bans.ErrNotFound, http.StatusNotFound)
+			assertBanAdministrationError(t, http.MethodPost, "/bans/018f1234-5678-7000-8000-000000000001/release", "{}", endpoint.ReleaseBan, bans.ErrNotFound, http.StatusNotFound)
 		})
 
 		t.Run("storage unavailable", func(t *testing.T) {
 			t.Parallel()
 
-			assertBanAdministrationError(t, http.MethodDelete, "/bans/018f1234-5678-7000-8000-000000000001", "", endpoint.DeleteBan, errors.New("private database error"), http.StatusServiceUnavailable)
+			assertBanAdministrationError(t, http.MethodPost, "/bans/018f1234-5678-7000-8000-000000000001/release", "{}", endpoint.ReleaseBan, errors.New("private database error"), http.StatusServiceUnavailable)
 		})
 	})
 }
@@ -574,4 +575,8 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 		assert.Equal(t, 1, service.page)
 		assert.Zero(t, service.throughRevision)
 	})
+}
+
+func (s *scriptedAdministration) Destinations() model.DestinationCatalog {
+	return model.DestinationCatalog{}
 }

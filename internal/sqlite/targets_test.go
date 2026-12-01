@@ -25,7 +25,7 @@ func TestValidateTargets(t *testing.T) {
 		require.NoError(t, err)
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		created, err := bans.ApplyManualBan(ctx, store, "203.0.113.81", now.Add(time.Hour), "incident", now, []string{"old"})
+		created, err := bans.ApplyManualBan(ctx, store, "203.0.113.81", now.Add(time.Hour), "incident", now, []string{"old"}, nil)
 		require.NoError(t, err)
 		require.NoError(t, store.Close())
 
@@ -51,10 +51,10 @@ func TestValidateTargets(t *testing.T) {
 		require.NoError(t, err)
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		created, err := bans.ApplyManualBan(ctx, store, "203.0.113.81", now.Add(time.Hour), "incident", now, []string{"old"})
+		created, err := bans.ApplyManualBan(ctx, store, "203.0.113.81", now.Add(time.Hour), "incident", now, []string{"old"}, nil)
 		require.NoError(t, err)
 
-		_, err = bans.ReleaseAllSources(ctx, store, created.Decision.ID, now.Add(time.Second), []string{"old"})
+		_, err = bans.ReleaseSources(ctx, store, created.Decision.ID, now.Add(time.Second), nil, nil)
 		require.NoError(t, err)
 		require.NoError(t, store.Close())
 
@@ -86,7 +86,7 @@ func TestBindTargetIdentities(t *testing.T) {
 		require.NoError(t, store.BindTargetIdentities(ctx, map[string]string{"edge": "zone-a"}))
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		_, err = bans.ApplyManualBan(ctx, store, "203.0.113.81", now.Add(time.Hour), "incident", now, []string{"edge"})
+		_, err = bans.ApplyManualBan(ctx, store, "203.0.113.81", now.Add(time.Hour), "incident", now, []string{"edge"}, nil)
 		require.NoError(t, err)
 
 		require.ErrorContains(t, store.BindTargetIdentities(ctx, map[string]string{"edge": "zone-b"}), "changed identity")

@@ -22,31 +22,62 @@ import (
 func TestDestinations(t *testing.T) {
 	t.Parallel()
 
-	t.Run("groups use stable provider-qualified names", func(t *testing.T) {
+	t.Run("uses globally unique destination names", func(t *testing.T) {
 		t.Parallel()
 
-		providers, names, err := Destinations(config.Enforcements{
+		providers, names, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
-				"edge": {URL: "https://example.org/a"},
-				"ops":  {URL: "https://example.org/b"},
+				"firewall": {
+					Role: "enforcement",
+					URL:  "https://example.org/a",
+				},
+				"ops": {
+					Role: "enforcement",
+					URL:  "https://example.org/b",
+				},
 			},
 			Cloudflare: map[string]config.CloudflareTarget{
-				"edge": {ZoneID: strings.Repeat("a", 32), APIToken: "token"},
+				"edge": {
+					ZoneID:   strings.Repeat("a", 32),
+					APIToken: "token",
+				},
 			},
 		})
 		require.NoError(t, err)
-		assert.Equal(t, []string{"cloudflare.edge", "webhook.edge", "webhook.ops"}, names)
-		assert.IsType(t, webhook.Provider[model.Decision]{}, providers["webhook.edge"].Provider)
-		assert.IsType(t, cloudflare.Provider{}, providers["cloudflare.edge"].Provider)
+		assert.Equal(t, []string{"edge", "firewall", "ops"}, names)
+		assert.IsType(t, webhook.Provider[model.Decision]{}, providers["firewall"].Provider)
+		assert.IsType(t, webhook.Provider[model.Decision]{}, providers["ops"].Provider)
+		assert.IsType(t, cloudflare.Provider{}, providers["edge"].Provider)
+	})
+
+	t.Run("rejects duplicate names across providers", func(t *testing.T) {
+		t.Parallel()
+
+		_, _, err := Destinations(config.Destinations{
+			Webhook: map[string]config.WebhookTarget{
+				"edge": {
+					Role: "enforcement",
+					URL:  "https://example.org/a",
+				},
+			},
+			Cloudflare: map[string]config.CloudflareTarget{
+				"edge": {
+					ZoneID:   strings.Repeat("a", 32),
+					APIToken: "token",
+				},
+			},
+		})
+
+		require.ErrorContains(t, err, `duplicate destination name "edge"`)
 	})
 
 	t.Run("supports custom names and dot-separated identifiers", func(t *testing.T) {
 		t.Parallel()
 
-		providers, names, err := Destinations(config.Enforcements{
+		providers, names, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"custom-name-a": {URL: "https://example.org/a"},
-				"custom-name-b": {URL: "https://example.org/b"},
+				"custom.name-b": {URL: "https://example.org/b"},
 			},
 			Cloudflare: map[string]config.CloudflareTarget{
 				"primary-domain": {ZoneID: strings.Repeat("a", 32), APIToken: "token"},
@@ -55,11 +86,12 @@ func TestDestinations(t *testing.T) {
 		})
 		require.NoError(t, err)
 		assert.Equal(t, []string{
-			"cloudflare.backup-domain", "cloudflare.primary-domain",
-			"webhook.custom-name-a", "webhook.custom-name-b",
+			"backup-domain", "custom-name-a",
+			"custom.name-b", "primary-domain",
 		}, names)
-		assert.IsType(t, webhook.Provider[model.Decision]{}, providers["webhook.custom-name-a"].Provider)
-		assert.IsType(t, cloudflare.Provider{}, providers["cloudflare.primary-domain"].Provider)
+		assert.IsType(t, webhook.Provider[model.Decision]{}, providers["custom-name-a"].Provider)
+		assert.IsType(t, webhook.Provider[model.Decision]{}, providers["custom.name-b"].Provider)
+		assert.IsType(t, cloudflare.Provider{}, providers["primary-domain"].Provider)
 	})
 
 	t.Run("rejects empty webhook target name", func(t *testing.T) {
@@ -95,25 +127,25 @@ func TestDestinations(t *testing.T) {
 	t.Run("accepts slashes in webhook target names", func(t *testing.T) {
 		t.Parallel()
 
-		providers, names, err := Destinations(config.Enforcements{
+		providers, names, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"ops/alerts": {URL: "https://example.org/events"},
 			},
 		})
 		require.NoError(t, err)
-		assert.Equal(t, []string{"webhook.ops/alerts"}, names)
-		assert.IsType(t, webhook.Provider[model.Decision]{}, providers["webhook.ops/alerts"].Provider)
+		assert.Equal(t, []string{"ops/alerts"}, names)
+		assert.IsType(t, webhook.Provider[model.Decision]{}, providers["ops/alerts"].Provider)
 	})
 
 	t.Run("accepts slashes in cloudflare target names", func(t *testing.T) {
 		t.Parallel()
 
-		providers, names, err := Destinations(config.Enforcements{Cloudflare: map[string]config.CloudflareTarget{
+		providers, names, err := Destinations(config.Destinations{Cloudflare: map[string]config.CloudflareTarget{
 			"primary/zone": {ZoneID: strings.Repeat("a", 32), APIToken: "token"},
 		}})
 		require.NoError(t, err)
-		assert.Equal(t, []string{"cloudflare.primary/zone"}, names)
-		assert.IsType(t, cloudflare.Provider{}, providers["cloudflare.primary/zone"].Provider)
+		assert.Equal(t, []string{"primary/zone"}, names)
+		assert.IsType(t, cloudflare.Provider{}, providers["primary/zone"].Provider)
 	})
 }
 
@@ -121,7 +153,7 @@ func TestDestinations(t *testing.T) {
 func assertInvalidWebhookTargetName(t *testing.T, name string) {
 	t.Helper()
 
-	_, _, err := Destinations(config.Enforcements{
+	_, _, err := Destinations(config.Destinations{
 		Webhook: map[string]config.WebhookTarget{
 			name: {URL: "https://example.org"},
 		},
@@ -154,7 +186,7 @@ func TestResolveWebhookURL(t *testing.T) {
 	t.Run("rejects unknown URL reference scheme", func(t *testing.T) {
 		t.Parallel()
 
-		_, _, err := Destinations(config.Enforcements{
+		_, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"edge": {URL: "htps://example.org/events"},
 			},
@@ -168,13 +200,13 @@ func TestResolveWebhookURL(t *testing.T) {
 func assertResolvedWebhookURL(t *testing.T, reference, want string) {
 	t.Helper()
 
-	providers, _, err := Destinations(config.Enforcements{
+	providers, _, err := Destinations(config.Destinations{
 		Webhook: map[string]config.WebhookTarget{
 			"edge": {URL: reference},
 		},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, want, providers["webhook.edge"].Provider.(webhook.Provider[model.Decision]).Target.URL)
+	assert.Equal(t, want, providers["edge"].Provider.(webhook.Provider[model.Decision]).Target.URL)
 }
 
 func TestAllowedWebhook(t *testing.T) {
@@ -251,7 +283,7 @@ func TestDestinationsValueResolution(t *testing.T) {
 	require.NoError(t, os.WriteFile(secretFile, []byte(" secondary-token \r\n"), 0o600))
 	require.NoError(t, os.WriteFile(headerFile, []byte("file-header-value\n"), 0o600))
 
-	providers, names, err := Destinations(config.Enforcements{
+	providers, names, err := Destinations(config.Destinations{
 		Webhook: map[string]config.WebhookTarget{
 			"notification": {
 				URL: "env:WARDEN_TEST_WEBHOOK_URL",
@@ -268,13 +300,13 @@ func TestDestinationsValueResolution(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"cloudflare.primary", "cloudflare.secondary", "webhook.notification"}, names)
-	assert.Equal(t, "primary-token", providers["cloudflare.primary"].Provider.(cloudflare.Provider).Token)
-	assert.Contains(t, providers["cloudflare.primary"].Provider.(cloudflare.Provider).RulesURL, strings.Repeat("a", 32))
-	assert.Equal(t, " secondary-token ", providers["cloudflare.secondary"].Provider.(cloudflare.Provider).Token)
-	assert.Contains(t, providers["cloudflare.secondary"].Provider.(cloudflare.Provider).RulesURL, strings.Repeat("b", 32))
+	assert.Equal(t, []string{"notification", "primary", "secondary"}, names)
+	assert.Equal(t, "primary-token", providers["primary"].Provider.(cloudflare.Provider).Token)
+	assert.Contains(t, providers["primary"].Provider.(cloudflare.Provider).RulesURL, strings.Repeat("a", 32))
+	assert.Equal(t, " secondary-token ", providers["secondary"].Provider.(cloudflare.Provider).Token)
+	assert.Contains(t, providers["secondary"].Provider.(cloudflare.Provider).RulesURL, strings.Repeat("b", 32))
 
-	p := providers["webhook.notification"].Provider.(webhook.Provider[model.Decision])
+	p := providers["notification"].Provider.(webhook.Provider[model.Decision])
 
 	assert.Equal(t, "https://hooks.example.com/warden", p.Target.URL)
 	assert.Equal(t, "Bearer secret", p.Target.Headers["Authorization"])
@@ -393,7 +425,7 @@ func TestDestinationsInvalidReferences(t *testing.T) {
 func assertInvalidAPIToken(t *testing.T, reference string) {
 	t.Helper()
 
-	_, _, err := Destinations(config.Enforcements{Cloudflare: map[string]config.CloudflareTarget{
+	_, _, err := Destinations(config.Destinations{Cloudflare: map[string]config.CloudflareTarget{
 		"edge": {ZoneID: strings.Repeat("a", 32), APIToken: reference},
 	}})
 
@@ -404,7 +436,7 @@ func assertInvalidAPIToken(t *testing.T, reference string) {
 func assertInvalidWebhookURL(t *testing.T, reference string) {
 	t.Helper()
 
-	_, _, err := Destinations(config.Enforcements{
+	_, _, err := Destinations(config.Destinations{
 		Webhook: map[string]config.WebhookTarget{
 			"receiver": {URL: reference},
 		},
@@ -417,7 +449,7 @@ func assertInvalidWebhookURL(t *testing.T, reference string) {
 func assertInvalidWebhookHeader(t *testing.T, reference string) {
 	t.Helper()
 
-	_, _, err := Destinations(config.Enforcements{
+	_, _, err := Destinations(config.Destinations{
 		Webhook: map[string]config.WebhookTarget{
 			"receiver": {URL: "https://example.org/events", Headers: map[string]string{"X-API-Key": reference}},
 		},
@@ -430,7 +462,7 @@ func assertInvalidWebhookHeader(t *testing.T, reference string) {
 func assertInvalidZoneID(t *testing.T, reference string) {
 	t.Helper()
 
-	_, _, err := Destinations(config.Enforcements{Cloudflare: map[string]config.CloudflareTarget{
+	_, _, err := Destinations(config.Destinations{Cloudflare: map[string]config.CloudflareTarget{
 		"edge": {ZoneID: reference, APIToken: "literal:valid:token"},
 	}})
 
@@ -443,7 +475,7 @@ func TestDestinationsProviderValidation(t *testing.T) {
 	t.Run("invalid Cloudflare zone ID is reported before token lookup", func(t *testing.T) {
 		t.Parallel()
 
-		_, _, err := Destinations(config.Enforcements{Cloudflare: map[string]config.CloudflareTarget{
+		_, _, err := Destinations(config.Destinations{Cloudflare: map[string]config.CloudflareTarget{
 			"edge": {ZoneID: "invalid", APIToken: "env:WARDEN_TEST_UNDEFINED_TOKEN"},
 		}})
 
@@ -453,7 +485,7 @@ func TestDestinationsProviderValidation(t *testing.T) {
 	t.Run("webhook URL must use an allowed transport", func(t *testing.T) {
 		t.Parallel()
 
-		_, _, err := Destinations(config.Enforcements{
+		_, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"receiver": {URL: "http://remote.example/events"},
 			},
@@ -485,7 +517,7 @@ func TestWebhookHeaderValueValidation(t *testing.T) {
 	t.Run("allows transport-related headers other than Content-Type", func(t *testing.T) {
 		t.Parallel()
 
-		providers, _, err := Destinations(config.Enforcements{
+		providers, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"edge": {URL: "https://example.org", Headers: map[string]string{
 					"Host": "example.org", "Content-Length": "123", "Transfer-Encoding": "chunked",
@@ -494,7 +526,7 @@ func TestWebhookHeaderValueValidation(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		p := providers["webhook.edge"].Provider.(webhook.Provider[model.Decision])
+		p := providers["edge"].Provider.(webhook.Provider[model.Decision])
 
 		assert.Equal(t, "example.org", p.Target.Headers["Host"])
 		assert.Equal(t, "123", p.Target.Headers["Content-Length"])
@@ -504,7 +536,7 @@ func TestWebhookHeaderValueValidation(t *testing.T) {
 	t.Run("accepts tabs in resolved header values", func(t *testing.T) {
 		t.Parallel()
 
-		_, _, err := Destinations(config.Enforcements{
+		_, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"edge": {
 					URL:     "https://example.org",
@@ -517,7 +549,7 @@ func TestWebhookHeaderValueValidation(t *testing.T) {
 
 	t.Run("validates resolved header value", func(t *testing.T) {
 		t.Setenv("WARDEN_TEST_BAD_HEADER_VALUE", "oops\r\nInjected: yes")
-		_, _, err := Destinations(config.Enforcements{
+		_, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"edge": {
 					URL:     "https://example.org",
@@ -532,7 +564,7 @@ func TestWebhookHeaderValueValidation(t *testing.T) {
 	t.Run("direct initialization rejects malformed struct configuration", func(t *testing.T) {
 		t.Parallel()
 
-		_, _, err := Destinations(config.Enforcements{
+		_, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"edge": {
 					URL:     "https://example.org",
@@ -549,7 +581,7 @@ func TestWebhookHeaderValueValidation(t *testing.T) {
 func assertInvalidHeaderValue(t *testing.T, value string) {
 	t.Helper()
 
-	_, _, err := Destinations(config.Enforcements{
+	_, _, err := Destinations(config.Destinations{
 		Webhook: map[string]config.WebhookTarget{
 			"edge": {
 				URL:     "https://example.org",
@@ -567,14 +599,14 @@ func TestDeterministicDestinations(t *testing.T) {
 	t.Run("accepts an empty target configuration", func(t *testing.T) {
 		t.Parallel()
 
-		_, _, err := Destinations(config.Enforcements{})
+		_, _, err := Destinations(config.Destinations{})
 		require.NoError(t, err)
 	})
 
 	t.Run("reports the alphabetically first invalid destination", func(t *testing.T) {
 		t.Parallel()
 
-		targets := config.Enforcements{
+		targets := config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"zeta": {
 					URL: "bad://example.org",
@@ -593,7 +625,7 @@ func TestDeterministicDestinations(t *testing.T) {
 	t.Run("reports the alphabetically first invalid header", func(t *testing.T) {
 		t.Parallel()
 
-		targets := config.Enforcements{
+		targets := config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"ops": {
 					URL: "https://example.org",
@@ -619,7 +651,7 @@ func TestWebhookBodyTemplate(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "slack.json.tmpl")
 		require.NoError(t, os.WriteFile(path, []byte(`{"text": {{ json .Payload.IP }}}`), 0o600))
 
-		providers, _, err := Destinations(config.Enforcements{
+		providers, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"slack": {
 					URL:          "https://example.org/webhook",
@@ -629,7 +661,7 @@ func TestWebhookBodyTemplate(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		provider, ok := providers["webhook.slack"].Provider.(webhook.Provider[model.Decision])
+		provider, ok := providers["slack"].Provider.(webhook.Provider[model.Decision])
 		require.True(t, ok)
 		require.NotNil(t, provider.Template)
 
@@ -648,7 +680,7 @@ func TestWebhookBodyTemplate(t *testing.T) {
 	t.Run("accepts an explicit literal template", func(t *testing.T) {
 		t.Parallel()
 
-		providers, _, err := Destinations(config.Enforcements{
+		providers, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"slack": {
 					URL:          "https://example.org/webhook",
@@ -658,7 +690,7 @@ func TestWebhookBodyTemplate(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		provider := providers["webhook.slack"].Provider.(webhook.Provider[model.Decision])
+		provider := providers["slack"].Provider.(webhook.Provider[model.Decision])
 		require.NotNil(t, provider.Template)
 
 		body, err := provider.Template.Render(map[string]any{"Payload": model.Decision{IP: "203.0.113.42"}})
@@ -669,19 +701,19 @@ func TestWebhookBodyTemplate(t *testing.T) {
 	t.Run("does not require a template", func(t *testing.T) {
 		t.Parallel()
 
-		providers, _, err := Destinations(config.Enforcements{
+		providers, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"plain": {URL: "https://example.org/webhook"},
 			},
 		})
 		require.NoError(t, err)
-		assert.Nil(t, providers["webhook.plain"].Provider.(webhook.Provider[model.Decision]).Template)
+		assert.Nil(t, providers["plain"].Provider.(webhook.Provider[model.Decision]).Template)
 	})
 
 	t.Run("rejects an unreadable template file", func(t *testing.T) {
 		t.Parallel()
 
-		_, _, err := Destinations(config.Enforcements{
+		_, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"slack": {
 					URL:          "https://example.org/webhook",
@@ -697,7 +729,7 @@ func TestWebhookBodyTemplate(t *testing.T) {
 	t.Run("rejects a malformed template", func(t *testing.T) {
 		t.Parallel()
 
-		_, _, err := Destinations(config.Enforcements{
+		_, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"slack": {
 					URL:          "https://example.org/webhook",
@@ -712,7 +744,7 @@ func TestWebhookBodyTemplate(t *testing.T) {
 	t.Run("rejects invalid rendered JSON at startup", func(t *testing.T) {
 		t.Parallel()
 
-		_, _, err := Destinations(config.Enforcements{
+		_, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"slack": {
 					URL:          "https://example.org/webhook",
@@ -728,7 +760,7 @@ func TestWebhookBodyTemplate(t *testing.T) {
 	t.Run("rejects blank optional template source", func(t *testing.T) {
 		t.Parallel()
 
-		_, _, err := Destinations(config.Enforcements{
+		_, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"slack": {
 					URL:          "https://example.org/webhook",
@@ -747,14 +779,14 @@ func TestDestinationsResponse(t *testing.T) {
 	t.Run("does not configure response matching by default", func(t *testing.T) {
 		t.Parallel()
 
-		providers, _, err := Destinations(config.Enforcements{
+		providers, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"ops": {URL: "https://example.org/notifications"},
 			},
 		})
 		require.NoError(t, err)
 
-		provider := providers["webhook.ops"].Provider.(webhook.Provider[model.Decision])
+		provider := providers["ops"].Provider.(webhook.Provider[model.Decision])
 
 		assert.Nil(t, provider.Target.ResponseRule)
 		assert.True(t, provider.Target.DiscardResponseBody)
@@ -779,8 +811,10 @@ rules:
       threshold: 2
       window: 1m
     actions:
-      ban: 15m
-enforcements:
+      ban:
+        duration: 15m
+        destinations: [ops]
+destinations:
   webhook:
     slack-bot:
       url: https://slack.com/api/chat.postMessage
@@ -796,10 +830,10 @@ enforcements:
 		cfg, err := config.Load(path)
 		require.NoError(t, err)
 
-		providers, _, err := Destinations(cfg.Enforcements)
+		providers, _, err := Destinations(cfg.Destinations)
 		require.NoError(t, err)
 
-		provider := providers["webhook.slack-bot"].Provider.(webhook.Provider[model.Decision])
+		provider := providers["slack-bot"].Provider.(webhook.Provider[model.Decision])
 		require.NotNil(t, provider.Target.ResponseRule)
 		assert.Equal(t, []int{200, 201, 202}, provider.Target.ResponseRule.StatusCodes)
 		assert.NoError(t, provider.Target.ResponseRule.Evaluate(200, []byte(`{"ok":true}`)))
@@ -828,7 +862,7 @@ func TestWebhookTemplateVars(t *testing.T) {
 		}))
 		defer server.Close()
 
-		providers, _, err := Destinations(config.Enforcements{
+		providers, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"slack": {URL: server.URL, BodyTemplate: "file:" + path, TemplateVars: map[string]string{"channel": "env:WARDEN_TEST_CHANNEL"}},
 			},
@@ -836,14 +870,14 @@ func TestWebhookTemplateVars(t *testing.T) {
 		require.NoError(t, err)
 
 		t.Setenv("WARDEN_TEST_CHANNEL", "changed")
-		require.NoError(t, providers["webhook.slack"].Provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned, IP: "192.0.2.1"}))
+		require.NoError(t, providers["slack"].Provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned, IP: "192.0.2.1"}))
 		assert.Equal(t, channel, <-received)
 	})
 
 	t.Run("rejects a missing environment reference", func(t *testing.T) {
 		t.Parallel()
 
-		_, _, err := Destinations(config.Enforcements{
+		_, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"slack": {URL: "https://example.org", BodyTemplate: `literal:{"channel":{{ .Vars.channel | json }}}`, TemplateVars: map[string]string{"channel": "env:WARDEN_TEST_MISSING_SLACK_CHANNEL_42"}},
 			},
@@ -855,7 +889,7 @@ func TestWebhookTemplateVars(t *testing.T) {
 	t.Run("rejects an undeclared template variable", func(t *testing.T) {
 		t.Parallel()
 
-		_, _, err := Destinations(config.Enforcements{
+		_, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"slack": {URL: "https://example.org", BodyTemplate: `literal:{"channel":{{ .Vars.channel | json }}}`},
 			},
@@ -872,7 +906,7 @@ func TestDestinationAttemptLimits(t *testing.T) {
 	t.Run("defaults both providers to three attempts", func(t *testing.T) {
 		t.Parallel()
 
-		destinations, _, err := Destinations(config.Enforcements{
+		destinations, _, err := Destinations(config.Destinations{
 			Webhook: map[string]config.WebhookTarget{
 				"receiver": {URL: "https://example.org/events"},
 			},
@@ -882,8 +916,8 @@ func TestDestinationAttemptLimits(t *testing.T) {
 		})
 
 		require.NoError(t, err)
-		assert.Equal(t, 3, destinations["webhook.receiver"].MaxAttempts)
-		assert.Equal(t, 3, destinations["cloudflare.edge"].MaxAttempts)
+		assert.Equal(t, 3, destinations["receiver"].MaxAttempts)
+		assert.Equal(t, 3, destinations["edge"].MaxAttempts)
 	})
 
 	t.Run("inherits global limit and applies per-target overrides", func(t *testing.T) {
@@ -892,7 +926,7 @@ func TestDestinationAttemptLimits(t *testing.T) {
 		global := 4
 		slack := 2
 		edge := 1
-		destinations, _, err := Destinations(config.Enforcements{
+		destinations, _, err := Destinations(config.Destinations{
 			MaxAttempts: &global,
 			Webhook: map[string]config.WebhookTarget{
 				"receiver": {URL: "https://example.org/events"},
@@ -911,8 +945,8 @@ func TestDestinationAttemptLimits(t *testing.T) {
 		})
 
 		require.NoError(t, err)
-		assert.Equal(t, 4, destinations["webhook.receiver"].MaxAttempts)
-		assert.Equal(t, 2, destinations["webhook.slack"].MaxAttempts)
-		assert.Equal(t, 1, destinations["cloudflare.edge"].MaxAttempts)
+		assert.Equal(t, 4, destinations["receiver"].MaxAttempts)
+		assert.Equal(t, 2, destinations["slack"].MaxAttempts)
+		assert.Equal(t, 1, destinations["edge"].MaxAttempts)
 	})
 }

@@ -4,25 +4,12 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"time"
 
 	"github.com/gi8lino/keycloak-warden/internal/retry"
 )
 
-// Delivery contains the common settings for independent delivery workflows.
-type Delivery struct {
-	// MaxAttempts limits attempts per revision or occurrence; omission uses the default.
-	MaxAttempts *int `yaml:"max-attempts"`
-	// RetryInitialDelay overrides the initial retry pause.
-	RetryInitialDelay time.Duration `yaml:"retry-initial-delay"`
-	// RetryMaxDelay overrides the maximum retry pause.
-	RetryMaxDelay time.Duration `yaml:"retry-max-delay"`
-	// Webhook maps names to outbound HTTP destinations.
-	Webhook map[string]WebhookTarget `yaml:"webhook"`
-}
-
 // RetryPolicy returns the effective retry settings.
-func (d Delivery) RetryPolicy() retry.RetryPolicy {
+func (d Destinations) RetryPolicy() retry.RetryPolicy {
 	policy := retry.DefaultRetryPolicy()
 
 	if d.RetryInitialDelay != 0 {
@@ -37,7 +24,7 @@ func (d Delivery) RetryPolicy() retry.RetryPolicy {
 }
 
 // validate checks common retry settings and webhook definitions.
-func (d Delivery) validate(scope string) error {
+func (d Destinations) validate(scope string) error {
 	if err := validateMaxAttempts(scope, d.MaxAttempts); err != nil {
 		return err
 	}

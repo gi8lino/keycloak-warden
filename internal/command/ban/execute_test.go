@@ -3,6 +3,7 @@ package ban
 import (
 	"context"
 	"errors"
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"testing"
 	"time"
 
@@ -25,7 +26,7 @@ func TestExecute(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		batch, failures := execute(ctx, client, []string{"203.0.113.10", "203.0.113.20"}, time.Hour, "incident")
+		batch, failures := execute(ctx, client, []string{"203.0.113.10", "203.0.113.20"}, time.Hour, "incident", model.ManualRouting{})
 
 		assert.Equal(t, output.OperationBan, batch.Operation)
 		assert.Empty(t, batch.Results)

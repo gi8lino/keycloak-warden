@@ -4,6 +4,8 @@ import "time"
 
 // Delivery describes one destination's progress applying a decision revision.
 type Delivery struct {
+	// ExpiresAt is the expiry of this destination-specific desired state.
+	ExpiresAt time.Time `json:"expiresAt" yaml:"expiresAt"`
 	// Destination names the configured provider.
 	Destination string `json:"destination" yaml:"destination"`
 	// Revision identifies the desired decision version.

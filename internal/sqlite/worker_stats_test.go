@@ -61,10 +61,10 @@ VALUES
 		_, err = store.db.ExecContext(
 			t.Context(),
 			`
-INSERT INTO ban_sources (ip, kind, expires)
+INSERT INTO ban_sources (ip, kind, destination, expires)
 VALUES
-    ('203.0.113.1', 'automatic', ?),
-    ('203.0.113.2', 'automatic', ?);
+    ('203.0.113.1', 'automatic', 'webhook.pending', ?),
+    ('203.0.113.2', 'automatic', 'webhook.pending', ?);
 `,
 			future,
 			past,
@@ -72,17 +72,23 @@ VALUES
 		require.NoError(t, err)
 
 		_, err = store.db.ExecContext(t.Context(), `
+INSERT INTO deliveries (ip, destination, revision, state, expires) VALUES
+    ('203.0.113.1', 'webhook.pending', 2, 'banned', 1000),
+    ('203.0.113.1', 'webhook.retry', 2, 'banned', 1000),
+    ('203.0.113.1', 'webhook.exhausted', 2, 'banned', 1000);
 INSERT INTO delivery_history (
     ip,
     revision,
     destination,
+    desired_state,
+    expires,
     status
 )
 VALUES
-    ('203.0.113.1', 1, 'webhook.old', 'exhausted'),
-    ('203.0.113.1', 2, 'webhook.pending', 'pending'),
-    ('203.0.113.1', 2, 'webhook.retry', 'retrying'),
-    ('203.0.113.1', 2, 'webhook.exhausted', 'exhausted');
+    ('203.0.113.1', 1, 'webhook.old', 'banned', 1000, 'exhausted'),
+    ('203.0.113.1', 2, 'webhook.pending', 'banned', 1000, 'pending'),
+    ('203.0.113.1', 2, 'webhook.retry', 'banned', 1000, 'retrying'),
+    ('203.0.113.1', 2, 'webhook.exhausted', 'banned', 1000, 'exhausted');
 `)
 		require.NoError(t, err)
 

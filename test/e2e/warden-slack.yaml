@@ -1,10 +1,16 @@
 # Deliberately low threshold for end-to-end testing.
+manual:
+  destinations: [receiver]
+
 rules:
   builtin.brute-force:
     enabled: true
     aggregation:
       threshold: 2
     actions:
+      ban:
+        duration: 15m
+        destinations: [receiver]
       notify: [slack-bot]
 
   admin-audit:
@@ -20,16 +26,15 @@ rules:
     actions:
       notify: [audit]
 
-enforcements:
+destinations:
   webhook:
     receiver:
+      role: enforcement
       # Receiver shares Warden's network namespace (loopback HTTP is allowed).
       url: env:WARDEN_E2E_WEBHOOK_URL
       headers:
         X-API-Key: env:WARDEN_E2E_WEBHOOK_KEY
 
-notifications:
-  webhook:
     slack-bot:
       url: https://slack.com/api/chat.postMessage
       headers:

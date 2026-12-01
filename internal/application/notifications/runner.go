@@ -1,4 +1,4 @@
-// Package notifications dispatches durable incident occurrences independently of enforcement.
+// Package notifications dispatches durable notification occurrences independently of enforcement.
 package notifications
 
 import (
@@ -17,12 +17,12 @@ const (
 	storageRetry = 5 * time.Second
 )
 
-// Job is one persisted incident delivery to a named destination.
+// Job is one persisted occurrence delivery to a named destination.
 type Job struct {
 	// ID identifies the durable queue row.
 	ID string
-	// Incident is the immutable occurrence snapshot.
-	Incident model.Incident
+	// Notification is the immutable occurrence snapshot.
+	Notification model.Notification
 	// Destination identifies the configured sender.
 	Destination string
 	// Attempts counts previously completed sends.
@@ -33,10 +33,10 @@ type Job struct {
 	Delay time.Duration
 }
 
-// Provider sends a single incident occurrence.
+// Provider sends a single notification occurrence.
 type Provider interface {
 	// Deliver acknowledges the occurrence or returns a retryable error.
-	Deliver(context.Context, model.Incident) error
+	Deliver(context.Context, model.Notification) error
 }
 
 // Target binds a sender to its routing identity and attempt budget.
@@ -188,7 +188,7 @@ func deliver(
 	var sendErr error
 	// Preserve lifetime attempt numbering while enforcing the latest retry budget.
 	if job.Attempts-job.RetryBaseline < target.MaxAttempts {
-		sendErr = target.Provider.Deliver(ctx, job.Incident)
+		sendErr = target.Provider.Deliver(ctx, job.Notification)
 	} else {
 		sendErr = errors.New("notification attempt budget exhausted")
 	}
@@ -207,7 +207,8 @@ func deliver(
 	if sendErr != nil {
 		logger.Warn("notification delivery failed",
 			"event", "notification_failed",
-			"incident_id", job.Incident.ID,
+			"occurrence_id", job.Notification.ID,
+			"kind", job.Notification.Kind,
 			"destination", job.Destination,
 			"attempt", completion.Attempts,
 			"exhausted", completion.State == Exhausted,
@@ -216,7 +217,8 @@ func deliver(
 	} else {
 		logger.Info("notification delivered",
 			"event", "notification_completed",
-			"incident_id", job.Incident.ID,
+			"occurrence_id", job.Notification.ID,
+			"kind", job.Notification.Kind,
 			"destination", job.Destination,
 		)
 	}

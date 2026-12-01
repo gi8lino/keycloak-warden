@@ -35,7 +35,7 @@ func TestDecisionIDsUseUUIDv7(t *testing.T) {
 		store, _ := openStore(t, filepath.Join(t.TempDir(), "warden.db"))
 		defer store.Close() // nolint:errcheck
 
-		service, err := bans.NewAdminService(store, []string{"edge"}, bans.Policy{})
+		service, err := bans.NewAdminService(store, testManualCatalog([]string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
@@ -52,7 +52,7 @@ func TestDecisionIDsUseUUIDv7(t *testing.T) {
 	t.Run("automatic ban", func(t *testing.T) {
 		t.Parallel()
 
-		store, processor := openStore(t, filepath.Join(t.TempDir(), "warden.db"))
+		store, processor := openStore(t, filepath.Join(t.TempDir(), "warden.db"), "edge")
 		defer store.Close() // nolint:errcheck
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
@@ -80,7 +80,7 @@ func TestDecisionStatePersistence(t *testing.T) {
 		ctx := t.Context()
 		now := time.Now().UTC().Truncate(time.Millisecond)
 
-		created, err := bans.ApplyManualBan(ctx, store, "203.0.113.51", now.Add(time.Hour), "investigation", now, []string{"edge"})
+		created, err := bans.ApplyManualBan(ctx, store, "203.0.113.51", now.Add(time.Hour), "investigation", now, []string{"edge"}, nil)
 		require.NoError(t, err)
 
 		db, err := sql.Open("sqlite", path)
@@ -110,10 +110,10 @@ func TestDecisionStatePersistence(t *testing.T) {
 		ctx := t.Context()
 		now := time.Now().UTC().Truncate(time.Millisecond)
 
-		created, err := bans.ApplyManualBan(ctx, store, "203.0.113.52", now.Add(time.Hour), "investigation", now, []string{"edge"})
+		created, err := bans.ApplyManualBan(ctx, store, "203.0.113.52", now.Add(time.Hour), "investigation", now, []string{"edge"}, nil)
 		require.NoError(t, err)
 
-		_, err = bans.ReleaseAllSources(ctx, store, created.Decision.ID, now.Add(time.Second), []string{"edge"})
+		_, err = bans.ReleaseSources(ctx, store, created.Decision.ID, now.Add(time.Second), nil, nil)
 		require.NoError(t, err)
 
 		db, err := sql.Open("sqlite", path)

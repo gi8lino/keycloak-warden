@@ -31,12 +31,12 @@ func execute(
 ) (err error) {
 	logger := options.Logger
 
-	processor, err := ingestion.New(store, options.Config.Rules.Ordered(), names, policy)
+	processor, err := ingestion.New(store, options.Config.Rules.Ordered(), policy)
 	if err != nil {
 		return err
 	}
 
-	banAdmin, err := bans.NewAdminService(store, names, policy)
+	banAdmin, err := bans.NewAdminService(store, options.Config.Catalog(policy.ObserveOnly), policy)
 	if err != nil {
 		return err
 	}
@@ -51,7 +51,7 @@ func execute(
 		return err
 	}
 
-	expirer, err := bans.NewExpiryService(store, names)
+	expirer, err := bans.NewExpiryService(store)
 	if err != nil {
 		return err
 	}
@@ -77,7 +77,7 @@ func execute(
 	}, logger)
 	defer maintenanceRunner.Close()
 
-	runner := enforcement.Start(ctx, store, expirer, destinations, options.Config.Enforcements.RetryPolicy(), logger)
+	runner := enforcement.Start(ctx, store, expirer, destinations, options.Config.Destinations.RetryPolicy(), logger)
 	defer func() {
 		err = errors.Join(err, runner.Close())
 	}()
@@ -85,7 +85,7 @@ func execute(
 	var notificationDone <-chan struct{}
 	var notificationSnapshot overview.RuntimeSnapshot
 	if len(notificationTargets) > 0 {
-		notifier := notifications.Start(ctx, store, notificationTargets, options.Config.Notifications.RetryPolicy(), logger)
+		notifier := notifications.Start(ctx, store, notificationTargets, options.Config.Destinations.RetryPolicy(), logger)
 		defer notifier.Close()
 
 		notificationDone = notifier.Done()

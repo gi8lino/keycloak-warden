@@ -122,6 +122,7 @@ func appendActiveSources(
 SELECT
     s.ip,
     s.kind,
+    s.destination,
     s.expires,
     s.reason
 FROM ban_sources AS s
@@ -129,7 +130,7 @@ JOIN decisions AS d ON d.ip = s.ip
 WHERE d.state = ?
     AND d.expires > ?
     AND s.expires > ?
-ORDER BY s.ip, s.kind
+ORDER BY s.ip, s.kind, s.destination
 `,
 		model.DecisionBanned,
 		now.UnixMilli(),
@@ -143,7 +144,7 @@ ORDER BY s.ip, s.kind
 		var ip string
 		var source model.Source
 		var expires int64
-		if err := rows.Scan(&ip, &source.Kind, &expires, &source.Reason); err != nil {
+		if err := rows.Scan(&ip, &source.Kind, &source.Destination, &expires, &source.Reason); err != nil {
 			_ = rows.Close()
 			return err
 		}
@@ -171,7 +172,7 @@ func appendActiveDeliveries(
 	rows, err := tx.QueryContext(
 		ctx,
 		`
-SELECT q.ip, q.destination, q.acknowledged
+SELECT q.ip, q.destination, q.acknowledged, q.revision, q.state, q.expires
 FROM deliveries AS q
 JOIN decisions AS d ON d.ip = q.ip
 WHERE d.state = ?
@@ -188,11 +189,13 @@ ORDER BY q.ip, q.destination
 	for rows.Next() {
 		var ip string
 		var ack model.Acknowledgement
-		if err := rows.Scan(&ip, &ack.Destination, &ack.Revision); err != nil {
+		var expires int64
+		if err := rows.Scan(&ip, &ack.Destination, &ack.Revision, &ack.DesiredRevision, &ack.State, &expires); err != nil {
 			_ = rows.Close()
 			return err
 		}
 
+		ack.ExpiresAt = time.UnixMilli(expires).UTC()
 		list[byIP[ip]].Deliveries = append(list[byIP[ip]].Deliveries, ack)
 	}
 
@@ -266,7 +269,7 @@ func readBan(ctx context.Context, tx *sql.Tx, id string, now time.Time) (model.R
 		return model.Record{}, err
 	}
 
-	current, err := readCurrentDeliveries(ctx, tx, decision.IP, decision.Revision)
+	current, err := readCurrentDeliveries(ctx, tx, decision.IP)
 	if err != nil {
 		return model.Record{}, err
 	}

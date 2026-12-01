@@ -43,10 +43,18 @@ type aggregation struct {
 
 // actions represents the optional ban and notification settings.
 type actions struct {
-	// Ban is the duration, with 0s indicating no ban.
-	Ban string `json:"ban" yaml:"ban"`
+	// Ban is the default ban action, omitted for monitoring rules.
+	Ban *banAction `json:"ban,omitempty" yaml:"ban,omitempty"`
 	// Notify lists configured notification destinations.
 	Notify []string `json:"notify,omitempty" yaml:"notify,omitempty"`
+}
+
+// banAction presents a duration in configuration syntax.
+type banAction struct {
+	// Duration is the requested ban duration.
+	Duration string `json:"duration" yaml:"duration"`
+	// Destinations lists the selected targets.
+	Destinations []string `json:"destinations" yaml:"destinations"`
 }
 
 // Inspect writes the complete default rule definition in the selected output format.
@@ -54,6 +62,11 @@ func Inspect(name string, write output.Writer) error {
 	rule, err := rules.Load(name)
 	if err != nil {
 		return err
+	}
+
+	var ban *banAction
+	if rule.Actions.Ban.Duration > 0 {
+		ban = &banAction{Duration: rule.Actions.Ban.Duration.String(), Destinations: rule.Actions.Ban.Destinations}
 	}
 
 	return write(definition{
@@ -71,7 +84,7 @@ func Inspect(name string, write output.Writer) error {
 			Window:    rule.Aggregation.Window.String(),
 		},
 		Actions: actions{
-			Ban:    rule.Actions.Ban.String(),
+			Ban:    ban,
 			Notify: rule.Actions.Notify,
 		},
 	})

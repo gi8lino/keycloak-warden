@@ -10,8 +10,8 @@ import (
 )
 
 // Source reads a ban source, including expired sources.
-func (t *transaction) Source(ctx context.Context, ip string, kind model.SourceKind) (model.Source, bool, error) {
-	source := model.Source{Kind: kind}
+func (t *transaction) Source(ctx context.Context, ip string, kind model.SourceKind, destination string) (model.Source, bool, error) {
+	source := model.Source{Kind: kind, Destination: destination}
 	var expires int64
 	err := t.tx.QueryRowContext(
 		ctx,
@@ -20,9 +20,11 @@ SELECT expires, reason
 FROM ban_sources
 WHERE ip = ?
     AND kind = ?
+    AND destination = ?
 `,
 		ip,
 		kind,
+		destination,
 	).Scan(&expires, &source.Reason)
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.Source{}, false, nil
@@ -44,6 +46,7 @@ func (t *transaction) PutSource(ctx context.Context, ip string, source model.Sou
 INSERT INTO ban_sources (
     ip,
     kind,
+    destination,
     expires,
     reason
 )
@@ -51,14 +54,16 @@ VALUES (
     ?,
     ?,
     ?,
+    ?,
     ?
 )
-ON CONFLICT (ip, kind) DO UPDATE SET
+ON CONFLICT (ip, kind, destination) DO UPDATE SET
     expires = excluded.expires,
     reason = excluded.reason
 `,
 		ip,
 		source.Kind,
+		source.Destination,
 		source.ExpiresAt.UnixMilli(),
 		source.Reason,
 	)
@@ -75,7 +80,16 @@ func (t *transaction) Sources(ctx context.Context, ip string, now time.Time) ([]
 }
 
 // DeleteSources clears all independent reasons without revising the decision.
-func (t *transaction) DeleteSources(ctx context.Context, ip string) error {
+func (t *transaction) DeleteSources(ctx context.Context, ip string, targets []string) error {
+	if targets != nil {
+		for _, name := range targets {
+			if _, err := t.tx.ExecContext(ctx, "DELETE FROM ban_sources WHERE ip = ? AND destination = ?", ip, name); err != nil {
+				return err
+			}
+		}
+		t.enforcementChanged = true
+		return nil
+	}
 	result, err := t.tx.ExecContext(ctx, "DELETE FROM ban_sources WHERE ip = ?", ip)
 	if err != nil {
 		return err

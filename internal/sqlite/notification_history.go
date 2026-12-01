@@ -48,7 +48,7 @@ FROM notification_deliveries
 func (s *Store) ListNotifications(ctx context.Context, before string, limit int) ([]model.NotificationDelivery, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT
-    d.id, d.incident_id, d.destination,
+    d.id, d.occurrence_id, d.kind, d.destination,
     CASE WHEN d.state = 'pending' AND d.attempts > d.retry_baseline THEN 'retrying' ELSE d.state END,
     d.attempts, d.next_at, d.completed_at, a.completed_at, COALESCE(a.error, '')
 FROM notification_deliveries AS d
@@ -67,7 +67,7 @@ LIMIT ?
 		var item model.NotificationDelivery
 		var next int64
 		var completed, last sql.NullInt64
-		if err := rows.Scan(&item.ID, &item.IncidentID, &item.Destination, &item.Status, &item.Attempts, &next, &completed, &last, &item.LastError); err != nil {
+		if err := rows.Scan(&item.ID, &item.OccurrenceID, &item.Kind, &item.Destination, &item.Status, &item.Attempts, &next, &completed, &last, &item.LastError); err != nil {
 			return nil, err
 		}
 

@@ -4,93 +4,77 @@ Warden separates **security policy and destinations** (YAML) from **runtime sett
 
 ## Detection rules and destinations
 
-Create `warden.yaml`:
-
 ```yaml
+manual:
+  destinations: [edge]
+  notify: [slack-bot]
+
 rules:
   builtin.brute-force:
     enabled: true
     actions:
-      notify: [slack-security]
+      ban:
+        duration: 15m
+        destinations: [edge]
+      notify: [slack-bot]
+  builtin.password-spraying:
+    enabled: true
+    actions:
+      notify: [slack-bot]
 
-enforcements:
+destinations:
+  max-attempts: 3
+  retry-initial-delay: 10s
+  retry-max-delay: 5m
   cloudflare:
     edge:
       zone-id: env:CLOUDFLARE_ZONE_ID
       api-token: env:CLOUDFLARE_API_TOKEN
   webhook:
-    notifications:
-      url: env:WARDEN_WEBHOOK_URL
+    slack-bot:
+      url: https://slack.com/api/chat.postMessage
       headers:
-        Authorization: env:WARDEN_WEBHOOK_AUTHORIZATION
-        X-Source: warden
-
-notifications:
-  webhook:
-    slack-security:
-      url: env:SLACK_WEBHOOK_URL
-      body-template: file:/config/templates/incident-slack-api.json.tmpl
-    msteams-administrators:
-      url: env:MSTEAMS_WEBHOOK_URL
-      body-template: file:/config/templates/incident-msteams.json.tmpl
+        Authorization: env:SLACK_AUTHORIZATION
+      template-vars:
+        channel: env:SLACK_CHANNEL
+      body-template: file:/config/templates/incident-slack-bot.json.tmpl
+      response:
+        json:
+          pointer: /ok
+          equals: true
+          error-pointer: /error
 ```
 
-**Destination names** must be at most 128 bytes and cannot contain whitespace or control characters.
+Destination names are globally unique, case-sensitive, at most 128 bytes and cannot contain whitespace or control characters. References use the exact configured name, such as `edge`, without a provider prefix. Cloudflare supports enforcement only. A webhook defaults to `role: notification`; set `role: enforcement` for a webhook receiving desired ban decisions. A name cannot serve both roles. Use distinct names and appropriate templates for distinct roles.
 
-At least one enforcement destination is required when a rule requests a ban, unless observe-only mode is enabled. Monitoring-only deployments may omit enforcements; manual bans are then unavailable. Each destination independently reconciles the same desired decision. Names appear as `cloudflare.edge` and `webhook.notifications` in delivery records and logs.
+Every automatic ban selects its own duration and destinations. Only IP-grouped rules may ban. Omitted `ban` means monitoring only, including for all built-ins. Positive ban durations require explicit destinations. Manual bans use `manual.destinations` unless the operator selects destinations explicitly. Without defaults, operators must select at least one enforcement destination. Manual release uses all active persisted destinations unless explicitly scoped; it never uses manual ban defaults. `manual.notify` supplies defaults for both operations; explicit empty notification lists suppress notifications.
 
-Destination identity is bound while a target has active bans or unacknowledged revisions. Changing a Cloudflare zone or webhook URL or resolved template variables requires reconciling outstanding obligations first. Credentials can rotate independently. Custom webhook routing changes through headers or receiver behavior remain the operator’s responsibility.
+A destination can retain a shorter or longer ban for the same IP than another destination. Its expiry, desired revision, acknowledgement and retry budget are independent. Overlapping sources for the same destination use the latest active expiry.
 
-## Named detection rules
+See [Detection rules](detection-rules.md) and [Built-in rules](builtin-rules.md) for selectors, counting and overrides. One to 64 enabled rules are required.
 
-Configure one to 64 enabled named rules under `rules`. Use [built-in rules](builtin-rules.md) for predefined policies with optional overrides, or define custom policies. Each rule selects user or administrative events, counts matching events or distinct identities within a sliding window, and records incidents or requests an IP ban.
+## Notifications
 
-See [Detection rules](detection-rules.md) for the complete field reference, supported aggregation combinations, enforcement restrictions, Snitch settings and practical examples.
+`actions.notify` and `manual.notify` select occurrence notification webhooks. Notifications are independent of enforcement and report committed requests, not confirmation of remote blocking. Automatic renewal and expiration do not produce occurrence notifications. Observe-only mode still produces incident notifications.
 
-## Incident notification destinations
+The default payload is a notification envelope with `id`, `kind`, `at` and either `incident` or `manual`. The kind is `incident`, `manual-ban` or `manual-release`. Manual actions contain the aggregate `decision`, selected `destinations`, and for a manual ban, `reason` and `requestedUntil`. Templates receive the typed envelope under `.Payload` and variables under `.Vars`; `.Payload.Incident` and `.Payload.Manual` are mutually exclusive. The supplied `incident-*.json.tmpl` templates support all three kinds.
 
-The top-level `enforcements` and `notifications` sections configure separate delivery workflows. Enforcement destinations receive desired ban/unban revisions globally. Notifications send immutable incident occurrences only to the destinations selected by `actions.notify`. Both webhook maps share the same settings and transport. Every notification reference must match a name in `notifications.webhook`; duplicates are rejected.
+Occurrence jobs are queued atomically with their originating transaction and retain immutable snapshots. The notification worker preserves FIFO ordering within each destination. Pending jobs survive restart; delivered and exhausted jobs are retained according to `--incident-retention`. Explicit retries preserve lifetime attempt history. Delivery is at-least-once until acknowledged or exhausted.
 
-```yaml
-notifications:
-  max-attempts: 3
-  retry-initial-delay: 10s
-  retry-max-delay: 5m
-  webhook:
-    slack-security:
-      url: env:SLACK_SECURITY_WEBHOOK_URL
-      body-template: file:/config/templates/incident-slack-api.json.tmpl
-    slack-operations:
-      url: env:SLACK_OPERATIONS_WEBHOOK_URL
-      body-template: file:/config/templates/incident-slack-api.json.tmpl
-    msteams-administrators:
-      url: env:MSTEAMS_ADMIN_WEBHOOK_URL
-      body-template: file:/config/templates/incident-msteams.json.tmpl
-    siem:
-      url: env:SIEM_WEBHOOK_URL
-      headers:
-        Authorization: env:SIEM_AUTHORIZATION
-```
-
-Without `body-template`, notification webhooks send the canonical incident JSON described in [API](api.md). The same `url`, `headers`, `body-template`, `template-vars`, `response`, and `max-attempts` fields apply to enforcement webhooks. Templates expose the typed payload under `.Payload` and resolved variables under `.Vars`. For Slack or Teams, use one of the six templates in `deploy/kubernetes/templates/`; use the incident variants for notification webhooks and the ban variants for enforcement webhooks. Slack Bot API needs a channel template variable and a response rule requiring `/ok` to equal `true`. Teams ban templates use MessageCard; incident templates use an Adaptive Card envelope. Verify endpoint format compatibility.
-
-The notification worker persists retries separately from enforcement, using the shared YAML delivery settings above (defaults shown). Each destination is processed in occurrence order; a delayed retry does not prevent another destination from becoming eligible. Jobs are queued atomically with incidents, survive restart and retain their snapshot even when the incident itself is pruned. Completed and exhausted jobs are pruned according to `--incident-retention`, measured from completion. Exhausted jobs remain terminal unless explicitly retried through the administrative API; changing attempt limits does not automatically replay them. A retry preserves prior attempts and requires the original destination identity. Delivery is at-least-once until acknowledged or exhausted: receivers may see duplicates after an ambiguous network result or interrupted shutdown.
-
-Observe-only mode still sends notifications. A notification describes an incident and any requested or hypothetical ban, not proof that enforcement succeeded. Manual bans, unbans and ban renewals do not produce incident notifications. Removing or changing a notification destination's endpoint or template routing variables is blocked while it owns pending jobs. Remove the rule reference first, allow the queue to drain, then remove the destination. Credential rotation is independent; template content and header-based routing changes remain the operator's responsibility.
-
-Existing incidents are not retroactively notified. Release and reconcile outstanding enforcement obligations before removing or reassigning destinations.
+All configured destinations are constructed at startup (enforcement credentials are not resolved in observe-only mode). Even destinations not referenced by a rule can be selected for manual actions. To retire a destination, remove policy references, drain its outstanding notifications or release its bans, and then remove the definition. Outstanding obligations prevent removal or identity reassignment. Credential rotation is independent of identity. Header-based or receiver-side routing changes remain the operator's responsibility.
 
 ## Webhook destinations
 
 ### Templated webhook bodies
 
-Each enforcement destination gets **3 total attempts per decision revision** by default, including the first delivery. Set `enforcements.max-attempts` to change the shared limit, or set `max-attempts` on an individual webhook or Cloudflare destination. Limits must be positive integers. For example:
+Each enforcement destination gets **3 total attempts per decision revision** by default, including the first delivery. Set `destinations.max-attempts` to change the shared limit, or set `max-attempts` on an individual webhook or Cloudflare destination. Limits must be positive integers. For example:
 
 ```yaml
-enforcements:
+destinations:
   max-attempts: 4
   webhook:
     firewall:
+      role: enforcement
       url: env:FIREWALL_WEBHOOK_URL
       max-attempts: 2
       headers:
@@ -100,7 +84,7 @@ enforcements:
 
 After the last failure, `inspect` shows `exhausted` and the worker stops retrying that delivery. A new revision has its own budget. Restarting preserves completed attempts. Raising the limit and restarting makes an exhausted **current** revision eligible again. An exhausted release means the destination has not acknowledged the unban. Retry limits belong to the runtime targets, not the database; SQLite stores only per-destination delivery history and state.
 
-`body-template` is optional for each webhook target. Without it, Warden sends the decision or incident JSON according to the configured section. With it, Warden resolves the **template contents** at startup (`file:`, `env:`, or `literal:`), compiles them with [Notifykit text templates](https://github.com/containeroo/notifykit), and renders JSON separately for each delivered payload. Restart Warden to reload template files.
+`body-template` is optional for each webhook target. Without it, Warden sends the decision or notification JSON according to its selected role. With it, Warden resolves the **template contents** at startup (`file:`, `env:`, or `literal:`), compiles them with [Notifykit text templates](https://github.com/containeroo/notifykit), and renders JSON separately for each delivered payload. Restart Warden to reload template files.
 
 For example, `/config/templates/firewall.json.tmpl`:
 
@@ -110,7 +94,7 @@ For example, `/config/templates/firewall.json.tmpl`:
 
 A webhook can declare `template-vars` as a map of names to string values. Warden resolves them at startup using the destination resolver, including `env:`, `file:`, and `literal:` references. Reference them as `.Vars.name` in the template and use the `json` helper when rendering strings. Missing environment references fail startup.
 
-Decision templates use `.Payload.ID`, `.Payload.Revision`, `.Payload.IP`, `.Payload.State`, and `.Payload.ExpiresAt`. Incident templates use `.Payload.Rule`, `.Payload.EventKind`, `.Payload.EventType`, `.Payload.Count`, `.Payload.Threshold`, `.Payload.BanUntil`, and the other incident fields. Use the `json` helper for all dynamic strings to ensure correct escaping. Rendered bodies must be valid JSON and cannot exceed 64 KiB. Warden checks both `banned` and `unbanned` outputs and representative user/admin incidents at startup; later rendering errors are reported as delivery failures and retried by the existing worker.
+Decision templates use `.Payload.ID`, `.Payload.Revision`, `.Payload.IP`, `.Payload.State`, and `.Payload.ExpiresAt`. Notification templates branch on `.Payload.Kind`; detection fields are under `.Payload.Incident` and manual action fields under `.Payload.Manual`. Use the `json` helper for all dynamic strings to ensure correct escaping. Rendered bodies must be valid JSON and cannot exceed 64 KiB. Warden checks both `banned` and `unbanned` outputs and representative incident and manual-action notifications at startup; later rendering errors are reported as delivery failures and retried by the existing worker.
 
 ### Webhook response validation (optional)
 
@@ -195,7 +179,7 @@ Flags can also be configured through `WARDEN__<FLAG_NAME>` environment variables
 
 Listener addresses are parsed as TCP addresses, including when an explicit administrative URL is supplied. Blank addresses and the ambiguous wildcard `:0` are rejected; use an explicit IP such as `127.0.0.1:0` or `[::]:0` for an automatically allocated port.
 
-Each of `enforcements` and `notifications` independently accepts `retry-initial-delay` (default `10s`) and `retry-max-delay` (default `5m`) in YAML. Omitted or zero values use the defaults. Effective delays must be positive whole milliseconds, with maximum at least initial. Equal values give a constant pause. Enforcement backs off per destination; notification retries retain their own persisted state. Changing settings requires a restart and affects future calculated delays, not already persisted deadlines. Each section also has an independent `max-attempts` default of 3.
+The shared `destinations` section accepts `retry-initial-delay` (default `10s`) and `retry-max-delay` (default `5m`) in YAML. Omitted or zero values use the defaults. Effective delays must be positive whole milliseconds, with maximum at least initial. Equal values give a constant pause. Enforcement backs off per destination; notification retries retain their own persisted state. Changing settings requires a restart and affects future calculated delays, not already persisted deadlines. The shared `max-attempts` default is 3; individual destinations can override it.
 
 The two maintenance intervals must be between `5m` and `8760h`. Intervals determine how frequently maintenance runs, **not** how long records are retained. `--incident-retention` (`WARDEN__INCIDENT_RETENTION`) accepts `24h` through `8760h` and defaults to `720h` (30 days). It controls incident history and completed or exhausted notification deliveries, measured from incident recording or delivery completion respectively. Pending notification deliveries are preserved. Counting observations retain at least 24 hours or the longest detection window, whichever is longer. Remove any old `incident-retention` YAML key; it is no longer supported. Lowering the retention can permanently delete history during startup pruning or subsequent maintenance.
 
@@ -230,6 +214,6 @@ WARDEN__OBSERVE_ONLY=true warden serve
 
 In Kubernetes, set `WARDEN__OBSERVE_ONLY` to `"true"` in the Warden container environment. The mode defaults to off; restart Warden with the flag omitted and the environment variable unset (or use `--observe-only=false`) to resume enforcement. `observe-only` is a runtime flag, not a YAML key.
 
-Observe-only mode allows Warden to evaluate all configured detection rules without creating ban sources, enforcement decisions, or delivery jobs. Manual bans are rejected with HTTP 409. Targets may be omitted; configured enforcement structures are still validated, but enforcement credentials are not resolved and enforcement providers are not constructed. Notifications remain enabled and their credentials are resolved. Warden refuses to start in this mode if the database contains active bans or destination-owned work, including exhausted releases. Reconcile and release those first, or use an isolated database for rule tuning.
+Observe-only mode allows Warden to evaluate all configured detection rules without creating ban sources, enforcement decisions, or delivery jobs. Manual bans are rejected with HTTP 409. Ban actions still require explicit configured destination references. Enforcement credentials are not resolved and enforcement providers are not constructed in observe-only mode. Notifications remain enabled and their credentials are resolved. Warden refuses to start in this mode if the database contains active bans or destination-owned work, including exhausted releases. Reconcile and release those first, or use an isolated database for rule tuning.
 
 Each threshold crossing (and every matching event for threshold-one rules) records the hypothetical automatic ban in incident history. Later events above threshold may qualify for renewal without producing another incident. These records are never replayed as enforcement jobs. Incident history uses `--incident-retention` (default `720h`, range `24h`–`8760h`). Recent failure counts themselves remain in the sliding detection window, so a fresh event after switching back can trigger a real ban. The authenticated `GET /incidents` endpoint exposes the recorded outcomes through `observeOnly`, `banUntil` and `effectiveBanUntil`.

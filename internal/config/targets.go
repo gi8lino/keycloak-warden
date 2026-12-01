@@ -13,12 +13,15 @@ import (
 )
 
 // Validate checks configured targets without requiring a destination to be present.
-func (targets Enforcements) Validate() error {
-	if err := targets.validate("enforcements"); err != nil {
+func (targets Destinations) Validate() error {
+	if err := targets.validate("destinations"); err != nil {
 		return err
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(targets.Cloudflare)) {
+		if _, exists := targets.Webhook[name]; exists {
+			return fmt.Errorf("duplicate destination name %q", name)
+		}
 		if err := validateCloudflareTarget(name, targets.Cloudflare[name]); err != nil {
 			return err
 		}
@@ -30,6 +33,9 @@ func (targets Enforcements) Validate() error {
 // validateWebhookTarget checks a named webhook's endpoint and uniquely named headers.
 func validateWebhookTarget(name string, target WebhookTarget) error {
 	id := "webhook." + name
+	if target.Role != "" && target.Role != "notification" && target.Role != "enforcement" {
+		return fmt.Errorf("target %q: role must be notification or enforcement", id)
+	}
 
 	if err := validateMaxAttempts(id, target.MaxAttempts); err != nil {
 		return err

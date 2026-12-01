@@ -120,10 +120,10 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 			"version", version,
 			"observe_only", *observeOnly,
 			"incident_retention", (*incidentRetention).String(),
-			"retry_initial_delay", cfg.Enforcements.RetryPolicy().InitialDelay.String(),
-			"retry_max_delay", cfg.Enforcements.RetryPolicy().MaxDelay.String(),
-			"notification_retry_initial_delay", cfg.Notifications.RetryPolicy().InitialDelay.String(),
-			"notification_retry_max_delay", cfg.Notifications.RetryPolicy().MaxDelay.String(),
+			"retry_initial_delay", cfg.Destinations.RetryPolicy().InitialDelay.String(),
+			"retry_max_delay", cfg.Destinations.RetryPolicy().MaxDelay.String(),
+			"notification_retry_initial_delay", cfg.Destinations.RetryPolicy().InitialDelay.String(),
+			"notification_retry_max_delay", cfg.Destinations.RetryPolicy().MaxDelay.String(),
 		)
 
 		if len(command.Overrides()) > 0 {

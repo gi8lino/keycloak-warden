@@ -19,7 +19,8 @@ SELECT
     COALESCE(SUM(CASE WHEN h.status = 'retrying' THEN 1 ELSE 0 END), 0),
     COALESCE(SUM(CASE WHEN h.status = 'exhausted' THEN 1 ELSE 0 END), 0)
 FROM delivery_history AS h
-JOIN decisions AS d ON d.ip = h.ip
+JOIN deliveries AS d ON d.ip = h.ip
+    AND d.destination = h.destination
     AND d.revision = h.revision
 `).Scan(&stats.PendingDeliveries, &stats.RetryingDeliveries, &stats.ExhaustedDeliveries)
 	if err != nil {

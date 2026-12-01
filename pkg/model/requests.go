@@ -1,7 +1,37 @@
 package model
 
+// ManualRouting selects configured destinations for a single operator action.
+// Nil uses defaults (all active targets for release); an empty notify list suppresses notifications.
+type ManualRouting struct {
+	// Destinations selects enforcement targets.
+	Destinations []string `json:"destinations"`
+	// Notify selects notification recipients.
+	Notify []string `json:"notify"`
+}
+
+// Destination describes a configured destination without revealing credentials.
+type Destination struct {
+	// Name is the globally unique configured identifier.
+	Name string `json:"name"`
+	// Provider identifies cloudflare or webhook.
+	Provider string `json:"provider"`
+	// Role identifies enforcement or notification.
+	Role string `json:"role"`
+}
+
+// DestinationCatalog describes manual action choices and defaults.
+type DestinationCatalog struct {
+	// Items lists configured destinations in name order.
+	Items []Destination `json:"items"`
+	// Defaults selects manual ban targets and notification recipients.
+	Defaults ManualRouting `json:"defaults"`
+	// ObserveOnly prevents new bans while retaining notification configuration.
+	ObserveOnly bool `json:"observeOnly"`
+}
+
 // CreateBanRequest is the JSON body for a manual ban.
 type CreateBanRequest struct {
+	ManualRouting
 	// IP is the address requested by the operator.
 	IP string `json:"ipAddress"`
 	// Duration specifies how long the requested manual block should last.

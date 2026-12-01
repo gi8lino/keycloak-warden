@@ -63,12 +63,13 @@ The envelope requires `schemaVersion: 2`, `id`, `source: "keycloak"`, `kind` and
 
 When `--admin-token` is set, Warden registers these authenticated routes:
 
-| Method   | Route        | Description                             |
-| -------- | ------------ | --------------------------------------- |
-| `POST`   | `/bans`      | Create or extend a manual ban           |
-| `GET`    | `/bans`      | List current active bans                |
-| `GET`    | `/bans/{id}` | Inspect one decision and its sources    |
-| `DELETE` | `/bans/{id}` | Clear the decision's active ban sources |
+| Method | Route                | Description                                                       |
+| ------ | -------------------- | ----------------------------------------------------------------- |
+| `POST` | `/bans`              | Create or extend a manual ban                                     |
+| `GET`  | `/bans`              | List current active bans                                          |
+| `GET`  | `/bans/{id}`         | Inspect one decision and its sources                              |
+| `POST` | `/bans/{id}/release` | Clear all or selected active ban sources                          |
+| `GET`  | `/destinations`      | Read safe configured destination names, roles and manual defaults |
 
 Requests require `Authorization: Bearer <admin-token>`. An empty admin token **disables** the routes; it does not make them public.
 
@@ -100,20 +101,24 @@ For example, an active manual ban that has been acknowledged by a webhook might 
   "sources": [
     {
       "kind": "manual",
+      "destination": "receiver",
       "expiresAt": "2026-11-10T22:33:04Z",
       "reason": "Investigation"
     }
   ],
   "deliveries": [
     {
-      "destination": "webhook.receiver",
+      "destination": "receiver",
+      "desiredRevision": 4,
+      "state": "banned",
+      "expiresAt": "2026-11-10T22:33:04Z",
       "acknowledgedRevision": 4
     }
   ]
 }
 ```
 
-`GET /bans` returns an array of records; `GET /bans/{id}` returns one record. History uses numbered pages ordered by revision descending and destination ascending (up to 16 entries per request, with the latest 16 attempts per entry). The first page is returned by default. Request any one-based page directly with `GET /bans/{id}?history-page=100` (SQL `LIMIT/OFFSET`). To keep newer revisions from shifting page boundaries, pass the first response’s `decision.revision` as `history-through-revision` on subsequent requests. This bounds group membership; attempts and statuses can still update. The response includes `historyPage` and, when more entries exist, `historyNextPage`. Attempts omitted from an entry are indicated by `attemptsTruncated`. All completed attempts remain stored in SQLite; paging does not prune them. The acknowledgement describes the last successfully accepted revision, which may be lower than the desired revision while delivery is pending or retrying. Only currently active sources are returned, and `sources` is empty for a released decision. Failed-login observation counts remain internal to detection, not part of the decision or webhook payload.
+`GET /bans` returns an array of records; `GET /bans/{id}` returns one record. History uses numbered pages ordered by revision descending and destination ascending (up to 16 entries per request, with the latest 16 attempts per entry). The first page is returned by default. Request any one-based page directly with `GET /bans/{id}?history-page=100` (SQL `LIMIT/OFFSET`). To keep newer revisions from shifting page boundaries, pass the first response’s `decision.revision` as `history-through-revision` on subsequent requests. This bounds group membership; attempts and statuses can still update. The response includes `historyPage` and, when more entries exist, `historyNextPage`. Attempts omitted from an entry are indicated by `attemptsTruncated`. All completed attempts remain stored in SQLite; paging does not prune them. Compare `acknowledgedRevision` with that destination’s `desiredRevision`, not the aggregate IP revision. Destination state and expiry are independent. Only currently active sources are returned, and `sources` is empty for a released decision. Failed-login observation counts remain internal to detection, not part of the decision or webhook payload.
 
 ## Decision revision journal and current deliveries
 
@@ -122,12 +127,12 @@ The effective decision revision journal records only revisions that change the d
 Warden also exposes two authenticated, read-only cross-decision endpoints, using the same bearer token and application route prefix as `/bans`:
 
 - `GET /decisions/history` lists **committed effective decision changes** (including extensions and releases), newest first. Each entry includes the stable decision ID, canonical IP, revision, desired state, expiry, UTC commit timestamp, cause (`automatic`, `manual`, `release`, `expiry`, or `reconciled`), and the active source snapshot (kind, reason, expiry) evaluated for that revision. Use `page=2`, `through-sequence=<first response throughSequence>` to pin subsequent pages against new inserts, `ip=203.0.113.42` (exact canonical IP), and `state=banned|unbanned` to filter.
-- `GET /deliveries` lists **only the current revision** for each persisted decision/destination, including released decisions whose unban delivery has not been acknowledged. Each row includes desired and acknowledged revision, state, status, attempt count, optional latest provider error and retry time. Use `page=2`, `status=pending|retrying|delivered|exhausted`, and `destination=cloudflare.edge` to filter.
+- `GET /deliveries` lists **only the current revision** for each persisted decision/destination, including released decisions whose unban delivery has not been acknowledged. Each row includes desired and acknowledged revision, state, status, attempt count, optional latest provider error and retry time. Use `page=2`, `status=pending|retrying|delivered|exhausted`, and `destination=edge` to filter.
 - `GET /workers` reports the enforcement, notification and maintenance worker lifecycles, current-revision delivery counts, active bans, the next source-expiry/delivery deadline, latest completed delivery attempt, and maintenance task outcomes. It is read-only and requires the same administrator token.
 
 Both responses use `{ "items": [...], "page": 1, "nextPage": 2 }`, with a maximum of 20 entries per page. `nextPage` is omitted for the last page. Filters are single-valued; invalid/duplicate parameters return HTTP 400. Navigation is ordered by revision commit time (and deterministic tie-breakers), with SQL LIMIT/OFFSET; new changes can shift page boundaries between requests. Use the decision detail endpoint for complete delivery attempts.
 
-Decision revisions are written **in the same SQLite transaction as the state change**. The journal records effective changes from the initial schema. No event is written when the effective revision is unchanged, even if the reason on a current source changes. Warden does not record a separate authenticated operator identity for administrative changes.
+Decision revisions are written **in the same SQLite transaction as the state change**. The journal records effective changes from the initial schema. The aggregate journal advances whenever any destination’s desired state or expiry changes. No event is written when the effective revision is unchanged, even if the reason on a current source changes. Warden does not record a separate authenticated operator identity for administrative changes.
 
 A `delivered` status confirms acceptance of a notification, not necessarily that a remote firewall already reconciled it. In particular, an `exhausted` unban delivery may mean a destination still blocks an IP after Warden released the decision.
 
@@ -157,7 +162,7 @@ The same option is accepted by URL validation: `client.ValidateURL(address, clie
 
 ## Enforcement webhook delivery
 
-Configured `enforcements.webhook` targets receive a JSON representation of the desired decision, including its stable ID, revision, IP address, state, and expiry. A target with `body-template` renders a custom JSON body using those fields.
+Configured `destinations.webhook` targets receive a JSON representation of the desired decision, including its stable ID, revision, IP address, state, and expiry. A target with `body-template` renders a custom JSON body using those fields.
 
 Webhook responses in the `2xx` range acknowledge a delivery by default. Individual targets may optionally configure a `response` rule for allowed HTTP status codes and plain-text or JSON body matching (including nested JSON error extraction). A rejected response is retried; a successful webhook response means the **receiver accepted the notification**, not necessarily that an external firewall has already reconciled the state. See [Configuration](configuration.md) for response rules.
 
@@ -202,7 +207,7 @@ A retry request contains `decisionId`, positive `revision`, `destination`, and n
 {
   "decisionId": "018f1234-5678-7000-8000-000000000001",
   "revision": 4,
-  "destination": "webhook.receiver",
+  "destination": "receiver",
   "actor": "operator"
 }
 ```
@@ -213,11 +218,11 @@ Health is based on current persisted delivery status, not a provider connectivit
 
 ## Detection incidents
 
-`GET /incidents` returns named rule threshold hits in descending UUIDv7 order, with `items` and optional `nextBeforeId`. Pass that UUIDv7 string cursor as `before-id` to retrieve the next page; optional `rule` and `kind` filters must remain the same across pages. It requires the administrative bearer token and uses the application route prefix. Each item includes the incident ID, rule name, triggering event identity and metadata (`eventKind` is `user` or `admin`; `eventType` is present only for user events), producer and processing timestamps, count, threshold, aggregation context (`groupBy`, `groupKey`, `identityRealm`, `distinct`, `window`), optional `banUntil` and longest requested `effectiveBanUntil`, optional resulting decision ID/revision, and `observeOnly`. The expiry is the requested rule expiry, not an external delivery acknowledgement. This endpoint is not a complete administrative audit log: only qualifying named rules record incidents. Incidents expire under the independent `--incident-retention` policy.
+`GET /incidents` returns named rule threshold hits in descending UUIDv7 order, with `items` and optional `nextBeforeId`. Pass that UUIDv7 string cursor as `before-id` to retrieve the next page; optional `rule` and `kind` filters must remain the same across pages. It requires the administrative bearer token and uses the application route prefix. Each item includes the incident ID, rule name, triggering event identity and metadata (`eventKind` is `user` or `admin`; `eventType` is present only for user events), producer and processing timestamps, count, threshold, aggregation context (`groupBy`, `groupKey`, `identityRealm`, `distinct`, `window`), optional `banUntil`, `banDestinations` and longest requested `effectiveBanUntil`, optional resulting decision ID/revision, and `observeOnly`. The expiry is the requested rule expiry, not an external delivery acknowledgement. This endpoint is not a complete administrative audit log: only qualifying named rules record incidents. Incidents expire under the independent `--incident-retention` policy.
 
 ## Incident notifications
 
-Generic `notifications.webhook` destinations receive the incident item JSON returned by `/incidents`, including its stable incident ID, rule, event metadata, count, threshold and requested ban information. All webhooks support optional templates, including the supplied Slack and Teams examples. Notification delivery does not change the enforcement API, delivery history or acknowledgement semantics.
+Notification webhooks in `destinations.webhook` receive an immutable envelope containing `id`, `kind`, `at` and either `incident` (the incident item returned by `/incidents`) or `manual` (decision, destinations, and for manual bans, reason and requestedUntil). Kinds are `incident`, `manual-ban`, and `manual-release`. All webhooks support optional templates, including the supplied Slack and Teams examples. Notification delivery does not change the enforcement API, delivery history or acknowledgement semantics.
 
 ### Notification delivery administration
 
@@ -229,10 +234,14 @@ These endpoints use the authenticated application listener and its route prefix:
 | GET    | `/notifications/{id}/attempts?before-number=10`                 | List recorded send attempts, newest first.                   |
 | POST   | `/notifications/{id}/retry`                                     | Requeue one exhausted delivery using a fresh attempt budget. |
 
-Each list returns up to 20 `items`; omit the cursor for the first page, then use the UUIDv7 string `nextBeforeId` or the integer `nextBeforeNumber` if present. The delivery list includes destination, incident ID, lifetime attempt count, status, latest error and scheduling timestamps. Completed attempts are recorded durably. An existing delivery without completed sends returns an empty list. An unknown delivery ID returns HTTP 404.
+Each list returns up to 20 `items`; omit the cursor for the first page, then use the UUIDv7 string `nextBeforeId` or the integer `nextBeforeNumber` if present. The delivery list includes destination, occurrence ID (`occurrenceId`), kind, lifetime attempt count, status, latest error and scheduling timestamps. Completed attempts are recorded durably. An existing delivery without completed sends returns an empty list. An unknown delivery ID returns HTTP 404.
 
 Retry requires `{"actor":"operator"}` and returns HTTP 202 with `{"queued":true}`; unavailable, reassigned or non-exhausted deliveries return 409. The operator identity is asserted by the authenticated caller. The retry journal and prior attempts remain in SQLite until the retained delivery is pruned. The Go client exposes `ListNotifications`, `NotificationAttempts` and `RetryNotification`.
 
 ### Entity identifiers
 
 Decision, incident and notification delivery IDs are canonical lowercase RFC 9562 UUIDv7 strings. Malformed decision and notification IDs or UUID cursors return HTTP 400. Missing decision and notification records return HTTP 404; existing but ineligible retries return HTTP 409. Incident and notification history use exclusive UUID cursors ordered by UUIDv7 value; notification FIFO admission uses a separate internal integer sequence. Attempt numbers, revisions and internal audit sequences remain integers. Snitch event IDs remain producer-defined.
+
+## Manual action routing
+
+`POST /bans` accepts optional `destinations` and `notify` arrays alongside `ipAddress`, `duration` and `reason`. Missing or null arrays inherit `manual` defaults. `POST /bans/{id}/release` accepts a JSON object with the same arrays; `{}` releases all active persisted destinations and uses default notifications. Explicit `destinations: []` is invalid; `notify: []` suppresses notifications. Unknown names, duplicate names and role mismatches are rejected. A scoped release does not clear sources or reset counting for unrelated destinations. `GET /destinations` exposes only `{items, defaults, observeOnly}`. Each item has `name`, `provider`, and `role`; credentials and templates are never returned.

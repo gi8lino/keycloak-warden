@@ -46,7 +46,7 @@ END
 `)
 	require.NoError(t, err)
 
-	_, err = bans.ApplyManualBan(ctx, store, ip, now.Add(time.Hour), "investigation", now, []string{"edge"})
+	_, err = bans.ApplyManualBan(ctx, store, ip, now.Add(time.Hour), "investigation", now, []string{"edge"}, nil)
 
 	require.ErrorContains(t, err, "injected reconciliation failure")
 
@@ -67,7 +67,7 @@ END
 	_, err = store.db.Exec("DROP TRIGGER reject_reconciliation")
 	require.NoError(t, err)
 
-	created, err := bans.ApplyManualBan(ctx, store, ip, now.Add(time.Hour), "investigation", now, []string{"edge"})
+	created, err := bans.ApplyManualBan(ctx, store, ip, now.Add(time.Hour), "investigation", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 	assert.Equal(t, model.DecisionBanned, created.Decision.State)
 
@@ -77,13 +77,13 @@ END
 	assert.Equal(t, created.Decision, job.Decision)
 }
 
-func TestReleaseAllSourcesRollback(t *testing.T) {
+func TestReleaseSourcesRollback(t *testing.T) {
 	t.Parallel()
 
 	store := openAtomicityStore(t)
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Millisecond)
-	created, err := bans.ApplyManualBan(ctx, store, "203.0.113.42", now.Add(time.Hour), "investigation", now, []string{"edge"})
+	created, err := bans.ApplyManualBan(ctx, store, "203.0.113.42", now.Add(time.Hour), "investigation", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 
 	before, err := store.GetDecision(ctx, created.Decision.ID, now)
@@ -98,7 +98,7 @@ END
 `)
 	require.NoError(t, err)
 
-	_, err = bans.ReleaseAllSources(ctx, store, created.Decision.ID, now.Add(time.Second), []string{"edge"})
+	_, err = bans.ReleaseSources(ctx, store, created.Decision.ID, now.Add(time.Second), nil, nil)
 
 	require.ErrorContains(t, err, "injected release failure")
 
@@ -121,7 +121,7 @@ END
 	_, err = store.db.Exec("DROP TRIGGER reject_release")
 	require.NoError(t, err)
 
-	released, err := bans.ReleaseAllSources(ctx, store, created.Decision.ID, now.Add(time.Second), []string{"edge"})
+	released, err := bans.ReleaseSources(ctx, store, created.Decision.ID, now.Add(time.Second), nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, model.DecisionUnbanned, released.Decision.State)
 	require.NoError(t, store.db.QueryRowContext(ctx,
@@ -136,13 +136,13 @@ func TestMaintainRollbackAcrossAddresses(t *testing.T) {
 	store := openAtomicityStore(t)
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Millisecond)
-	first, err := bans.ApplyManualBan(ctx, store, "203.0.113.51", now.Add(10*time.Second), "first", now, []string{"edge"})
+	first, err := bans.ApplyManualBan(ctx, store, "203.0.113.51", now.Add(10*time.Second), "first", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 
-	second, err := bans.ApplyManualBan(ctx, store, "203.0.113.52", now.Add(10*time.Second), "second", now, []string{"edge"})
+	second, err := bans.ApplyManualBan(ctx, store, "203.0.113.52", now.Add(10*time.Second), "second", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 
-	remaining, err := bans.ApplyManualBan(ctx, store, "203.0.113.53", now.Add(time.Hour), "longer", now, []string{"edge"})
+	remaining, err := bans.ApplyManualBan(ctx, store, "203.0.113.53", now.Add(time.Hour), "longer", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 
 	_, err = store.db.Exec(`
@@ -154,7 +154,7 @@ END
 `)
 	require.NoError(t, err)
 
-	_, err = bans.ExpireSources(ctx, store, now.Add(10*time.Second), []string{"edge"})
+	_, err = bans.ExpireSources(ctx, store, now.Add(10*time.Second))
 
 	require.ErrorContains(t, err, "injected expiry failure")
 
@@ -168,7 +168,7 @@ END
 	_, err = store.db.Exec("DROP TRIGGER reject_second_expiry")
 	require.NoError(t, err)
 
-	released, err := bans.ExpireSources(ctx, store, now.Add(10*time.Second), []string{"edge"})
+	released, err := bans.ExpireSources(ctx, store, now.Add(10*time.Second))
 	require.NoError(t, err)
 	require.Len(t, released, 2)
 	assert.ElementsMatch(t, []string{first.Decision.ID, second.Decision.ID}, []string{released[0].ID, released[1].ID})
@@ -191,7 +191,7 @@ func TestFinishRollback(t *testing.T) {
 		store := openAtomicityStore(t)
 		ctx := t.Context()
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		created, err := bans.ApplyManualBan(ctx, store, "203.0.113.61", now.Add(time.Hour), "incident", now, []string{"edge"})
+		created, err := bans.ApplyManualBan(ctx, store, "203.0.113.61", now.Add(time.Hour), "incident", now, []string{"edge"}, nil)
 		require.NoError(t, err)
 
 		job, err := store.Next(ctx, now)
@@ -232,7 +232,7 @@ END
 		store := openAtomicityStore(t)
 		ctx := t.Context()
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		_, err := bans.ApplyManualBan(ctx, store, "203.0.113.62", now.Add(time.Hour), "incident", now, []string{"edge"})
+		_, err := bans.ApplyManualBan(ctx, store, "203.0.113.62", now.Add(time.Hour), "incident", now, []string{"edge"}, nil)
 		require.NoError(t, err)
 
 		job, err := store.Next(ctx, now)
@@ -307,7 +307,7 @@ func ipRule(t *testing.T, name string, threshold int, ban time.Duration) detecti
 			Window:    time.Minute,
 		},
 		Actions: detection.Actions{
-			Ban: ban,
+			Ban: detection.BanAction{Duration: ban},
 		},
 	}
 }
@@ -320,10 +320,10 @@ func TestNamedRules(t *testing.T) {
 
 		store := openAtomicityStore(t)
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		service, err := ingestion.New(store, []detection.Rule{
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{
 			ipRule(t, "short", 2, time.Minute),
 			ipRule(t, "long", 2, time.Hour),
-		}, []string{"edge"}, bans.Policy{})
+		}, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		first := namedLogin(t, "first", "hq", "one", "203.0.113.1", now)
@@ -363,7 +363,7 @@ func TestNamedRules(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		rule := ipRule(t, "spraying", 2, time.Hour)
 		rule.Aggregation.Distinct = detection.GroupUser
-		service, err := ingestion.New(store, []detection.Rule{rule}, nil, bans.Policy{})
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		first := namedLogin(t, "one", "hq", "user", "203.0.113.1", now)
@@ -393,7 +393,7 @@ func TestNamedRules(t *testing.T) {
 		rule := ipRule(t, "distributed", 2, 0)
 		rule.Aggregation.GroupBy = detection.GroupUser
 		rule.Aggregation.Distinct = detection.GroupIP
-		service, err := ingestion.New(store, []detection.Rule{rule}, nil, bans.Policy{})
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		first := namedLogin(t, "one", "hq", "user", "203.0.113.1", now)
@@ -420,7 +420,7 @@ func TestNamedRules(t *testing.T) {
 
 		store := openAtomicityStore(t)
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		service, err := ingestion.New(store, []detection.Rule{
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{
 			ipRule(t, "brute-force", 2, time.Hour),
 			{
 				Name: "admin-user-create",
@@ -436,7 +436,7 @@ func TestNamedRules(t *testing.T) {
 					Window:    time.Minute,
 				},
 			},
-		}, nil, bans.Policy{})
+		}, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		admin := events.Envelope{
@@ -485,7 +485,7 @@ func TestNamedRules(t *testing.T) {
 				Window:    time.Minute,
 			},
 		}
-		service, err := ingestion.New(store, []detection.Rule{ipRule(t, "user-activity", 2, 0), adminRule}, nil, bans.Policy{})
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{ipRule(t, "user-activity", 2, 0), adminRule}, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		const ip = "203.0.113.1"
@@ -537,7 +537,7 @@ func TestNamedRules(t *testing.T) {
 		protection, err := bans.NewProtection([]string{"203.0.113.1"})
 		require.NoError(t, err)
 
-		service, err := ingestion.New(store, rules, nil, bans.Policy{Protection: protection})
+		service, err := ingestion.New(store, withTestDestinations(rules, []string{"edge"}), bans.Policy{Protection: protection})
 		require.NoError(t, err)
 
 		result, err := service.Process(t.Context(), namedLogin(t, "protected", "hq", "user", "203.0.113.1", now), func() time.Time { return now })
@@ -545,7 +545,7 @@ func TestNamedRules(t *testing.T) {
 		require.Len(t, result.Incidents, 1)
 		assert.Nil(t, result.Decision)
 
-		service, err = ingestion.New(store, rules, nil, bans.Policy{})
+		service, err = ingestion.New(store, withTestDestinations(rules, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		result, err = service.Process(t.Context(), namedLogin(t, "new", "hq", "user", "203.0.113.1", now), func() time.Time { return now })
@@ -560,7 +560,7 @@ func TestNamedRules(t *testing.T) {
 
 		store := openAtomicityStore(t)
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		service, err := ingestion.New(store, []detection.Rule{ipRule(t, "ban", 1, time.Hour)}, nil, bans.Policy{ObserveOnly: true})
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{ipRule(t, "ban", 1, time.Hour)}, []string{"edge"}), bans.Policy{ObserveOnly: true})
 		require.NoError(t, err)
 
 		result, err := service.Process(t.Context(), namedLogin(t, "one", "hq", "user", "203.0.113.1", now), func() time.Time { return now })
@@ -585,7 +585,7 @@ func TestNamedRules(t *testing.T) {
 
 		store := openAtomicityStore(t)
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		service, err := ingestion.New(store, []detection.Rule{ipRule(t, "ban", 1, time.Hour)}, []string{"edge"}, bans.Policy{})
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{ipRule(t, "ban", 1, time.Hour)}, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		_, err = store.db.Exec(`
@@ -662,7 +662,7 @@ func TestEventBanPolicy(t *testing.T) {
 			Window:    time.Minute,
 		},
 		Actions: detection.Actions{
-			Ban: time.Minute,
+			Ban: detection.BanAction{Duration: time.Minute},
 		},
 	}
 
@@ -673,7 +673,7 @@ func TestEventBanPolicy(t *testing.T) {
 		loginRule := ipRule(t, "login-rate", 1, time.Minute)
 		loginRule.Selector.Events = []string{"LOGIN"}
 		loginRule.Selector.SuccessOnly = true
-		service, err := ingestion.New(store, []detection.Rule{loginRule}, []string{"edge"}, bans.Policy{})
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{loginRule}, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		event := namedLogin(t, "login", "hq", "user", ip, now)
@@ -692,7 +692,7 @@ func TestEventBanPolicy(t *testing.T) {
 		t.Parallel()
 
 		store := openAtomicityStore(t)
-		service, err := ingestion.New(store, []detection.Rule{rule}, []string{"edge"}, bans.Policy{})
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"edge"}), bans.Policy{})
 		require.NoError(t, err)
 
 		result, err := service.Process(t.Context(), admin, clock)
@@ -713,7 +713,7 @@ func TestEventBanPolicy(t *testing.T) {
 		protection, err := bans.NewProtection([]string{ip})
 		require.NoError(t, err)
 
-		service, err := ingestion.New(store, []detection.Rule{rule}, []string{"edge"}, bans.Policy{
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"edge"}), bans.Policy{
 			Protection: protection,
 		})
 		require.NoError(t, err)
@@ -730,7 +730,7 @@ func TestEventBanPolicy(t *testing.T) {
 		t.Parallel()
 
 		store := openAtomicityStore(t)
-		service, err := ingestion.New(store, []detection.Rule{rule}, nil, bans.Policy{
+		service, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"edge"}), bans.Policy{
 			ObserveOnly: true,
 		})
 		require.NoError(t, err)
@@ -754,10 +754,10 @@ func TestIncidentReferencesExistingDecision(t *testing.T) {
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	ip := "203.0.113.1"
-	existing, err := bans.ApplyManualBan(ctx, store, ip, now.Add(time.Hour), "manual", now, []string{"edge"})
+	existing, err := bans.ApplyManualBan(ctx, store, ip, now.Add(time.Hour), "manual", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 
-	service, err := ingestion.New(store, []detection.Rule{ipRule(t, "short", 1, time.Minute)}, []string{"edge"}, bans.Policy{})
+	service, err := ingestion.New(store, withTestDestinations([]detection.Rule{ipRule(t, "short", 1, time.Minute)}, []string{"edge"}), bans.Policy{})
 	require.NoError(t, err)
 
 	result, err := service.Process(ctx, namedLogin(t, "one", "hq", "user", ip, now), func() time.Time { return now })

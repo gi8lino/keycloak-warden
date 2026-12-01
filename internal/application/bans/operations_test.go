@@ -32,7 +32,7 @@ func (w *workflowTx) DecisionByID(context.Context, string) (model.Decision, erro
 }
 
 // DeleteSources records the release and clears all fake sources.
-func (w *workflowTx) DeleteSources(context.Context, string) error {
+func (w *workflowTx) DeleteSources(context.Context, string, []string) error {
 	w.deletedSources = true
 	w.currentSources = nil
 
@@ -40,7 +40,7 @@ func (w *workflowTx) DeleteSources(context.Context, string) error {
 }
 
 // AdvanceBanGeneration records that the observation generation was advanced.
-func (w *workflowTx) AdvanceBanGeneration(context.Context, string) error {
+func (w *workflowTx) AdvanceBanGeneration(context.Context, string, []string) error {
 	w.resetFailures = true
 
 	return nil
@@ -88,10 +88,10 @@ func TestBanWorkflows(t *testing.T) {
 		t.Parallel()
 
 		now := time.Now().UTC()
-		tx := &workflowTx{prior: model.Decision{
+		tx := &workflowTx{policyTx: policyTx{prior: model.Decision{
 			ID: "id", IP: "203.0.113.10", State: model.DecisionUnbanned,
-		}}
-		record, err := ApplyManualBan(t.Context(), workflowWriter{tx: tx}, "203.0.113.10", now.Add(time.Hour), "investigation", now, []string{"edge"})
+		}}}
+		record, err := ApplyManualBan(t.Context(), workflowWriter{tx: tx}, "203.0.113.10", now.Add(time.Hour), "investigation", now, []string{"edge"}, nil)
 
 		require.NoError(t, err)
 		assert.Equal(t, model.SourceManual, tx.written.Kind)
@@ -109,9 +109,8 @@ func TestBanWorkflows(t *testing.T) {
 			State: model.DecisionBanned, ExpiresAt: now.Add(time.Hour),
 		}
 		tx := &workflowTx{
-			prior:          previous,
-			currentSources: []model.Source{{Kind: model.SourceManual, ExpiresAt: previous.ExpiresAt}}}
-		record, err := ReleaseAllSources(t.Context(), workflowWriter{tx: tx}, previous.ID, now, []string{"edge"})
+			policyTx: policyTx{prior: previous, currentSources: []model.Source{{Destination: "edge", Kind: model.SourceManual, ExpiresAt: previous.ExpiresAt}}}}
+		record, err := ReleaseSources(t.Context(), workflowWriter{tx: tx}, previous.ID, now, nil, nil)
 
 		require.NoError(t, err)
 		assert.True(t, tx.deletedSources)
@@ -125,10 +124,10 @@ func TestBanWorkflows(t *testing.T) {
 		t.Parallel()
 
 		now := time.Now().UTC()
-		tx := &workflowTx{prior: model.Decision{
+		tx := &workflowTx{policyTx: policyTx{prior: model.Decision{
 			ID: "id", IP: "203.0.113.12", State: model.DecisionUnbanned,
-		}}
-		_, err := ReleaseAllSources(t.Context(), workflowWriter{tx: tx}, "id", now, []string{"edge"})
+		}}}
+		_, err := ReleaseSources(t.Context(), workflowWriter{tx: tx}, "id", now, nil, nil)
 
 		require.ErrorIs(t, err, ErrNotFound)
 		assert.False(t, tx.deletedSources)
@@ -144,12 +143,12 @@ func TestBanWorkflows(t *testing.T) {
 			State: model.DecisionBanned, ExpiresAt: now.Add(-time.Second),
 		}
 		tx := &workflowTx{
-			prior: previous, currentSources: []model.Source{{
-				Kind: model.SourceManual, ExpiresAt: previous.ExpiresAt,
-			}},
+			policyTx: policyTx{prior: previous, currentSources: []model.Source{{
+				Destination: "edge", Kind: model.SourceManual, ExpiresAt: previous.ExpiresAt,
+			}}},
 			expiredIPs: []string{previous.IP},
 		}
-		released, err := ExpireSources(t.Context(), workflowWriter{tx: tx}, now, []string{"edge"})
+		released, err := ExpireSources(t.Context(), workflowWriter{tx: tx}, now)
 
 		require.NoError(t, err)
 		assert.True(t, tx.deletedExpired)
@@ -168,12 +167,12 @@ func TestWorkflowCommitFailure(t *testing.T) {
 		t.Parallel()
 
 		now := time.Now().UTC()
-		tx := &workflowTx{prior: model.Decision{
+		tx := &workflowTx{policyTx: policyTx{prior: model.Decision{
 			ID: "decision", IP: "203.0.113.10", State: model.DecisionUnbanned,
-		}}
+		}}}
 		writer := workflowWriter{tx: tx, commitErr: errors.New("commit failed")}
 
-		record, err := ApplyManualBan(t.Context(), writer, "203.0.113.10", now.Add(time.Hour), "incident", now, []string{"edge"})
+		record, err := ApplyManualBan(t.Context(), writer, "203.0.113.10", now.Add(time.Hour), "incident", now, []string{"edge"}, nil)
 
 		require.ErrorContains(t, err, "commit failed")
 		assert.Equal(t, model.Record{}, record)
@@ -188,11 +187,10 @@ func TestWorkflowCommitFailure(t *testing.T) {
 			ExpiresAt: now.Add(time.Hour),
 		}
 		tx := &workflowTx{
-			prior:          prior,
-			currentSources: []model.Source{{Kind: model.SourceManual, ExpiresAt: prior.ExpiresAt}}}
+			policyTx: policyTx{prior: prior, currentSources: []model.Source{{Destination: "edge", Kind: model.SourceManual, ExpiresAt: prior.ExpiresAt}}}}
 		writer := workflowWriter{tx: tx, commitErr: errors.New("commit failed")}
 
-		record, err := ReleaseAllSources(t.Context(), writer, prior.ID, now, []string{"edge"})
+		record, err := ReleaseSources(t.Context(), writer, prior.ID, now, nil, nil)
 
 		require.ErrorContains(t, err, "commit failed")
 		assert.Equal(t, model.Record{}, record)
@@ -207,14 +205,14 @@ func TestWorkflowCommitFailure(t *testing.T) {
 			ExpiresAt: now.Add(-time.Second),
 		}
 		tx := &workflowTx{
-			prior: prior, currentSources: []model.Source{{
-				Kind: model.SourceManual, ExpiresAt: prior.ExpiresAt,
-			}},
+			policyTx: policyTx{prior: prior, currentSources: []model.Source{{
+				Destination: "edge", Kind: model.SourceManual, ExpiresAt: prior.ExpiresAt,
+			}}},
 			expiredIPs: []string{prior.IP},
 		}
 		writer := workflowWriter{tx: tx, commitErr: errors.New("commit failed")}
 
-		released, err := ExpireSources(t.Context(), writer, now, []string{"edge"})
+		released, err := ExpireSources(t.Context(), writer, now)
 
 		require.ErrorContains(t, err, "commit failed")
 		assert.Nil(t, released)
