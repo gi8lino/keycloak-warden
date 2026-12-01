@@ -38,8 +38,8 @@ type Provider interface {
 
 // Queue persists desired changes independently of external delivery.
 type Queue interface {
-	// Changes signals committed changes to delivery work or source expiries.
-	Changes() <-chan struct{}
+	// EnforcementWakeup returns a channel signalling committed enforcement work or source expiry changes.
+	EnforcementWakeup() <-chan struct{}
 	// NextDeadline returns the earliest pending work time or zero when idle.
 	NextDeadline(context.Context) (time.Time, error)
 	// Next returns the oldest ready destination job, or nil when idle.
@@ -152,7 +152,7 @@ func run(
 			continue
 		}
 
-		waitUntil(ctx, q.Changes(), deadline)
+		waitUntil(ctx, q.EnforcementWakeup(), deadline)
 	}
 
 	return nil
@@ -220,12 +220,12 @@ func drainReady(
 }
 
 // waitUntil sleeps until the deadline, a queued notification, or shutdown.
-func waitUntil(ctx context.Context, changes <-chan struct{}, deadline time.Time) {
+func waitUntil(ctx context.Context, wakeup <-chan struct{}, deadline time.Time) {
 	if deadline.IsZero() {
 		// No scheduled jobs: wait for an explicit change or shutdown.
 		select {
 		case <-ctx.Done():
-		case <-changes:
+		case <-wakeup:
 		}
 
 		return
@@ -236,7 +236,7 @@ func waitUntil(ctx context.Context, changes <-chan struct{}, deadline time.Time)
 
 	select {
 	case <-ctx.Done():
-	case <-changes:
+	case <-wakeup:
 	case <-timer.C:
 	}
 }

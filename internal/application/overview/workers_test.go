@@ -30,8 +30,8 @@ type fakeQueue struct {
 	err error
 }
 
-// Changes is nil because the test worker wakes only for shutdown.
-func (fakeQueue) Changes() <-chan struct{} { return nil }
+// EnforcementWakeup is nil because the test worker wakes only for shutdown.
+func (fakeQueue) EnforcementWakeup() <-chan struct{} { return nil }
 
 // NextDeadline returns the persisted next deadline.
 func (q fakeQueue) NextDeadline(context.Context) (time.Time, error) { return q.deadline, q.err }

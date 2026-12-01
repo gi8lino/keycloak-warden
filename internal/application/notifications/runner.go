@@ -51,8 +51,8 @@ type Target struct {
 
 // Queue owns notification persistence independently of ban revisions.
 type Queue interface {
-	// NotificationChanges wakes the worker after committed notification admissions.
-	NotificationChanges() <-chan struct{}
+	// NotificationWakeup returns a channel signalling committed notification queue changes.
+	NotificationWakeup() <-chan struct{}
 	// NextNotificationDeadline returns the earliest eligible job time or zero when idle.
 	NextNotificationDeadline(context.Context) (time.Time, error)
 	// NextNotification returns a ready job or nil when idle.
@@ -146,16 +146,16 @@ func run(
 			continue
 		}
 
-		waitUntil(ctx, queue.NotificationChanges(), deadline)
+		waitUntil(ctx, queue.NotificationWakeup(), deadline)
 	}
 }
 
 // waitUntil waits for new work, a scheduled retry or cancellation.
-func waitUntil(ctx context.Context, changes <-chan struct{}, deadline time.Time) {
+func waitUntil(ctx context.Context, wakeup <-chan struct{}, deadline time.Time) {
 	if deadline.IsZero() {
 		select {
 		case <-ctx.Done():
-		case <-changes:
+		case <-wakeup:
 		}
 
 		return
@@ -166,7 +166,7 @@ func waitUntil(ctx context.Context, changes <-chan struct{}, deadline time.Time)
 
 	select {
 	case <-ctx.Done():
-	case <-changes:
+	case <-wakeup:
 	case <-timer.C:
 	}
 }

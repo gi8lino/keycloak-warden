@@ -59,7 +59,7 @@ END
 	assert.Zero(t, deliveriesCount)
 
 	select {
-	case <-store.Changes():
+	case <-store.EnforcementWakeup():
 		require.FailNow(t, "failed transaction must not notify the delivery worker")
 	default:
 	}
@@ -88,7 +88,7 @@ func TestReleaseAllSourcesRollback(t *testing.T) {
 
 	before, err := store.GetDecision(ctx, created.Decision.ID, now)
 	require.NoError(t, err)
-	<-store.Changes()
+	<-store.EnforcementWakeup()
 
 	_, err = store.db.Exec(`
 CREATE TRIGGER reject_release BEFORE UPDATE OF revision ON decisions
@@ -113,7 +113,7 @@ END
 	assert.Zero(t, generation, "rollback must restore the previous observation generation")
 
 	select {
-	case <-store.Changes():
+	case <-store.EnforcementWakeup():
 		require.FailNow(t, "failed release must not notify the delivery worker")
 	default:
 	}
@@ -609,7 +609,7 @@ END
 		assert.Zero(t, count)
 
 		select {
-		case <-store.Changes():
+		case <-store.EnforcementWakeup():
 			t.Fatal("rollback notified worker")
 		default:
 		}

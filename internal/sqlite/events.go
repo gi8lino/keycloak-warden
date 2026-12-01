@@ -86,7 +86,7 @@ WHERE ip = ?
 		ip,
 	)
 	if err == nil {
-		t.changed = true
+		t.enforcementChanged = true
 	}
 
 	return err

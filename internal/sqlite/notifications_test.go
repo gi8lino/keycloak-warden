@@ -53,13 +53,13 @@ func TestNotificationQueue(t *testing.T) {
 		require.Len(t, result.Incidents, 1)
 
 		select {
-		case <-store.NotificationChanges():
+		case <-store.NotificationWakeup():
 		default:
 			assert.Fail(t, "expected committed notification wakeup")
 		}
 
 		select {
-		case <-store.Changes():
+		case <-store.EnforcementWakeup():
 			assert.Fail(t, "notification-only rule must not wake enforcement")
 		default:
 		}

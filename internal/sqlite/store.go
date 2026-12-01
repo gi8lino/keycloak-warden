@@ -20,10 +20,10 @@ type Store struct {
 	db *sql.DB
 	// lock holds exclusive database ownership until the SQLite connection closes.
 	lock *flock.Flock
-	// changes coalesces committed decision changes until the worker observes them.
-	changes chan struct{}
-	// notificationChanges coalesces committed incident delivery admissions.
-	notificationChanges chan struct{}
+	// enforcementWakeup signals committed changes to enforcement work or source expiries.
+	enforcementWakeup chan struct{}
+	// notificationWakeup signals committed notification queue changes.
+	notificationWakeup chan struct{}
 }
 
 // Open opens or creates the database and runs embedded, versioned migrations.
@@ -70,10 +70,10 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	}
 
 	return &Store{
-		db:                  db,
-		lock:                lock,
-		changes:             make(chan struct{}, 1),
-		notificationChanges: make(chan struct{}, 1),
+		db:                 db,
+		lock:               lock,
+		enforcementWakeup:  make(chan struct{}, 1),
+		notificationWakeup: make(chan struct{}, 1),
 	}, nil
 }
 
@@ -113,8 +113,8 @@ func (s *Store) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
 // Close releases the database and ownership after HTTP listeners have stopped.
 func (s *Store) Close() error { return errors.Join(s.db.Close(), s.lock.Close()) }
 
-// Changes signals that a committed decision may have changed the worker's next deadline.
-func (s *Store) Changes() <-chan struct{} { return s.changes }
+// EnforcementWakeup returns the channel signalling committed enforcement work or source expiry changes.
+func (s *Store) EnforcementWakeup() <-chan struct{} { return s.enforcementWakeup }
 
-// NotificationChanges signals committed notification queue admissions.
-func (s *Store) NotificationChanges() <-chan struct{} { return s.notificationChanges }
+// NotificationWakeup returns the channel signalling committed notification queue changes.
+func (s *Store) NotificationWakeup() <-chan struct{} { return s.notificationWakeup }

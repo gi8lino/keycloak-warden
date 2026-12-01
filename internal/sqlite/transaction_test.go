@@ -128,7 +128,7 @@ func TestTransactionLifecycle(t *testing.T) {
 		require.NoError(t, err)
 
 		select {
-		case <-store.Changes():
+		case <-store.EnforcementWakeup():
 		default:
 			require.FailNow(t, "committed source change must notify the worker")
 		}
@@ -160,7 +160,7 @@ func TestTransactionLifecycle(t *testing.T) {
 		require.NoError(t, err)
 
 		select {
-		case <-store.Changes():
+		case <-store.EnforcementWakeup():
 			require.FailNow(t, "read-only observation transaction must not notify the worker")
 		default:
 		}
@@ -203,7 +203,7 @@ func TestTransactionLifecycle(t *testing.T) {
 		require.ErrorIs(t, err, sql.ErrNoRows)
 
 		select {
-		case <-store.Changes():
+		case <-store.EnforcementWakeup():
 			require.FailNow(t, "rolled-back ban transaction must not notify the worker")
 		default:
 		}

@@ -63,7 +63,7 @@ ON CONFLICT (ip, kind) DO UPDATE SET
 		source.Reason,
 	)
 	if err == nil {
-		t.changed = true
+		t.enforcementChanged = true
 	}
 
 	return err
@@ -83,7 +83,7 @@ func (t *transaction) DeleteSources(ctx context.Context, ip string) error {
 
 	count, err := result.RowsAffected()
 	if err == nil && count > 0 {
-		t.changed = true
+		t.enforcementChanged = true
 	}
 
 	return err
@@ -139,7 +139,7 @@ WHERE expires <= ?
 
 	count, err := result.RowsAffected()
 	if err == nil && count > 0 {
-		t.changed = true
+		t.enforcementChanged = true
 	}
 
 	return err

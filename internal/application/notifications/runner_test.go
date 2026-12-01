@@ -27,14 +27,14 @@ func (f senderFunc) Deliver(ctx context.Context, incident model.Incident) error 
 type testQueue struct {
 	// jobs supplies ready occurrences.
 	jobs chan Job
-	// changes wakes the worker on new work.
-	changes chan struct{}
+	// wakeup wakes the worker on new work.
+	wakeup chan struct{}
 	// completions captures the resulting queue state.
 	completions chan Completion
 }
 
-// NotificationChanges returns the queue's wakeup channel.
-func (q *testQueue) NotificationChanges() <-chan struct{} { return q.changes }
+// NotificationWakeup returns the test wake-up channel.
+func (q *testQueue) NotificationWakeup() <-chan struct{} { return q.wakeup }
 
 // NextNotificationDeadline reports an idle queue; new jobs wake the worker explicitly.
 func (q *testQueue) NextNotificationDeadline(context.Context) (time.Time, error) {
@@ -134,7 +134,7 @@ func TestRunner(t *testing.T) {
 
 		q := &testQueue{
 			jobs:        make(chan Job, 1),
-			changes:     make(chan struct{}, 1),
+			wakeup:      make(chan struct{}, 1),
 			completions: make(chan Completion, 1),
 		}
 		targets := map[string]Target{
@@ -156,7 +156,7 @@ func TestRunner(t *testing.T) {
 			Incident:    model.Incident{ID: "018f1234-5678-7000-8000-000000000007"},
 			Destination: "slack-ops",
 		}
-		q.changes <- struct{}{}
+		q.wakeup <- struct{}{}
 		var result Completion
 		select {
 		case result = <-q.completions:
@@ -174,7 +174,7 @@ func TestRunner(t *testing.T) {
 
 		q := &testQueue{
 			jobs:        make(chan Job, 1),
-			changes:     make(chan struct{}, 1),
+			wakeup:      make(chan struct{}, 1),
 			completions: make(chan Completion, 1),
 		}
 		started := make(chan struct{})

@@ -13,8 +13,8 @@ import (
 type transaction struct {
 	// tx contains all observation, source, and decision changes until commit.
 	tx *sql.Tx
-	// changed records whether the transaction modified source or decision state.
-	changed bool
+	// enforcementChanged records whether the transaction modified source or decision state.
+	enforcementChanged bool
 	// notificationChanged records whether the transaction queued incident deliveries.
 	notificationChanged bool
 }
@@ -46,7 +46,7 @@ func (s *Store) transact(ctx context.Context, apply func(*transaction) error) er
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback() // nolint:errcheck
+	defer func() { _ = tx.Rollback() }()
 
 	state := &transaction{tx: tx}
 
@@ -57,12 +57,12 @@ func (s *Store) transact(ctx context.Context, apply func(*transaction) error) er
 		return err
 	}
 
-	if state.changed {
-		wake(s.changes)
+	if state.enforcementChanged {
+		wake(s.enforcementWakeup)
 	}
 
 	if state.notificationChanged {
-		wake(s.notificationChanges)
+		wake(s.notificationWakeup)
 	}
 
 	return nil
@@ -74,15 +74,15 @@ func (s *Store) commitDecision(tx *sql.Tx) error {
 		return err
 	}
 
-	wake(s.changes)
+	wake(s.enforcementWakeup)
 
 	return nil
 }
 
 // wake coalesces committed changes without blocking the writer.
-func wake(changes chan struct{}) {
+func wake(wakeup chan struct{}) {
 	select {
-	case changes <- struct{}{}:
+	case wakeup <- struct{}{}:
 	default:
 	}
 }

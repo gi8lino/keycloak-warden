@@ -125,8 +125,8 @@ func TestRunnerWait(t *testing.T) {
 
 // scriptedQueue supplies a finite batch of jobs for drainReady.
 type scriptedQueue struct {
-	// changes wakes the test worker on demand.
-	changes chan struct{}
+	// wakeup wakes the test worker on demand.
+	wakeup chan struct{}
 	// deadlines supplies successive wake times in worker order.
 	deadlines []time.Time
 	// cycles counts reads of the upcoming deadline.
@@ -141,8 +141,8 @@ type scriptedQueue struct {
 	delays []time.Duration
 }
 
-// Changes returns the test change notification channel.
-func (q *scriptedQueue) Changes() <-chan struct{} { return q.changes }
+// EnforcementWakeup returns the test wake-up channel.
+func (q *scriptedQueue) EnforcementWakeup() <-chan struct{} { return q.wakeup }
 
 // NextDeadline counts completed cycles and supplies the test deadline.
 func (q *scriptedQueue) NextDeadline(context.Context) (time.Time, error) {
@@ -259,7 +259,7 @@ func TestWorkerWakeups(t *testing.T) {
 	t.Parallel()
 
 	synctest.Test(t, func(t *testing.T) {
-		q := &scriptedQueue{changes: make(chan struct{}, 1), deadlines: []time.Time{{}, time.Now().Add(11 * time.Minute)}}
+		q := &scriptedQueue{wakeup: make(chan struct{}, 1), deadlines: []time.Time{{}, time.Now().Add(11 * time.Minute)}}
 		r := Start(t.Context(), q, &scriptedExpirer{}, nil, retry.DefaultRetryPolicy(), slog.Default())
 		defer func() { require.NoError(t, r.Close()) }()
 
@@ -272,7 +272,7 @@ func TestWorkerWakeups(t *testing.T) {
 
 		require.Equal(t, 1, int(q.cycles.Load()))
 
-		q.changes <- struct{}{}
+		q.wakeup <- struct{}{}
 		synctest.Wait()
 
 		require.Equal(t, 2, int(q.cycles.Load()))
@@ -291,10 +291,10 @@ func TestWaitUntilNoDeadline(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 
-		changes := make(chan struct{}, 1)
+		wakeup := make(chan struct{}, 1)
 		done := make(chan struct{})
 		go func() {
-			waitUntil(ctx, changes, time.Time{})
+			waitUntil(ctx, wakeup, time.Time{})
 			close(done)
 		}()
 		synctest.Wait()
@@ -305,7 +305,7 @@ func TestWaitUntilNoDeadline(t *testing.T) {
 		default:
 		}
 
-		changes <- struct{}{}
+		wakeup <- struct{}{}
 		synctest.Wait()
 
 		select {

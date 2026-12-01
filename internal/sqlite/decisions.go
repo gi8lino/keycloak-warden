@@ -57,7 +57,7 @@ func (t *transaction) SaveDecision(
 	targets []string,
 ) error {
 	if changed {
-		t.changed = true
+		t.enforcementChanged = true
 
 		if _, err := t.tx.ExecContext(
 			ctx,
