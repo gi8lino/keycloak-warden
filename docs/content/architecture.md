@@ -29,6 +29,8 @@ flowchart TD
 
 ```
 
+See [Ban lifecycle](ban-lifecycle.md) for the complete ban, release, reconciliation and asynchronous enforcement workflows.
+
 ## Ingestion and detection
 
 Snitch snapshots native user and opt-in administrative event metadata and submits it after the Keycloak transaction commits. Warden authenticates the request and validates the versioned event contract. Both event categories use schema version 2.
