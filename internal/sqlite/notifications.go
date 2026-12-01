@@ -44,10 +44,13 @@ VALUES (?, ?, ?, ?, ?, ?, (SELECT identity FROM notification_identities WHERE na
 	return nil
 }
 
-// ManagedNotificationTargets returns destinations with unfinished occurrence work.
+// ManagedNotificationTargets returns destinations with unfinished occurrence work or expiry subscriptions.
 func (s *Store) ManagedNotificationTargets(ctx context.Context) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT DISTINCT destination FROM notification_deliveries WHERE state = 'pending' ORDER BY destination
+SELECT destination FROM notification_deliveries WHERE state = 'pending'
+UNION
+SELECT recipient FROM expiry_recipients
+ORDER BY 1
 `)
 	if err != nil {
 		return nil, err
@@ -66,7 +69,7 @@ SELECT DISTINCT destination FROM notification_deliveries WHERE state = 'pending'
 	return names, rows.Err()
 }
 
-// BindNotificationIdentities rejects removal or reassignment of destinations with pending jobs.
+// BindNotificationIdentities rejects removal or reassignment of destinations with pending jobs or expiry subscriptions.
 func (s *Store) BindNotificationIdentities(ctx context.Context, identities map[string]string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -86,8 +89,8 @@ func bindNotificationIdentities(ctx context.Context, tx *sql.Tx, identities map[
 	rows, err := tx.QueryContext(ctx, `
 SELECT DISTINCT n.name, n.identity
 FROM notification_identities AS n
-JOIN notification_deliveries AS d ON d.destination = n.name
-WHERE d.state = 'pending'
+WHERE EXISTS (SELECT 1 FROM notification_deliveries AS d WHERE d.destination = n.name AND d.state = 'pending')
+   OR EXISTS (SELECT 1 FROM expiry_recipients AS r WHERE r.recipient = n.name)
 ORDER BY n.name
 `)
 	if err != nil {
@@ -102,7 +105,7 @@ ORDER BY n.name
 		}
 		if identities[name] != identity {
 			_ = rows.Close()
-			return fmt.Errorf("notification destination %q has pending deliveries; drain them before removal or reassignment", name)
+			return fmt.Errorf("notification destination %q has pending deliveries or expiry subscriptions; drain or release them before removal or reassignment", name)
 		}
 	}
 

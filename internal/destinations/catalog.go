@@ -41,6 +41,9 @@ func (c *Catalog) Register(name string, definition Definition) error {
 	if metadata.Role != Enforcement && metadata.Role != Notification {
 		return fmt.Errorf("target %q: role must be notification or enforcement", id)
 	}
+	if metadata.SendResolved && metadata.Role != Notification {
+		return fmt.Errorf("target %q: send-resolved requires notification role", id)
+	}
 	if err := ValidateMaxAttempts(metadata.MaxAttempts); err != nil {
 		return fmt.Errorf("target %q: %w", id, err)
 	}

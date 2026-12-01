@@ -33,6 +33,7 @@ destinations:
       api-token: env:CLOUDFLARE_API_TOKEN
   webhook:
     slack-bot:
+      send-resolved: true
       url: https://slack.com/api/chat.postMessage
       headers:
         Authorization: env:SLACK_AUTHORIZATION
@@ -56,9 +57,13 @@ See [Detection rules](detection-rules.md) and [Built-in rules](builtin-rules.md)
 
 ## Notifications
 
-`actions.notify` and `manual.notify` select occurrence notification webhooks. Notifications are independent of enforcement and report committed requests, not confirmation of remote blocking. Automatic renewal and expiration do not produce occurrence notifications. Observe-only mode still produces incident notifications.
+`actions.notify` and `manual.notify` select occurrence notification webhooks. Notifications are independent of enforcement and report committed requests, not confirmation of remote blocking. Automatic renewal does not produce a separate occurrence notification. Set `send-resolved: true` on a notification destination to receive automatic ban expiry notifications (default `false`). Enforcement webhooks must not enable this option. Observe-only mode still produces incident notifications.
 
-The default payload is a notification envelope with `id`, `kind`, `at` and either `incident` or `manual`. The kind is `incident`, `manual-ban` or `manual-release`. Manual actions contain the aggregate `decision`, selected `destinations`, and for a manual ban, `reason` and `requestedUntil`. Templates receive the typed envelope under `.Payload` and variables under `.Vars`; `.Payload.Incident` and `.Payload.Manual` are mutually exclusive. The supplied `incident-*.json.tmpl` templates support all three kinds.
+The default payload is a notification envelope with `id`, `kind`, `at` and exactly one of `incident`, `manual`, or `expiry`. The kind is `incident`, `manual-ban`, `manual-release`, or `ban-expired`. Manual actions contain the aggregate `decision`, selected `destinations`, and for a manual ban, `reason` and `requestedUntil`. An expiry contains the resulting aggregate `decision` and the expired enforcement `destinations`. Templates receive the typed envelope under `.Payload` and variables under `.Vars`; `.Payload.Incident`, `.Payload.Manual`, and `.Payload.Expiry` are mutually exclusive. The supplied `slack.json.tmpl` and `msteams.json.tmpl` templates support all four kinds.
+
+When a real ban incident or manual ban queues notifications, Warden records opted-in recipients for each affected enforcement destination. It retains the deduplicated union of these recipients until that destination's final source expires or is manually released. An expired source with another active source produces no notification. Each effective timed release produces one occurrence for its own recipients, even if another destination still bans the IP. Manual releases use the existing explicit/default notification selection and clear the corresponding expiry subscriptions without creating expiry messages. `notify: []` does not add expiry subscriptions. Observe-only incidents do not create subscriptions.
+
+Recipient eligibility is captured when the original occurrence is queued. Restarting with different rules or `send-resolved: false` does not discard previously recorded subscriptions. Keep templates capable of rendering `ban-expired` until those subscriptions and pending deliveries drain. To retire or reassign a subscribed notification destination, first release or expire its associated bans and drain pending deliveries. Earlier bans created before this feature have no reconstructed subscriptions.
 
 Occurrence jobs are queued atomically with their originating transaction and retain immutable snapshots. The notification worker preserves FIFO ordering within each destination. Pending jobs survive restart; delivered and exhausted jobs are retained according to `--incident-retention`. Explicit retries preserve lifetime attempt history. Delivery is at-least-once until acknowledged or exhausted.
 
@@ -96,7 +101,7 @@ For example, `/config/templates/firewall.json.tmpl`:
 
 A webhook can declare `template-vars` as a map of names to string values. Warden resolves them at startup using the destination resolver, including `env:`, `file:`, and `literal:` references. Reference them as `.Vars.name` in the template and use the `json` helper when rendering strings. Missing environment references fail startup.
 
-Decision templates use `.Payload.ID`, `.Payload.Revision`, `.Payload.IP`, `.Payload.State`, and `.Payload.ExpiresAt`. Notification templates branch on `.Payload.Kind`; detection fields are under `.Payload.Incident` and manual action fields under `.Payload.Manual`. Use the `json` helper for all dynamic strings to ensure correct escaping. Rendered bodies must be valid JSON and cannot exceed 64 KiB. Warden checks both `banned` and `unbanned` outputs and representative incident and manual-action notifications at startup; later rendering errors are reported as delivery failures and retried by the existing worker.
+Decision templates use `.Payload.ID`, `.Payload.Revision`, `.Payload.IP`, `.Payload.State`, and `.Payload.ExpiresAt`. Notification templates branch on `.Payload.Kind`; detection fields are under `.Payload.Incident` and manual action fields under `.Payload.Manual`, and expiry fields under `.Payload.Expiry`. Use the `json` helper for all dynamic strings to ensure correct escaping. Rendered bodies must be valid JSON and cannot exceed 64 KiB. Warden checks both `banned` and `unbanned` outputs and representative incident and manual-action notifications at startup (plus full and partial expiry for opted-in destinations); later rendering errors are reported as delivery failures and retried by the existing worker.
 
 ### Webhook response validation (optional)
 

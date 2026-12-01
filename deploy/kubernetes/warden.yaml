@@ -59,6 +59,7 @@ destinations:
       url: env:SLACK_WEBHOOK_URL
       body-template: file:/config/templates/slack.json.tmpl
     slack-bot:
+      send-resolved: true
       url: https://slack.com/api/chat.postMessage
       headers:
         Authorization: env:SLACK_AUTHORIZATION

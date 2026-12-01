@@ -33,10 +33,30 @@ type migration struct {
 
 // migrate applies each unapplied migration and records its version atomically.
 func migrate(ctx context.Context, db *sql.DB) error {
+	var exists bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations')`).Scan(&exists); err != nil {
+		return err
+	}
+	if exists {
+		var version int
+		if err := db.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&version); err != nil {
+			return err
+		}
+		if version > 0 {
+			if err := validateSchema(ctx, db); err != nil {
+				return err
+			}
+		}
+	}
 	if err := migrateFrom(ctx, db, migrationFiles); err != nil {
 		return err
 	}
 
+	return validateSchema(ctx, db)
+}
+
+// validateSchema rejects incompatible reset-version databases before migration.
+func validateSchema(ctx context.Context, db *sql.DB) error {
 	var count int
 	if err := db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM pragma_table_info('notification_deliveries') WHERE name = 'occurrence_id' AND type = 'TEXT') + (SELECT COUNT(*) FROM pragma_table_info('ban_sources') WHERE name = 'destination' AND type = 'TEXT') + (SELECT COUNT(*) FROM pragma_table_info('deliveries') WHERE name = 'revision' AND type = 'INTEGER')`).Scan(&count); err != nil {
 		return err

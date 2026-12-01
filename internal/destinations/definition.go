@@ -28,6 +28,8 @@ type Metadata struct {
 	Role Role
 	// MaxAttempts optionally overrides the shared attempt limit.
 	MaxAttempts *int
+	// SendResolved opts a notification destination into timed release occurrences.
+	SendResolved bool
 }
 
 // Dependencies supplies common transport and value resolution to provider construction.

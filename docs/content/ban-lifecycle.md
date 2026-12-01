@@ -209,7 +209,7 @@ For example, one destination might progress through these states:
 
 A newer desired revision than the acknowledged revision means an enforcement obligation remains. An exhausted release may leave an IP blocked externally even though Warden's desired state is `unbanned`.
 
-Incident notifications use a separate delivery queue and worker. They deliver immutable incident payloads, not ban decisions, and do not change enforcement acknowledgements. Manual bans and releases optionally enqueue immutable administrative notifications in their own transaction, using `manual.notify` or the explicit operation selection. These are not synthetic incidents; automatic expiry does not send occurrence notifications.
+Incident notifications use a separate delivery queue and worker. They deliver immutable incident payloads, not ban decisions, and do not change enforcement acknowledgements. Manual bans and releases optionally enqueue immutable administrative notifications in their own transaction, using `manual.notify` or the explicit operation selection. These are not synthetic incidents. Notification destinations with `send-resolved: true` subscribe to effective timed releases when selected for a real ban incident or manual ban. The final source expiration for each destination consumes its persisted recipients and atomically queues a `ban-expired` occurrence. Manual release consumes the subscription without sending an expiry occurrence. Overlapping sources retain the union of eligible recipients until the effective destination ban ends. An expired ban is reconciled before admitting a new ban on the same IP, even if the scheduled worker has not run yet.
 
 ## Further reading
 

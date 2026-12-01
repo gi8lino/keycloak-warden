@@ -222,7 +222,7 @@ Health is based on current persisted delivery status, not a provider connectivit
 
 ## Incident notifications
 
-Notification webhooks in `destinations.webhook` receive an immutable envelope containing `id`, `kind`, `at` and either `incident` (the incident item returned by `/incidents`) or `manual` (decision, destinations, and for manual bans, reason and requestedUntil). Kinds are `incident`, `manual-ban`, and `manual-release`. All webhooks support optional templates, including the supplied Slack and Teams examples. Notification delivery does not change the enforcement API, delivery history or acknowledgement semantics.
+Notification webhooks in `destinations.webhook` receive an immutable envelope containing `id`, `kind`, `at` and either `incident` (the incident item returned by `/incidents`) or `manual` (decision, destinations, and for manual bans, reason and requestedUntil), or `expiry` (resulting aggregate decision and expired enforcement destinations). Kinds are `incident`, `manual-ban`, `manual-release`, and `ban-expired`. Expiry reports a committed timed release, not external acknowledgement; the aggregate decision may still be banned at other destinations. All webhooks support optional templates, including the supplied Slack and Teams examples. Notification delivery does not change the enforcement API, delivery history or acknowledgement semantics.
 
 ### Notification delivery administration
 

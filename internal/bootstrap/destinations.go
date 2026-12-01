@@ -77,9 +77,10 @@ func BuildDestinations(catalog *destinations.Catalog, delivery config.Delivery, 
 				return Targets{}, fmt.Errorf("destination %q: invalid notification provider", name)
 			}
 			targets.Notifications[name] = notifications.Target{
-				Provider:    bound.Notification,
-				Identity:    bound.Identity,
-				MaxAttempts: limit,
+				Provider:     bound.Notification,
+				Identity:     bound.Identity,
+				MaxAttempts:  limit,
+				SendResolved: metadata.SendResolved,
 			}
 		default:
 			return Targets{}, fmt.Errorf("destination %q: invalid role %q", name, metadata.Role)

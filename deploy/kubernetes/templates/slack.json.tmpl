@@ -1,4 +1,4 @@
-{{- /* Warden notification envelope: incidents, manual bans and manual releases. */ -}}
+{{- /* Warden notification envelope: incidents, manual actions and timed releases. */ -}}
 {{- $title := "Security Incident" -}}
 {{- $message := "" -}}
 {{- $time := "2006-01-02 15:04:05 UTC" -}}
@@ -44,6 +44,10 @@
   {{- $title = "Manual Release Requested" -}}
   {{- $action := .Payload.Manual -}}
   {{- $message = printf "IP: %s\nDestinations: %v\nAggregate desired state: %s\nDecision: %s (revision %d)" $action.Decision.IP $action.Destinations $action.Decision.State $action.Decision.ID $action.Decision.Revision -}}
+{{- else if eq .Payload.Kind "ban-expired" -}}
+  {{- $title = "Ban Expired" -}}
+  {{- $expiry := .Payload.Expiry -}}
+  {{- $message = printf "IP: %s\nDestinations: %v\nAggregate desired state: %s\nDecision: %s (revision %d)" $expiry.Decision.IP $expiry.Destinations $expiry.Decision.State $expiry.Decision.ID $expiry.Decision.Revision -}}
 {{- else -}}
   {{- $title = "Warden Notification" -}}
   {{- $message = printf "Unrecognized notification kind: %s" .Payload.Kind -}}

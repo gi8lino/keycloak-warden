@@ -96,20 +96,25 @@ func Run(parent context.Context, options Options) (err error) {
 	if err := bootstrap.ValidateAdmission(ctx, store, policy, time.Now()); err != nil {
 		return err
 	}
+
 	managed, err := store.ManagedTargets(ctx)
 	if err != nil {
 		return err
 	}
+
 	pending, err := store.ManagedNotificationTargets(ctx)
 	if err != nil {
 		return err
 	}
+
 	catalog, err := options.Config.Destinations.Catalog()
 	if err != nil {
 		return err
 	}
+
 	enforcementNames := catalog.NamesFor(destinations.Enforcement)
 	notificationNames := catalog.NamesFor(destinations.Notification)
+
 	for _, name := range managed {
 		if !slices.Contains(enforcementNames, name) {
 			return fmt.Errorf("enforcement destination %q has outstanding work; reconcile it before removing or changing its role", name)
@@ -117,7 +122,7 @@ func Run(parent context.Context, options Options) (err error) {
 	}
 	for _, name := range pending {
 		if !slices.Contains(notificationNames, name) {
-			return fmt.Errorf("notification destination %q has outstanding work; drain it before removing or changing its role", name)
+			return fmt.Errorf("notification destination %q has outstanding work; release subscribed bans and drain deliveries before removing or changing its role", name)
 		}
 	}
 
@@ -130,5 +135,14 @@ func Run(parent context.Context, options Options) (err error) {
 		enforcementNames = nil
 	}
 
-	return execute(ctx, options, store, policy, targets.Enforcement, enforcementNames, targets.Notifications, options.Config.ManualCatalog(catalog, options.ObserveOnly))
+	return execute(
+		ctx,
+		options,
+		store,
+		policy,
+		targets.Enforcement,
+		enforcementNames,
+		targets.Notifications,
+		options.Config.ManualCatalog(catalog, options.ObserveOnly),
+	)
 }

@@ -59,3 +59,7 @@ Upgrade WebUI to a version supporting destination-specific desired revisions and
 ### Destination-scoped manual routing
 
 This release requires a fresh Warden database. Release and reconcile existing external blocks and drain notifications before replacing the database. The initial schema does not convert older databases. Upgrade WebUI and the Go client together with Warden.
+
+### Timed release notifications
+
+The numbered expiry-notification migration preserves databases already using the destination-scoped schema, including retained notification attempts and retries. It does not reconstruct subscriptions for existing bans. Back up the database before upgrading. Enable `send-resolved` on selected notification webhooks and update their templates. No reset is needed for this migration.

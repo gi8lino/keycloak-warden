@@ -3,13 +3,14 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
 	"github.com/gi8lino/keycloak-warden/internal/application/enforcement"
 )
 
-// ConfigureDestinations atomically binds both delivery workflows and reconciles enforcement budgets.
+// ConfigureDestinations atomically binds both delivery workflows, expiry policies and enforcement budgets.
 // Call before starting listeners or workers, after validating application admission.
-func (s *Store) ConfigureDestinations(ctx context.Context, enforcementIdentities, notificationIdentities map[string]string, reconcile func(enforcement.AttemptLimitReconciler) error) error {
+func (s *Store) ConfigureDestinations(ctx context.Context, enforcementIdentities, notificationIdentities map[string]string, resolved []string, reconcile func(enforcement.AttemptLimitReconciler) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -20,6 +21,14 @@ func (s *Store) ConfigureDestinations(ctx context.Context, enforcementIdentities
 		return err
 	}
 	if err := bindNotificationIdentities(ctx, tx, notificationIdentities); err != nil {
+		return err
+	}
+	for _, name := range resolved {
+		if _, ok := notificationIdentities[name]; !ok {
+			return fmt.Errorf("unknown resolved notification destination %q", name)
+		}
+	}
+	if err := configureResolved(ctx, tx, resolved); err != nil {
 		return err
 	}
 	if err := reconcile(attemptReconciler{tx: tx}); err != nil {

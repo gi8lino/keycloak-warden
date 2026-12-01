@@ -87,7 +87,7 @@ rules:
       notify: [slack-security, msteams-administrators]
 ```
 
-Define those destinations under `destinations` as described in [Configuration](configuration.md). Notifications are triggered only when an incident is created, including each matching event for threshold-one rules. Observe-only mode suppresses enforcement but not notifications. A protected address still excludes the entire ban rule; use a separate notification-only rule to monitor protected addresses.
+Define those destinations under `destinations` as described in [Configuration](configuration.md). Incident notifications are triggered only when an incident is created, including each matching event for threshold-one rules. Opted-in recipients also receive effective ban expiry notifications as described in [Configuration](configuration.md). Observe-only mode suppresses enforcement but not notifications. A protected address still excludes the entire ban rule; use a separate notification-only rule to monitor protected addresses.
 
 ## Example rules
 

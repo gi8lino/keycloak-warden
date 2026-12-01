@@ -23,6 +23,8 @@ import (
 type Config struct {
 	// Role selects the webhook payload contract: notification (default) or enforcement.
 	Role string `yaml:"role"`
+	// SendResolved enables notification of effective timed ban releases.
+	SendResolved bool `yaml:"send-resolved"`
 	// MaxAttempts limits delivery attempts per revision or incident; omission inherits the default.
 	MaxAttempts *int `yaml:"max-attempts"`
 	// URL is the resolvable outbound webhook endpoint.
@@ -46,9 +48,10 @@ func (target Config) Metadata() destinations.Metadata {
 		role = destinations.Role(target.Role)
 	}
 	return destinations.Metadata{
-		Provider:    "webhook",
-		Role:        role,
-		MaxAttempts: target.MaxAttempts,
+		Provider:     "webhook",
+		Role:         role,
+		MaxAttempts:  target.MaxAttempts,
+		SendResolved: target.SendResolved,
 	}
 }
 
@@ -56,6 +59,10 @@ func (target Config) Metadata() destinations.Metadata {
 func (target Config) Validate() error {
 	if target.Role != "" && target.Role != "notification" && target.Role != "enforcement" {
 		return errors.New("role must be notification or enforcement")
+	}
+
+	if target.SendResolved && target.Metadata().Role != destinations.Notification {
+		return errors.New("send-resolved requires notification role")
 	}
 
 	if strings.TrimSpace(target.URL) == "" {
@@ -124,7 +131,11 @@ func (target Config) Build(deps destinations.Dependencies) (destinations.Bound, 
 			Identity:    webhookIdentity(provider),
 		}, nil
 	case destinations.Notification:
-		provider, err := buildWebhook(target, deps.Client, deps.Resolver, notificationSamples()...)
+		samples := notificationSamples()
+		if target.SendResolved {
+			samples = append(samples, expirySamples()...)
+		}
+		provider, err := buildWebhook(target, deps.Client, deps.Resolver, samples...)
 		if err != nil {
 			return destinations.Bound{}, err
 		}

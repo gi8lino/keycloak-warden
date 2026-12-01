@@ -197,3 +197,13 @@ func (p *policyTx) DeleteExpiredSources(context.Context, time.Time) error { retu
 func (p *policyTx) Record(context.Context, string, time.Time) (model.Record, error) {
 	return model.Record{Decision: p.saved}, nil
 }
+
+// RememberExpiryRecipients accepts subscriptions in the fake transaction.
+func (p *policyTx) RememberExpiryRecipients(context.Context, string, []string, []string) error {
+	return nil
+}
+
+// TakeExpiryRecipients reports no subscriptions in this fake.
+func (p *policyTx) TakeExpiryRecipients(context.Context, string, string) ([]string, error) {
+	return nil, nil
+}

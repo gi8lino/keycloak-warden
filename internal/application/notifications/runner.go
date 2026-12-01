@@ -47,6 +47,8 @@ type Target struct {
 	Identity string
 	// MaxAttempts bounds total delivery attempts.
 	MaxAttempts int
+	// SendResolved enables timed release notifications for new ban occurrences.
+	SendResolved bool
 }
 
 // Queue owns notification persistence independently of ban revisions.

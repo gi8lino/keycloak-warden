@@ -12,10 +12,12 @@ const (
 	NotificationManualBan NotificationKind = "manual-ban"
 	// NotificationManualRelease reports a committed manual release.
 	NotificationManualRelease NotificationKind = "manual-release"
+	// NotificationBanExpired reports an effective destination ban expiring.
+	NotificationBanExpired NotificationKind = "ban-expired"
 )
 
 // Notification is the immutable occurrence sent to a notification webhook.
-// Exactly one of Incident and Manual is present, according to Kind.
+// Exactly one of Incident, Manual and Expiry is present, according to Kind.
 type Notification struct {
 	// ID identifies this occurrence independently of each delivery.
 	ID string `json:"id"`
@@ -27,6 +29,8 @@ type Notification struct {
 	Incident *Incident `json:"incident,omitempty"`
 	// Manual contains the committed administrative action for manual notifications.
 	Manual *ManualAction `json:"manual,omitempty"`
+	// Expiry contains the committed automatic release.
+	Expiry *Expiry `json:"expiry,omitempty"`
 }
 
 // ManualAction describes an administrative request, not external delivery success.
@@ -39,6 +43,14 @@ type ManualAction struct {
 	Reason string `json:"reason,omitempty"`
 	// RequestedUntil is the requested manual expiry, absent for releases.
 	RequestedUntil *time.Time `json:"requestedUntil,omitempty"`
+}
+
+// Expiry describes a committed timed release, not external delivery success.
+type Expiry struct {
+	// Decision is the resulting aggregate desired state.
+	Decision Decision `json:"decision"`
+	// Destinations identifies the expired enforcement targets.
+	Destinations []string `json:"destinations"`
 }
 
 // NotificationDelivery describes one retained occurrence delivery.

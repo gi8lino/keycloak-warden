@@ -149,11 +149,15 @@ func prepareDestinations(
 	}
 
 	notificationIdentities := make(map[string]string, len(notificationTargets))
+	var resolved []string
 	for name, target := range notificationTargets {
 		notificationIdentities[name] = target.Identity
+		if target.SendResolved {
+			resolved = append(resolved, name)
+		}
 	}
 
-	return store.ConfigureDestinations(ctx, identities, notificationIdentities, func(reconciler enforcement.AttemptLimitReconciler) error {
+	return store.ConfigureDestinations(ctx, identities, notificationIdentities, resolved, func(reconciler enforcement.AttemptLimitReconciler) error {
 		return enforcement.ReconcileTargets(ctx, reconciler, destinations)
 	})
 }

@@ -55,6 +55,9 @@ func applyManualBan(
 	if len(targets) == 0 {
 		return model.Record{}, ErrNoDestinations
 	}
+	if err := ReconcileElapsed(ctx, tx, ip, now); err != nil {
+		return model.Record{}, err
+	}
 	for _, destination := range targets {
 		if err := ExtendSource(ctx, tx, ip, model.Source{
 			Kind:        model.SourceManual,
@@ -81,6 +84,10 @@ func applyManualBan(
 			RequestedUntil: new(until.UTC()),
 		},
 	}, notify); err != nil {
+		return model.Record{}, err
+	}
+
+	if err := tx.RememberExpiryRecipients(ctx, ip, targets, notify); err != nil {
 		return model.Record{}, err
 	}
 
@@ -129,6 +136,10 @@ func releaseSources(
 
 	if current.State != model.DecisionBanned || !current.ExpiresAt.After(now) {
 		return model.Record{}, ErrNotFound
+	}
+
+	if err := ReconcileElapsed(ctx, tx, current.IP, now); err != nil {
+		return model.Record{}, err
 	}
 
 	destinations, err := tx.DestinationDecisions(ctx, current.IP)
@@ -257,6 +268,9 @@ func ApplyAutomaticBan(
 ) (model.Decision, bool, error) {
 	if len(targets) == 0 {
 		return model.Decision{}, false, ErrNoDestinations
+	}
+	if err := ReconcileElapsed(ctx, tx, ip, now); err != nil {
+		return model.Decision{}, false, err
 	}
 	for _, destination := range targets {
 		if err := ExtendSource(ctx, tx, ip, model.Source{

@@ -109,28 +109,29 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 		Value()
 
 	command.Run(func(ctx context.Context) error {
-		cfg, err := config.Load(*path)
-		if err != nil {
-			return err
-		}
-
 		logger := appkitlogging.Setup(*logFormat, *debug, stdout)
 		logger.Info("starting Keycloak Warden",
 			"event", "app_starting",
 			"version", version,
 			"observe_only", *observeOnly,
 			"incident_retention", (*incidentRetention).String(),
-			"retry_initial_delay", cfg.Delivery.RetryPolicy().InitialDelay.String(),
-			"retry_max_delay", cfg.Delivery.RetryPolicy().MaxDelay.String(),
-			"notification_retry_initial_delay", cfg.Delivery.RetryPolicy().InitialDelay.String(),
-			"notification_retry_max_delay", cfg.Delivery.RetryPolicy().MaxDelay.String(),
 		)
-
 		if len(command.Overrides()) > 0 {
 			logger.Info("CLI Overrides",
 				"event", "cli_overrides",
 				"overrides", command.Overrides().Values(),
 			)
+		}
+
+		cfg, err := config.Load(*path)
+		if err != nil {
+			logger.Error(
+				"load configuration",
+				"event", "config_load_failed",
+				"error", err,
+			)
+
+			return err
 		}
 
 		if err := Run(ctx, Options{

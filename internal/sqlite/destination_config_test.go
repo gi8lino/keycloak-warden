@@ -33,7 +33,7 @@ func TestConfigureDestinations(t *testing.T) {
 		_, err = service.Process(ctx, namedLogin(t, "one", "hq", "user", "203.0.113.1", now), func() time.Time { return now })
 		require.NoError(t, err)
 
-		err = store.ConfigureDestinations(ctx, map[string]string{"edge": "new"}, map[string]string{"audit": "reassigned"}, func(enforcement.AttemptLimitReconciler) error { return nil })
+		err = store.ConfigureDestinations(ctx, map[string]string{"edge": "new"}, map[string]string{"audit": "reassigned"}, nil, func(enforcement.AttemptLimitReconciler) error { return nil })
 
 		require.ErrorContains(t, err, "pending deliveries")
 
@@ -50,7 +50,7 @@ func TestConfigureDestinations(t *testing.T) {
 		require.NoError(t, store.BindTargetIdentities(ctx, map[string]string{"edge": "old"}))
 		require.NoError(t, store.BindNotificationIdentities(ctx, map[string]string{"audit": "original"}))
 
-		err := store.ConfigureDestinations(ctx, map[string]string{"edge": "new"}, map[string]string{"audit": "new"}, func(r enforcement.AttemptLimitReconciler) error {
+		err := store.ConfigureDestinations(ctx, map[string]string{"edge": "new"}, map[string]string{"audit": "new"}, nil, func(r enforcement.AttemptLimitReconciler) error {
 			return r.ReconcileAttemptLimit(ctx, "edge", 0)
 		})
 
@@ -68,7 +68,7 @@ func TestConfigureDestinations(t *testing.T) {
 
 		store := openAtomicityStore(t)
 		ctx := t.Context()
-		require.NoError(t, store.ConfigureDestinations(ctx, map[string]string{"edge": "zone"}, map[string]string{"audit": "receiver"}, func(r enforcement.AttemptLimitReconciler) error {
+		require.NoError(t, store.ConfigureDestinations(ctx, map[string]string{"edge": "zone"}, map[string]string{"audit": "receiver"}, nil, func(r enforcement.AttemptLimitReconciler) error {
 			return r.ReconcileAttemptLimit(ctx, "edge", 3)
 		}))
 

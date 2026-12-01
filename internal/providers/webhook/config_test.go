@@ -68,3 +68,37 @@ func assertAllowedWebhook(t *testing.T, rawURL string, want bool) {
 	require.NoError(t, err)
 	assert.Equal(t, want, allowedWebhook(u))
 }
+
+func TestSendResolved(t *testing.T) {
+	t.Parallel()
+
+	t.Run("defaults to disabled", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := Config{URL: "https://example.com/hook"}
+		require.NoError(t, cfg.Validate())
+		assert.False(t, cfg.Metadata().SendResolved)
+	})
+
+	t.Run("allows notification destinations to opt in", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := Config{
+			URL:          "https://example.com/hook",
+			SendResolved: true,
+		}
+		require.NoError(t, cfg.Validate())
+		assert.True(t, cfg.Metadata().SendResolved)
+	})
+
+	t.Run("rejects opt in on enforcement destinations", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := Config{
+			URL:          "https://example.com/hook",
+			Role:         "enforcement",
+			SendResolved: true,
+		}
+		require.ErrorContains(t, cfg.Validate(), "send-resolved requires notification role")
+	})
+}

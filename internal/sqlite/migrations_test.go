@@ -370,3 +370,41 @@ func TestInitialUUIDSchema(t *testing.T) {
 		assert.Zero(t, count)
 	})
 }
+
+// TestExpiryNotificationMigration preserves the version-one occurrence queue and audit trail.
+func TestExpiryNotificationMigration(t *testing.T) {
+	t.Parallel()
+
+	initial, err := fs.ReadFile(migrationFiles, "migrations/0001_initial.sql")
+	if err != nil {
+		t.Skip("initial migration has been consolidated")
+	}
+	db := baselineDatabase(t)
+	ctx := t.Context()
+	require.NoError(t, migrateFrom(ctx, db, fstest.MapFS{
+		"migrations/0001_initial.sql": {Data: initial},
+	}))
+	_, err = db.ExecContext(ctx, `
+INSERT INTO notification_identities (name, identity) VALUES ('ops', 'one');
+INSERT INTO notification_deliveries (id, occurrence_id, kind, destination, payload, attempts, next_at, completed_at, state, identity)
+VALUES ('delivery', 'occurrence', 'incident', 'ops', '{}', 1, 0, 1, 'delivered', 'one');
+INSERT INTO notification_attempts (delivery_id, number, completed_at) VALUES ('delivery', 1, 1);
+INSERT INTO notification_retries (delivery_id, previous_attempts, requested_at, actor) VALUES ('delivery', 1, 1, 'operator');
+`)
+	require.NoError(t, err)
+	require.NoError(t, migrate(ctx, db))
+
+	var kind, identity string
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT kind, identity FROM notification_deliveries WHERE id = 'delivery'`).Scan(&kind, &identity))
+	assert.Equal(t, "incident", kind)
+	assert.Equal(t, "one", identity)
+	var count int
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM notification_attempts WHERE delivery_id = 'delivery'`).Scan(&count))
+	assert.Equal(t, 1, count)
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM notification_retries WHERE delivery_id = 'delivery' AND actor = 'operator'`).Scan(&count))
+	assert.Equal(t, 1, count)
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_foreign_key_check`).Scan(&count))
+	assert.Zero(t, count)
+	_, err = db.ExecContext(ctx, `INSERT INTO notification_deliveries (id, occurrence_id, kind, destination, payload, next_at) VALUES ('expiry', 'next', 'ban-expired', 'ops', '{}', 2)`)
+	require.NoError(t, err)
+}

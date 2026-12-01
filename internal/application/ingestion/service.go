@@ -262,6 +262,11 @@ func (s *Service) processMatches(
 		}
 
 		incident.ID = id
+		if effective != nil && incident.BanUntil != nil {
+			if err := tx.RememberExpiryRecipients(ctx, result.IP, incident.BanDestinations, notificationDestinations[incident.Rule]); err != nil {
+				return Result{}, err
+			}
+		}
 	}
 
 	return result, nil
@@ -282,6 +287,9 @@ func (s *Service) applyBan(
 
 	if len(requested) == 0 {
 		return Result{}, nil, bans.ErrNoDestinations
+	}
+	if err := bans.ReconcileElapsed(ctx, tx, result.IP, now); err != nil {
+		return Result{}, nil, err
 	}
 	for _, destination := range slices.Sorted(maps.Keys(requested)) {
 		if err := bans.ExtendSource(ctx, tx, result.IP, model.Source{

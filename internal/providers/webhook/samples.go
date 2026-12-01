@@ -113,6 +113,41 @@ func notificationSamples() []model.Notification {
 	return samples
 }
 
+// expirySamples covers full and partial effective expiration.
+func expirySamples() []model.Notification {
+	at := time.Unix(3600, 0).UTC()
+	decision := model.Decision{
+		ID:        "018f1234-5678-7000-8000-000000000001",
+		IP:        "203.0.113.1",
+		Revision:  2,
+		State:     model.DecisionUnbanned,
+		ExpiresAt: at,
+	}
+	partial := decision
+	partial.State = model.DecisionBanned
+	partial.ExpiresAt = at.Add(time.Hour)
+	return []model.Notification{
+		{
+			ID:   "018f1234-5678-7000-8000-000000000005",
+			Kind: model.NotificationBanExpired,
+			At:   at,
+			Expiry: &model.Expiry{
+				Decision:     decision,
+				Destinations: []string{"edge"},
+			},
+		},
+		{
+			ID:   "018f1234-5678-7000-8000-000000000006",
+			Kind: model.NotificationBanExpired,
+			At:   at,
+			Expiry: &model.Expiry{
+				Decision:     partial,
+				Destinations: []string{"edge"},
+			},
+		},
+	}
+}
+
 // decisionSamples covers both desired states during template validation.
 func decisionSamples() []model.Decision {
 	return []model.Decision{

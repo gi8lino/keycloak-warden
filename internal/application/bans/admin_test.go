@@ -395,3 +395,13 @@ func TestAdminServiceGetDecisionPage(t *testing.T) {
 		assert.Empty(t, store.id)
 	})
 }
+
+// RememberExpiryRecipients accepts subscriptions in the fake transaction.
+func (r *fakeStore) RememberExpiryRecipients(context.Context, string, []string, []string) error {
+	return nil
+}
+
+// TakeExpiryRecipients reports no subscriptions in this fake.
+func (r *fakeStore) TakeExpiryRecipients(context.Context, string, string) ([]string, error) {
+	return nil, nil
+}

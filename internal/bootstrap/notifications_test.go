@@ -45,6 +45,21 @@ func TestNotifications(t *testing.T) {
 		assert.Equal(t, enforcement.MaxAttempts, notification.MaxAttempts)
 	})
 
+	t.Run("validates expiry templates for opted in destinations", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := buildNotifications(config.Destinations{
+			Webhook: map[string]webhook.Config{
+				"ops": {
+					URL:          "https://example.org/hook",
+					SendResolved: true,
+					BodyTemplate: `literal:{{ if eq .Payload.Kind "ban-expired" }}{{ .Payload.Manual.Decision.IP | json }}{{ else }}{}{{ end }}`,
+				},
+			},
+		})
+		require.ErrorContains(t, err, "body-template")
+	})
+
 	t.Run("rejects a decision-only template for an incident", func(t *testing.T) {
 		t.Parallel()
 
@@ -93,6 +108,7 @@ func assertNotificationTemplate(t *testing.T, name string, vars map[string]strin
 				URL:          "https://example.org/hook",
 				BodyTemplate: "file:" + filepath.Join("..", "..", "deploy", "kubernetes", "templates", name),
 				TemplateVars: vars,
+				SendResolved: true,
 			},
 		},
 	})

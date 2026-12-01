@@ -596,3 +596,18 @@ func TestProtectedEvents(t *testing.T) {
 		assert.Equal(t, 1, repo.calls)
 	})
 }
+
+// RememberExpiryRecipients accepts subscriptions in the fake transaction.
+func (tx *fakeTx) RememberExpiryRecipients(context.Context, string, []string, []string) error {
+	return nil
+}
+
+// TakeExpiryRecipients reports no subscriptions in this fake.
+func (tx *fakeTx) TakeExpiryRecipients(context.Context, string, string) ([]string, error) {
+	return nil, nil
+}
+
+// EnqueueNotification accepts occurrences in the fake transaction.
+func (tx *fakeTx) EnqueueNotification(context.Context, model.Notification, []string) error {
+	return nil
+}

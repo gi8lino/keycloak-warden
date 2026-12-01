@@ -25,6 +25,12 @@ type Transaction interface {
 	Sources(context.Context, string, time.Time) ([]model.Source, error)
 	// DestinationDecisions reads each destination’s persisted desired state.
 	DestinationDecisions(context.Context, string) (map[string]model.Decision, error)
+	// RememberExpiryRecipients persists eligible recipients for an effective destination ban.
+	RememberExpiryRecipients(context.Context, string, []string, []string) error
+	// TakeExpiryRecipients removes and returns subscriptions for a released destination.
+	TakeExpiryRecipients(context.Context, string, string) ([]string, error)
+	// EnqueueNotification stores an occurrence atomically with the decision.
+	EnqueueNotification(context.Context, model.Notification, []string) error
 	// SaveDecision persists the aggregate journal revision and only changed destination states.
 	SaveDecision(context.Context, model.Decision, []model.Source, model.ChangeCause, map[string]model.Decision) error
 }
@@ -42,8 +48,6 @@ type MutationTransaction interface {
 	ExpiredSourceIPs(context.Context, time.Time) ([]string, error)
 	// DeleteExpiredSources removes elapsed sources at the given time.
 	DeleteExpiredSources(context.Context, time.Time) error
-	// EnqueueNotification stores an administrative occurrence atomically with the decision.
-	EnqueueNotification(context.Context, model.Notification, []string) error
 	// Record returns the decision and its sources within the transaction.
 	Record(context.Context, string, time.Time) (model.Record, error)
 }
@@ -145,5 +149,49 @@ func ReconcileDecisionWithCause(
 		return model.Decision{}, false, err
 	}
 
+	for _, name := range slices.Sorted(maps.Keys(updates)) {
+		if updates[name].State != model.DecisionUnbanned || current[name].State != model.DecisionBanned {
+			continue
+		}
+
+		recipients, err := tx.TakeExpiryRecipients(ctx, ip, name)
+		if err != nil {
+			return model.Decision{}, false, err
+		}
+
+		if cause == model.ChangeRelease || current[name].ExpiresAt.After(now) || len(recipients) == 0 {
+			continue
+		}
+
+		if err := tx.EnqueueNotification(ctx, model.Notification{
+			Kind: model.NotificationBanExpired,
+			At:   now.UTC(),
+			Expiry: &model.Expiry{
+				Decision:     next,
+				Destinations: []string{name},
+			},
+		}, recipients); err != nil {
+			return model.Decision{}, false, err
+		}
+	}
+
 	return next, true, nil
+}
+
+// ReconcileElapsed closes a previous effective ban before a new action can renew it.
+// Other expired source rows are cleaned up by the scheduled expiry workflow.
+func ReconcileElapsed(ctx context.Context, tx Transaction, ip string, now time.Time) error {
+	current, err := tx.DestinationDecisions(ctx, ip)
+	if err != nil {
+		return err
+	}
+
+	for _, decision := range current {
+		if decision.State == model.DecisionBanned && !decision.ExpiresAt.After(now) {
+			_, _, err := ReconcileDecisionWithCause(ctx, tx, ip, now, model.ChangeExpiry)
+			return err
+		}
+	}
+
+	return nil
 }
