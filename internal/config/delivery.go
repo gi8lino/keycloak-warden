@@ -23,6 +23,7 @@ func (d Delivery) AttemptLimit() int {
 	if d.MaxAttempts != nil {
 		return *d.MaxAttempts
 	}
+
 	return retry.DefaultMaxAttempts
 }
 
@@ -46,8 +47,10 @@ func (d Delivery) Validate() error {
 	if err := destinations.ValidateMaxAttempts(d.MaxAttempts); err != nil {
 		return fmt.Errorf("delivery: %w", err)
 	}
+
 	if err := d.RetryPolicy().Validate(); err != nil {
 		return fmt.Errorf("delivery: %w", err)
 	}
+
 	return nil
 }

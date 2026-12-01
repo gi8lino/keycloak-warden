@@ -27,30 +27,40 @@ func (c *Catalog) Register(name string, definition Definition) error {
 	if definition == nil {
 		return fmt.Errorf("destination %q: missing definition", name)
 	}
+
 	metadata := definition.Metadata()
 	id := metadata.Provider + "." + name
+
 	if _, exists := c.definitions[name]; exists {
 		return fmt.Errorf("duplicate destination name %q", name)
 	}
+
 	if err := validateName(name); err != nil {
 		return fmt.Errorf("target %q: %w", id, err)
 	}
+
 	if metadata.Provider == "" {
 		return fmt.Errorf("target %q: provider must not be empty", id)
 	}
+
 	if metadata.Role != Enforcement && metadata.Role != Notification {
 		return fmt.Errorf("target %q: role must be notification or enforcement", id)
 	}
+
 	if metadata.SendResolved && metadata.Role != Notification {
 		return fmt.Errorf("target %q: send-resolved requires notification role", id)
 	}
+
 	if err := ValidateMaxAttempts(metadata.MaxAttempts); err != nil {
 		return fmt.Errorf("target %q: %w", id, err)
 	}
+
 	if err := definition.Validate(); err != nil {
 		return fmt.Errorf("target %q: %w", id, err)
 	}
+
 	c.definitions[name] = definition
+
 	return nil
 }
 
@@ -67,6 +77,7 @@ func (c *Catalog) NamesFor(role Role) []string {
 			names = append(names, name)
 		}
 	}
+
 	return names
 }
 
@@ -79,6 +90,7 @@ func (c *Catalog) Lookup(name string) (Definition, bool) {
 // Items exposes safe metadata in deterministic name order.
 func (c *Catalog) Items() []model.Destination {
 	items := make([]model.Destination, 0, len(c.definitions))
+
 	for _, name := range c.Names() {
 		metadata := c.definitions[name].Metadata()
 		items = append(items, model.Destination{
@@ -87,25 +99,30 @@ func (c *Catalog) Items() []model.Destination {
 			Role:     string(metadata.Role),
 		})
 	}
+
 	return items
 }
 
 // ValidateReferences checks a unique list of names against the required role.
 func (c *Catalog) ValidateReferences(scope string, names []string, role Role) error {
 	seen := make(map[string]struct{}, len(names))
+
 	for _, name := range names {
 		if _, exists := seen[name]; exists {
 			return fmt.Errorf("%s: duplicate destination %q", scope, name)
 		}
+
 		seen[name] = struct{}{}
 		definition, ok := c.Lookup(name)
 		if !ok {
 			return fmt.Errorf("%s: unknown destination %q", scope, name)
 		}
+
 		if definition.Metadata().Role != role {
 			return fmt.Errorf("%s: destination %q requires role %q", scope, name, role)
 		}
 	}
+
 	return nil
 }
 
@@ -114,14 +131,17 @@ func validateName(name string) error {
 	if name == "" {
 		return errors.New("name must not be empty")
 	}
+
 	if len(name) > 128 {
 		return errors.New("name must not exceed 128 bytes")
 	}
+
 	for _, r := range name {
 		if unicode.IsSpace(r) || unicode.IsControl(r) {
 			return errors.New("name must not contain whitespace or control characters")
 		}
 	}
+
 	return nil
 }
 
@@ -130,5 +150,6 @@ func ValidateMaxAttempts(limit *int) error {
 	if limit != nil && *limit < 1 {
 		return errors.New("max-attempts must be at least 1")
 	}
+
 	return nil
 }

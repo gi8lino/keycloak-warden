@@ -46,12 +46,15 @@ type actionsConfig struct {
 // resolveRules loads built-in defaults and returns only enabled runtime rules.
 func resolveRules(configured map[string]ruleConfig) (detection.Rules, error) {
 	resolved := make(detection.Rules, len(configured))
+
 	for _, name := range slices.Sorted(maps.Keys(configured)) {
 		entry := configured[name]
+
 		rule, enabled, err := entry.resolve(name)
 		if err != nil {
 			return nil, err
 		}
+
 		if enabled {
 			resolved[name] = rule
 		}
@@ -70,6 +73,7 @@ func (c ruleConfig) resolve(name string) (detection.Rule, bool, error) {
 		if err != nil {
 			return detection.Rule{}, false, err
 		}
+
 		if c.Selector != nil || c.Aggregation.GroupBy != nil || c.Aggregation.Distinct != nil {
 			return detection.Rule{}, false, fmt.Errorf("rule %q: built-in selectors, group-by and distinct cannot be overridden; define a custom rule instead", name)
 		}

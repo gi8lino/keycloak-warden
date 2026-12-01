@@ -21,16 +21,20 @@ func (cfg Config) validateRouting(catalog *destinations.Catalog) error {
 	if err := catalog.ValidateReferences("manual.destinations", cfg.Manual.Destinations, destinations.Enforcement); err != nil {
 		return err
 	}
+
 	if err := catalog.ValidateReferences("manual.notify", cfg.Manual.Notify, destinations.Notification); err != nil {
 		return err
 	}
+
 	for _, rule := range cfg.Rules.Ordered() {
 		if rule.Actions.Ban.Duration > 0 && len(rule.Actions.Ban.Destinations) == 0 {
 			return fmt.Errorf("rule %q: ban requires at least one destination", rule.Name)
 		}
+
 		if err := catalog.ValidateReferences("rule "+rule.Name+" ban.destinations", rule.Actions.Ban.Destinations, destinations.Enforcement); err != nil {
 			return err
 		}
+
 		if err := catalog.ValidateReferences("rule "+rule.Name+" notify", rule.Actions.Notify, destinations.Notification); err != nil {
 			return err
 		}
