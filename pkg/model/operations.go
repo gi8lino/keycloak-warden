@@ -4,7 +4,7 @@ import "time"
 
 // DestinationHealth aggregates current delivery states across all decisions for a destination.
 type DestinationHealth struct {
-	// Destination is the provider-qualified name.
+	// Destination is the globally unique configured name.
 	Destination string `json:"destination"`
 	// Pending counts deliveries awaiting their first attempt or explicit retry.
 	Pending int64 `json:"pending"`

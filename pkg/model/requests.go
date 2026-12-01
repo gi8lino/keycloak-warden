@@ -13,7 +13,7 @@ type ManualRouting struct {
 type Destination struct {
 	// Name is the globally unique configured identifier.
 	Name string `json:"name"`
-	// Provider identifies cloudflare or webhook.
+	// Provider identifies the configured provider type.
 	Provider string `json:"provider"`
 	// Role identifies enforcement or notification.
 	Role string `json:"role"`

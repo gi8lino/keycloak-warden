@@ -1,47 +1,10 @@
-package bootstrap
+package webhook
 
 import (
-	"fmt"
-	"maps"
-	"slices"
 	"time"
 
-	"github.com/gi8lino/keycloak-warden/internal/application/notifications"
-	"github.com/gi8lino/keycloak-warden/internal/config"
-	"github.com/gi8lino/keycloak-warden/internal/retry"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
-
-// Notifications resolves named incident destinations separately from enforcement providers.
-func Notifications(cfg config.Destinations) (map[string]notifications.Target, error) {
-	if len(cfg.Cloudflare) != 0 {
-		return nil, fmt.Errorf("notification destinations must be webhooks")
-	}
-	if err := cfg.Validate(); err != nil {
-		return nil, err
-	}
-
-	client, registry := providerDependencies()
-	targets := make(map[string]notifications.Target)
-	limit := effectiveMaxAttempts(cfg.MaxAttempts, retry.DefaultMaxAttempts)
-
-	for _, name := range slices.Sorted(maps.Keys(cfg.Webhook)) {
-		settings := cfg.Webhook[name]
-
-		provider, err := buildWebhook(settings, client, registry, notificationSamples()...)
-		if err != nil {
-			return nil, fmt.Errorf("notification %q: %w", name, err)
-		}
-
-		targets[name] = notifications.Target{
-			Provider:    provider,
-			Identity:    webhookIdentity(provider),
-			MaxAttempts: effectiveMaxAttempts(settings.MaxAttempts, limit),
-		}
-	}
-
-	return targets, nil
-}
 
 // incidentSamples covers user and administrative events with optional ban fields.
 func incidentSamples() []model.Incident {
@@ -148,4 +111,23 @@ func notificationSamples() []model.Notification {
 	})
 
 	return samples
+}
+
+// decisionSamples covers both desired states during template validation.
+func decisionSamples() []model.Decision {
+	return []model.Decision{
+		{
+			ID:        "startup-check",
+			Revision:  1,
+			IP:        "203.0.113.1",
+			State:     model.DecisionBanned,
+			ExpiresAt: time.Unix(0, 0).UTC(),
+		},
+		{
+			ID:       "startup-check",
+			Revision: 2,
+			IP:       "203.0.113.1",
+			State:    model.DecisionUnbanned,
+		},
+	}
 }

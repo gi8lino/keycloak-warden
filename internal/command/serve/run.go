@@ -11,9 +11,9 @@ import (
 	"github.com/containeroo/httpkit/grace"
 
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
-	"github.com/gi8lino/keycloak-warden/internal/application/enforcement"
 	"github.com/gi8lino/keycloak-warden/internal/bootstrap"
 	"github.com/gi8lino/keycloak-warden/internal/config"
+	"github.com/gi8lino/keycloak-warden/internal/destinations"
 	"github.com/gi8lino/keycloak-warden/internal/maintenance"
 	"github.com/gi8lino/keycloak-warden/internal/sqlite"
 )
@@ -104,8 +104,12 @@ func Run(parent context.Context, options Options) (err error) {
 	if err != nil {
 		return err
 	}
-	enforcementNames := options.Config.EnforcementNames()
-	notificationNames := options.Config.NotificationNames()
+	catalog, err := options.Config.Destinations.Catalog()
+	if err != nil {
+		return err
+	}
+	enforcementNames := catalog.NamesFor(destinations.Enforcement)
+	notificationNames := catalog.NamesFor(destinations.Notification)
 	for _, name := range managed {
 		if !slices.Contains(enforcementNames, name) {
 			return fmt.Errorf("enforcement destination %q has outstanding work; reconcile it before removing or changing its role", name)
@@ -117,27 +121,14 @@ func Run(parent context.Context, options Options) (err error) {
 		}
 	}
 
-	var destinations map[string]enforcement.Target
-	var names []string
-	if !options.ObserveOnly {
-		selected, err := options.Config.Destinations.Select(enforcementNames)
-		if err != nil {
-			return err
-		}
-		destinations, names, err = bootstrap.Destinations(selected)
-		if err != nil {
-			return err
-		}
-	}
-
-	selected, err := options.Config.Destinations.Select(notificationNames)
-	if err != nil {
-		return err
-	}
-	notificationTargets, err := bootstrap.Notifications(selected)
+	targets, err := bootstrap.BuildDestinations(catalog, options.Config.Delivery, options.ObserveOnly)
 	if err != nil {
 		return err
 	}
 
-	return execute(ctx, options, store, policy, destinations, names, notificationTargets)
+	if options.ObserveOnly {
+		enforcementNames = nil
+	}
+
+	return execute(ctx, options, store, policy, targets.Enforcement, enforcementNames, targets.Notifications, options.Config.ManualCatalog(catalog, options.ObserveOnly))
 }

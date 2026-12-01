@@ -15,6 +15,7 @@ import (
 	"github.com/gi8lino/keycloak-warden/internal/application/events"
 	"github.com/gi8lino/keycloak-warden/internal/config"
 	"github.com/gi8lino/keycloak-warden/internal/maintenance"
+	"github.com/gi8lino/keycloak-warden/internal/providers/cloudflare"
 	"github.com/gi8lino/keycloak-warden/internal/sqlite"
 )
 
@@ -70,8 +71,8 @@ func TestRun(t *testing.T) {
 		t.Parallel()
 
 		options := testOptions(t)
-		options.Config.Destinations.RetryInitialDelay = 20 * time.Second
-		options.Config.Destinations.RetryMaxDelay = 10 * time.Second
+		options.Config.Delivery.RetryInitialDelay = 20 * time.Second
+		options.Config.Delivery.RetryMaxDelay = 10 * time.Second
 
 		err := Run(t.Context(), options)
 
@@ -126,7 +127,7 @@ func testOptions(t *testing.T) Options {
 		ListenAddress:           "127.0.0.1:0",
 		ManagementListenAddress: "127.0.0.1:0",
 		Config: config.Config{
-			Destinations: config.Destinations{Cloudflare: map[string]config.CloudflareTarget{"edge": {ZoneID: "env:ZONE", APIToken: "env:TOKEN"}}},
+			Destinations: config.Destinations{Cloudflare: map[string]cloudflare.Config{"edge": {ZoneID: "env:ZONE", APIToken: "env:TOKEN"}}},
 			Rules: detection.Rules{"brute-force": {
 				Selector: detection.Selector{
 					Kind:   events.KindUser,

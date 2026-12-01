@@ -1,4 +1,4 @@
-package config
+package webhook
 
 import (
 	"encoding/json"
@@ -10,28 +10,28 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// WebhookResponse configures optional HTTP acceptance and body validation.
+// ResponseConfig configures optional HTTP acceptance and body validation.
 // Without this section, Warden accepts only HTTP 2xx and does not read response bodies.
-type WebhookResponse struct {
+type ResponseConfig struct {
 	// StatusCodes is a comma-separated list of individual HTTP status codes and inclusive ranges.
 	// An empty value retains the default HTTP 2xx acceptance rule.
 	StatusCodes string `yaml:"status-codes"`
 	// Text optionally matches the complete response body or a substring of it.
-	Text *WebhookTextResponse `yaml:"text"`
+	Text *TextResponseConfig `yaml:"text"`
 	// JSON optionally matches a typed JSON value and extracts an error message.
-	JSON *WebhookJSONResponse `yaml:"json"`
+	JSON *JSONResponseConfig `yaml:"json"`
 }
 
-// WebhookTextResponse checks exactly one plain-text condition.
-type WebhookTextResponse struct {
+// TextResponseConfig checks exactly one plain-text condition.
+type TextResponseConfig struct {
 	// Equals matches the complete response, including empty strings.
 	Equals *string `yaml:"equals"`
 	// Contains matches a nonempty substring in the response body.
 	Contains *string `yaml:"contains"`
 }
 
-// WebhookJSONResponse checks one JSON Pointer value and optionally extracts an error.
-type WebhookJSONResponse struct {
+// JSONResponseConfig checks one JSON Pointer value and optionally extracts an error.
+type JSONResponseConfig struct {
 	// Pointer selects the value to compare; an empty pointer selects the document root.
 	Pointer string `yaml:"pointer"`
 	// Equals holds the expected typed YAML value, converted to JSON on initialization.
@@ -43,7 +43,7 @@ type WebhookJSONResponse struct {
 
 // Rule converts YAML configuration into an independent Notifykit response rule.
 // Parsing and validation happen at startup, not for individual deliveries.
-func (cfg WebhookResponse) Rule() (response.Rule, error) {
+func (cfg ResponseConfig) Rule() (response.Rule, error) {
 	codes, err := parseWebhookStatusCodes(cfg.StatusCodes)
 	if err != nil {
 		return response.Rule{}, err
@@ -87,7 +87,7 @@ func parseWebhookStatusCodes(expression string) ([]int, error) {
 }
 
 // toRule translates a plain-text matcher without interpreting its contents.
-func (cfg WebhookTextResponse) toRule() *response.Text {
+func (cfg TextResponseConfig) toRule() *response.Text {
 	return &response.Text{
 		Equals:   cfg.Equals,
 		Contains: cfg.Contains,
@@ -95,7 +95,7 @@ func (cfg WebhookTextResponse) toRule() *response.Text {
 }
 
 // toRule converts the typed YAML expected value to its JSON representation.
-func (cfg WebhookJSONResponse) toRule() (*response.JSON, error) {
+func (cfg JSONResponseConfig) toRule() (*response.JSON, error) {
 	if cfg.Equals.Kind == 0 {
 		return nil, errors.New("json.equals: expected JSON value is required")
 	}

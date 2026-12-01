@@ -17,6 +17,7 @@ import (
 	"github.com/gi8lino/keycloak-warden/internal/maintenance"
 	"github.com/gi8lino/keycloak-warden/internal/metrics"
 	"github.com/gi8lino/keycloak-warden/internal/sqlite"
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
 // execute constructs services and runs HTTP listeners with their background workers.
@@ -28,6 +29,7 @@ func execute(
 	destinations map[string]enforcement.Target,
 	names []string,
 	notificationTargets map[string]notifications.Target,
+	catalog model.DestinationCatalog,
 ) (err error) {
 	logger := options.Logger
 
@@ -36,7 +38,7 @@ func execute(
 		return err
 	}
 
-	banAdmin, err := bans.NewAdminService(store, options.Config.Catalog(policy.ObserveOnly), policy)
+	banAdmin, err := bans.NewAdminService(store, catalog, policy)
 	if err != nil {
 		return err
 	}
@@ -77,7 +79,7 @@ func execute(
 	}, logger)
 	defer maintenanceRunner.Close()
 
-	runner := enforcement.Start(ctx, store, expirer, destinations, options.Config.Destinations.RetryPolicy(), logger)
+	runner := enforcement.Start(ctx, store, expirer, destinations, options.Config.Delivery.RetryPolicy(), logger)
 	defer func() {
 		err = errors.Join(err, runner.Close())
 	}()
@@ -85,7 +87,7 @@ func execute(
 	var notificationDone <-chan struct{}
 	var notificationSnapshot overview.RuntimeSnapshot
 	if len(notificationTargets) > 0 {
-		notifier := notifications.Start(ctx, store, notificationTargets, options.Config.Destinations.RetryPolicy(), logger)
+		notifier := notifications.Start(ctx, store, notificationTargets, options.Config.Delivery.RetryPolicy(), logger)
 		defer notifier.Close()
 
 		notificationDone = notifier.Done()

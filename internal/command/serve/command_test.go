@@ -500,9 +500,10 @@ func TestRetryDelayConfiguration(t *testing.T) {
 	t.Run("uses shared YAML overrides", func(t *testing.T) {
 		t.Parallel()
 
-		cfg := observeOnlyConfig + `destinations:
+		cfg := observeOnlyConfig + `delivery:
   retry-initial-delay: 2s
   retry-max-delay: 30s
+destinations:
   webhook:
     ops:
       role: enforcement
@@ -520,7 +521,7 @@ func TestRetryDelayConfiguration(t *testing.T) {
 	t.Run("rejects inverted delays before starting listeners", func(t *testing.T) {
 		t.Parallel()
 
-		cfg := observeOnlyConfig + `destinations:
+		cfg := observeOnlyConfig + `delivery:
   retry-initial-delay: 20s
   retry-max-delay: 10s
 `
@@ -532,7 +533,7 @@ func TestRetryDelayConfiguration(t *testing.T) {
 	t.Run("rejects submillisecond delays", func(t *testing.T) {
 		t.Parallel()
 
-		cfg := observeOnlyConfig + `destinations:
+		cfg := observeOnlyConfig + `delivery:
   retry-initial-delay: 500us
 `
 		_, err := runServeCommand(t, cfg, "--observe-only")

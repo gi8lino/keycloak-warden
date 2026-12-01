@@ -5,15 +5,17 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/gi8lino/keycloak-warden/internal/providers/webhook"
 )
 
 // loadResponseRule loads a response rule through Warden's strict YAML configuration.
-func loadResponseRule(t *testing.T, body string) (WebhookResponse, error) {
+func loadResponseRule(t *testing.T, body string) (webhook.ResponseConfig, error) {
 	t.Helper()
 
 	cfg, err := Load(writeConfig(t, "rules:\n  brute-force:\n    selector:\n      kind: user\n      events: [LOGIN_ERROR]\n    aggregation:\n      group-by: ip\n      threshold: 2\n      window: 1m\n    actions:\n      ban:\n        duration: 15m\n        destinations: [ops]\ndestinations:\n  webhook:\n    ops:\n      role: enforcement\n      url: https://example.org\n      response:\n"+body))
 	if err != nil {
-		return WebhookResponse{}, err
+		return webhook.ResponseConfig{}, err
 	}
 
 	target := cfg.Destinations.Webhook["ops"]

@@ -10,6 +10,8 @@ import (
 
 	"github.com/gi8lino/keycloak-warden/internal/application/detection"
 	"github.com/gi8lino/keycloak-warden/internal/application/events"
+	"github.com/gi8lino/keycloak-warden/internal/providers/cloudflare"
+	"github.com/gi8lino/keycloak-warden/internal/providers/webhook"
 )
 
 func TestConfigValidate(t *testing.T) {
@@ -34,7 +36,7 @@ func TestConfigValidate(t *testing.T) {
 				},
 			}},
 			Destinations: Destinations{
-				Webhook: map[string]WebhookTarget{"ops": {URL: "https://example.org", Role: "enforcement"}},
+				Webhook: map[string]webhook.Config{"ops": {URL: "https://example.org", Role: "enforcement"}},
 			},
 		}
 		require.NoError(t, cfg.Validate())
@@ -79,7 +81,7 @@ func TestConfigValidate(t *testing.T) {
 				},
 			}},
 			Destinations: Destinations{
-				Webhook: map[string]WebhookTarget{
+				Webhook: map[string]webhook.Config{
 					"ops": {URL: "https://example.org", Headers: map[string]string{"Content-Type": "text/plain"}},
 				},
 			},
@@ -112,25 +114,23 @@ func TestTargetsValidate(t *testing.T) {
 	t.Run("accepts an empty destination configuration", func(t *testing.T) {
 		t.Parallel()
 
-		require.NoError(t, (Destinations{}).Validate())
+		require.NoError(t, validateCatalog(Destinations{}))
 	})
 
 	t.Run("rejects an invalid attempt limit without destinations", func(t *testing.T) {
 		t.Parallel()
 
 		limit := 0
-		targets := Destinations{
-			MaxAttempts: &limit,
-		}
+		delivery := Delivery{MaxAttempts: &limit}
 
-		require.ErrorContains(t, targets.Validate(), "max-attempts")
+		require.ErrorContains(t, delivery.Validate(), "max-attempts")
 	})
 
 	t.Run("allows arbitrary valid HTTP headers except Content-Type", func(t *testing.T) {
 		t.Parallel()
 
 		targets := Destinations{
-			Webhook: map[string]WebhookTarget{
+			Webhook: map[string]webhook.Config{
 				"ops": {URL: "env:WEBHOOK_URL", Headers: map[string]string{
 					"Authorization":       "env:WEBHOOK_AUTH",
 					"Host":                "example.org",
@@ -141,19 +141,19 @@ func TestTargetsValidate(t *testing.T) {
 				}},
 			},
 		}
-		require.NoError(t, targets.Validate())
+		require.NoError(t, validateCatalog(targets))
 	})
 
 	rejectHeaderName := func(t *testing.T, name string) {
 		t.Helper()
 
 		targets := Destinations{
-			Webhook: map[string]WebhookTarget{
+			Webhook: map[string]webhook.Config{
 				"ops": {URL: "https://example.org", Headers: map[string]string{name: "value"}},
 			},
 		}
 
-		require.ErrorContains(t, targets.Validate(), "headers")
+		require.ErrorContains(t, validateCatalog(targets), "headers")
 	}
 
 	t.Run("rejects empty header name", func(t *testing.T) {
@@ -208,34 +208,34 @@ func TestTargetsValidate(t *testing.T) {
 		t.Parallel()
 
 		targets := Destinations{
-			Webhook: map[string]WebhookTarget{
+			Webhook: map[string]webhook.Config{
 				"ops": {URL: "https://example.org", Headers: map[string]string{"cOnTeNt-TyPe": "text/plain"}},
 			},
 		}
 
-		require.ErrorContains(t, targets.Validate(), "Content-Type is reserved")
+		require.ErrorContains(t, validateCatalog(targets), "Content-Type is reserved")
 	})
 
 	t.Run("rejects duplicate header names case-insensitively", func(t *testing.T) {
 		t.Parallel()
 
 		targets := Destinations{
-			Webhook: map[string]WebhookTarget{
+			Webhook: map[string]webhook.Config{
 				"ops": {URL: "https://example.org", Headers: map[string]string{"x-api-key": "a", "X-API-Key": "b"}},
 			},
 		}
 
-		require.ErrorContains(t, targets.Validate(), "duplicate header name")
+		require.ErrorContains(t, validateCatalog(targets), "duplicate header name")
 	})
 
 	rejectWebhookName := func(t *testing.T, name string) {
 		t.Helper()
 
 		targets := Destinations{
-			Webhook: map[string]WebhookTarget{name: {URL: "https://example.org"}},
+			Webhook: map[string]webhook.Config{name: {URL: "https://example.org"}},
 		}
 
-		require.ErrorContains(t, targets.Validate(), "name")
+		require.ErrorContains(t, validateCatalog(targets), "name")
 	}
 
 	t.Run("rejects empty webhook target name", func(t *testing.T) {
@@ -265,89 +265,95 @@ func TestTargetsValidate(t *testing.T) {
 	t.Run("rejects invalid Cloudflare target name", func(t *testing.T) {
 		t.Parallel()
 
-		targets := Destinations{Cloudflare: map[string]CloudflareTarget{
+		targets := Destinations{Cloudflare: map[string]cloudflare.Config{
 			"bad name": {ZoneID: strings.Repeat("a", 32), APIToken: "token"},
 		}}
 
-		require.ErrorContains(t, targets.Validate(), "name")
+		require.ErrorContains(t, validateCatalog(targets), "name")
 	})
 
 	t.Run("accepts slashes in webhook target names", func(t *testing.T) {
 		t.Parallel()
 
 		targets := Destinations{
-			Webhook: map[string]WebhookTarget{"ops/alerts": {URL: "https://example.org"}},
+			Webhook: map[string]webhook.Config{"ops/alerts": {URL: "https://example.org"}},
 		}
-		require.NoError(t, targets.Validate())
+		require.NoError(t, validateCatalog(targets))
 	})
 
 	t.Run("accepts slashes in Cloudflare target names", func(t *testing.T) {
 		t.Parallel()
 
-		targets := Destinations{Cloudflare: map[string]CloudflareTarget{
+		targets := Destinations{Cloudflare: map[string]cloudflare.Config{
 			"primary/zone": {ZoneID: strings.Repeat("a", 32), APIToken: "token"},
 		}}
-		require.NoError(t, targets.Validate())
+		require.NoError(t, validateCatalog(targets))
 	})
 
 	t.Run("rejects empty webhook URL", func(t *testing.T) {
 		t.Parallel()
 
 		targets := Destinations{
-			Webhook: map[string]WebhookTarget{"ops": {}},
+			Webhook: map[string]webhook.Config{"ops": {}},
 		}
 
-		assert.ErrorContains(t, targets.Validate(), "url")
+		assert.ErrorContains(t, validateCatalog(targets), "url")
 	})
 
 	t.Run("rejects empty header reference", func(t *testing.T) {
 		t.Parallel()
 
 		targets := Destinations{
-			Webhook: map[string]WebhookTarget{
+			Webhook: map[string]webhook.Config{
 				"ops": {URL: "https://example.org", Headers: map[string]string{"X-Key": " "}},
 			},
 		}
 
-		assert.ErrorContains(t, targets.Validate(), "headers")
+		assert.ErrorContains(t, validateCatalog(targets), "headers")
 	})
 
 	t.Run("rejects empty Cloudflare zone", func(t *testing.T) {
 		t.Parallel()
 
-		targets := Destinations{Cloudflare: map[string]CloudflareTarget{"edge": {APIToken: "token"}}}
+		targets := Destinations{Cloudflare: map[string]cloudflare.Config{"edge": {APIToken: "token"}}}
 
-		assert.ErrorContains(t, targets.Validate(), "zone-id")
+		assert.ErrorContains(t, validateCatalog(targets), "zone-id")
 	})
 
 	t.Run("rejects empty Cloudflare token", func(t *testing.T) {
 		t.Parallel()
 
-		targets := Destinations{Cloudflare: map[string]CloudflareTarget{"edge": {ZoneID: strings.Repeat("a", 32)}}}
+		targets := Destinations{Cloudflare: map[string]cloudflare.Config{"edge": {ZoneID: strings.Repeat("a", 32)}}}
 
-		assert.ErrorContains(t, targets.Validate(), "api-token")
+		assert.ErrorContains(t, validateCatalog(targets), "api-token")
 	})
 
 	t.Run("returns deterministic first target error", func(t *testing.T) {
 		t.Parallel()
 
 		targets := Destinations{
-			Webhook:    map[string]WebhookTarget{"zeta": {}, "alpha": {}},
-			Cloudflare: map[string]CloudflareTarget{"aaa": {}},
+			Webhook:    map[string]webhook.Config{"zeta": {}, "alpha": {}},
+			Cloudflare: map[string]cloudflare.Config{"aaa": {}},
 		}
 
-		require.ErrorContains(t, targets.Validate(), `target "webhook.alpha": url:`)
+		require.ErrorContains(t, validateCatalog(targets), `target "webhook.alpha": url:`)
 	})
 
 	t.Run("returns deterministic first header error", func(t *testing.T) {
 		t.Parallel()
 
 		targets := Destinations{
-			Webhook: map[string]WebhookTarget{
+			Webhook: map[string]webhook.Config{
 				"ops": {URL: "https://example.org", Headers: map[string]string{"Z-Bad": "", "A-Bad": ""}},
 			},
 		}
 
-		require.ErrorContains(t, targets.Validate(), `headers A-Bad:`)
+		require.ErrorContains(t, validateCatalog(targets), `headers A-Bad:`)
 	})
+}
+
+// validateCatalog returns the structural validation result of typed destination definitions.
+func validateCatalog(cfg Destinations) error {
+	_, err := cfg.Catalog()
+	return err
 }

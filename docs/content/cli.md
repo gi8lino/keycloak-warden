@@ -25,7 +25,7 @@ warden serve --config=warden.yaml --database=/data/warden.db
 
 Use `warden serve --observe-only` (or `WARDEN__OBSERVE_ONLY=true`) to record hypothetical bans without invoking enforcement providers. Configured incident notifications remain active. This mode defaults to off. See [Configuration](/configuration/) for startup safety requirements.
 
-Configure `retry-initial-delay: 10s` and `retry-max-delay: 5m` under `destinations` in YAML (defaults shown). See [Configuration](configuration.md) for validation and restart behavior.
+Configure `retry-initial-delay: 10s` and `retry-max-delay: 5m` under `delivery` in YAML (defaults shown). See [Configuration](configuration.md) for validation and restart behavior.
 
 A shared Snitch secret is required; set `WARDEN__SNITCH_SECRET` securely or pass `--snitch-secret`.
 

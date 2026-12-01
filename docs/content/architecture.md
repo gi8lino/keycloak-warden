@@ -37,18 +37,18 @@ At startup, [built-in rules](builtin-rules.md) are resolved from embedded YAML d
 
 Ingestion selects matching rules, deduplicates the observation, counts each rule's aggregation key within its receive-time window and records named threshold hits. Ban rules request an IP block through `bans`; overlapping rules reconcile the longest qualifying duration for each selected destination. Observation, incident, notification admission and decision writes commit together. Incidents reference an existing effective decision even if it did not change.
 
-| Package                     | Responsibility                                                              |
-| --------------------------- | --------------------------------------------------------------------------- |
-| `application/events`        | Validate and canonicalize typed event envelopes                             |
-| `application/detection`     | Rule matching, aggregation criteria and threshold crossings                 |
-| `application/ingestion`     | Atomic observation, rule evaluation, ban and incident coordination          |
-| `application/bans`          | Source admission and effective desired state                                |
-| `sqlite`                    | Transactional observation counts, incident storage and decision persistence |
-| `application/enforcement`   | Desired-state delivery and retry lifecycle                                  |
-| `application/notifications` | Incident delivery, independent retry policy and worker lifecycle            |
-| `application/overview`      | Read-only administrative projections                                        |
-| `bootstrap`                 | Resolve destinations and validate startup admission                         |
-| `command/serve`             | Compose services and own database, worker and listener lifecycles           |
+| Package                     | Responsibility                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------- |
+| `application/events`        | Validate and canonicalize typed event envelopes                                       |
+| `application/detection`     | Rule matching, aggregation criteria and threshold crossings                           |
+| `application/ingestion`     | Atomic observation, rule evaluation, ban and incident coordination                    |
+| `application/bans`          | Source admission and effective desired state                                          |
+| `sqlite`                    | Transactional observation counts, incident storage and decision persistence           |
+| `application/enforcement`   | Desired-state delivery and retry lifecycle                                            |
+| `application/notifications` | Incident delivery, independent retry policy and worker lifecycle                      |
+| `application/overview`      | Read-only administrative projections                                                  |
+| `bootstrap`                 | Construct typed providers from the destination catalog and validate startup admission |
+| `command/serve`             | Compose services and own database, worker and listener lifecycles                     |
 
 Incident records are independent of ban revisions and are available through the administrative API. Notification jobs are inserted atomically with incidents and carry immutable snapshots. The enforcement queue handles ban and release reconciliation only. A separate worker handles notification jobs; it never calls ban providers.
 
@@ -96,7 +96,7 @@ flowchart TD
 
 ## Delivery retry backoff
 
-The `enforcement` package calculates the capped exponential retry delay (default 10 seconds up to 5 minutes, configurable under `destinations` with `retry-initial-delay` and `retry-max-delay`) using the destination's last persisted delay. SQLite only loads the previous delay and atomically stores the calculated pause and retry deadline along with the attempt result.
+The `enforcement` package calculates the capped exponential retry delay (default 10 seconds up to 5 minutes, configurable under `delivery` with `retry-initial-delay` and `retry-max-delay`) using the destination's last persisted delay. SQLite only loads the previous delay and atomically stores the calculated pause and retry deadline along with the attempt result.
 
 ## Expiry and release workflows
 
@@ -112,4 +112,8 @@ Warden appends an immutable revision snapshot whenever the effective desired dec
 
 The authenticated `/decisions/history` query reads this journal. `/deliveries` instead reads the current revision from existing delivery tables, including release attempts.
 
-Both delivery workflows use the shared destination catalog and retry defaults and use `internal/retry` for capped exponential backoff. The generic webhook provider renders typed payloads and delegates single-attempt HTTP delivery to Notifykit's `SendBody` API. Warden supplies the HTTP client, request and response limits, URL policy and destination identity; its own workers remain responsible for persistent retries. The provider is unaware of ban or incident semantics. Manual ban and release notifications share the occurrence queue with incidents and commit atomically with the action. Notification history and explicit retries are independently persisted; operator retries never reset lifetime attempt numbering.
+Both delivery workflows use the shared destination catalog and `delivery` retry defaults and use `internal/retry` for capped exponential backoff. The generic webhook provider renders typed payloads and delegates single-attempt HTTP delivery to Notifykit's `SendBody` API. Warden supplies the HTTP client, request and response limits, URL policy and destination identity; its own workers remain responsible for persistent retries. The provider is unaware of ban or incident semantics. Manual ban and release notifications share the occurrence queue with incidents and commit atomically with the action. Notification history and explicit retries are independently persisted; operator retries never reset lifetime attempt numbering.
+
+## Provider boundaries
+
+Strict YAML decoding loads named `cloudflare` and `webhook` definitions into their provider-specific Go configuration types. The config package converts these typed groups into one validated `internal/destinations` catalog. The catalog validates unique names, role references and attempt limits without resolving credentials; its metadata also supplies administrative destination discovery. Providers own their configuration validation, credential resolution, payload construction and identity calculation. Bootstrap constructs each definition through the small `destinations.Definition` interface, checks exclusive external resource ownership and binds the existing enforcement or notification provider interface. Observe-only mode skips enforcement construction but still validates its configuration. Persisted destination names and identity fingerprints remain unchanged. Adding a provider requires its implementation and an explicit typed group binding, not a new worker, database schema or API contract.

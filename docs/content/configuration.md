@@ -22,10 +22,11 @@ rules:
     actions:
       notify: [slack-bot]
 
-destinations:
+delivery:
   max-attempts: 3
   retry-initial-delay: 10s
   retry-max-delay: 5m
+destinations:
   cloudflare:
     edge:
       zone-id: env:CLOUDFLARE_ZONE_ID
@@ -45,7 +46,7 @@ destinations:
           error-pointer: /error
 ```
 
-Destination names are globally unique, case-sensitive, at most 128 bytes and cannot contain whitespace or control characters. References use the exact configured name, such as `edge`, without a provider prefix. Cloudflare supports enforcement only. A webhook defaults to `role: notification`; set `role: enforcement` for a webhook receiving desired ban decisions. A name cannot serve both roles. Use distinct names and appropriate templates for distinct roles.
+The top-level `delivery` section holds shared retry settings; `destinations` contains only typed provider groups. Destination names are globally unique, case-sensitive, at most 128 bytes and cannot contain whitespace or control characters. References use the exact configured name, such as `edge`, without a provider prefix. Cloudflare supports enforcement only. A webhook defaults to `role: notification`; set `role: enforcement` for a webhook receiving desired ban decisions. A name cannot serve both roles. Use distinct names and appropriate templates for distinct roles.
 
 Every automatic ban selects its own duration and destinations. Only IP-grouped rules may ban. Omitted `ban` means monitoring only, including for all built-ins. Positive ban durations require explicit destinations. Manual bans use `manual.destinations` unless the operator selects destinations explicitly. Without defaults, operators must select at least one enforcement destination. Manual release uses all active persisted destinations unless explicitly scoped; it never uses manual ban defaults. `manual.notify` supplies defaults for both operations; explicit empty notification lists suppress notifications.
 
@@ -67,11 +68,12 @@ All configured destinations are constructed at startup (enforcement credentials 
 
 ### Templated webhook bodies
 
-Each enforcement destination gets **3 total attempts per decision revision** by default, including the first delivery. Set `destinations.max-attempts` to change the shared limit, or set `max-attempts` on an individual webhook or Cloudflare destination. Limits must be positive integers. For example:
+Each enforcement destination gets **3 total attempts per decision revision** by default, including the first delivery. Set `delivery.max-attempts` to change the shared limit, or set `max-attempts` on an individual webhook or Cloudflare destination. Limits must be positive integers. For example:
 
 ```yaml
-destinations:
+delivery:
   max-attempts: 4
+destinations:
   webhook:
     firewall:
       role: enforcement
@@ -179,7 +181,7 @@ Flags can also be configured through `WARDEN__<FLAG_NAME>` environment variables
 
 Listener addresses are parsed as TCP addresses, including when an explicit administrative URL is supplied. Blank addresses and the ambiguous wildcard `:0` are rejected; use an explicit IP such as `127.0.0.1:0` or `[::]:0` for an automatically allocated port.
 
-The shared `destinations` section accepts `retry-initial-delay` (default `10s`) and `retry-max-delay` (default `5m`) in YAML. Omitted or zero values use the defaults. Effective delays must be positive whole milliseconds, with maximum at least initial. Equal values give a constant pause. Enforcement backs off per destination; notification retries retain their own persisted state. Changing settings requires a restart and affects future calculated delays, not already persisted deadlines. The shared `max-attempts` default is 3; individual destinations can override it.
+The shared `delivery` section accepts `retry-initial-delay` (default `10s`) and `retry-max-delay` (default `5m`) in YAML. Omitted or zero values use the defaults. Effective delays must be positive whole milliseconds, with maximum at least initial. Equal values give a constant pause. Enforcement backs off per destination; notification retries retain their own persisted state. Changing settings requires a restart and affects future calculated delays, not already persisted deadlines. The shared `max-attempts` default is 3; individual destinations can override it.
 
 The two maintenance intervals must be between `5m` and `8760h`. Intervals determine how frequently maintenance runs, **not** how long records are retained. `--incident-retention` (`WARDEN__INCIDENT_RETENTION`) accepts `24h` through `8760h` and defaults to `720h` (30 days). It controls incident history and completed or exhausted notification deliveries, measured from incident recording or delivery completion respectively. Pending notification deliveries are preserved. Counting observations retain at least 24 hours or the longest detection window, whichever is longer. Remove any old `incident-retention` YAML key; it is no longer supported. Lowering the retention can permanently delete history during startup pruning or subsequent maintenance.
 

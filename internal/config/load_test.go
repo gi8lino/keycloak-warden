@@ -269,12 +269,21 @@ destinations:
 func TestAttemptLimits(t *testing.T) {
 	t.Parallel()
 
+	t.Run("rejects shared retry settings under destinations", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := Load(writeConfig(t, "destinations:\n  max-attempts: 3\n"))
+
+		require.ErrorContains(t, err, "invalid Warden YAML")
+	})
+
 	t.Run("inherits and overrides the YAML budget by named destination", func(t *testing.T) {
 		t.Parallel()
 
 		cfg, err := Load(writeConfig(t, `
-destinations:
+delivery:
   max-attempts: 4
+destinations:
   webhook:
     receiver:
       url: https://example.org
@@ -288,9 +297,10 @@ destinations:
       max-attempts: 1
 `))
 		require.NoError(t, err)
-		require.NoError(t, cfg.Destinations.Validate())
-		require.NotNil(t, cfg.Destinations.MaxAttempts)
-		assert.Equal(t, 4, *cfg.Destinations.MaxAttempts)
+		require.NoError(t, validateCatalog(cfg.Destinations))
+		require.NoError(t, cfg.Delivery.Validate())
+		require.NotNil(t, cfg.Delivery.MaxAttempts)
+		assert.Equal(t, 4, *cfg.Delivery.MaxAttempts)
 		assert.Nil(t, cfg.Destinations.Webhook["receiver"].MaxAttempts)
 		require.NotNil(t, cfg.Destinations.Webhook["slack"].MaxAttempts)
 		assert.Equal(t, 2, *cfg.Destinations.Webhook["slack"].MaxAttempts)
@@ -301,9 +311,9 @@ destinations:
 	t.Run("rejects an explicit zero", func(t *testing.T) {
 		t.Parallel()
 
-		cfg, err := Load(writeConfig(t, "destinations:\n  max-attempts: 0\n  webhook:\n    receiver:\n      url: https://example.org\n"))
+		cfg, err := Load(writeConfig(t, "delivery:\n  max-attempts: 0\ndestinations:\n  webhook:\n    receiver:\n      url: https://example.org\n"))
 		require.NoError(t, err)
-		require.ErrorContains(t, cfg.Destinations.Validate(), "max-attempts")
+		require.ErrorContains(t, cfg.Delivery.Validate(), "max-attempts")
 	})
 }
 

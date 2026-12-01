@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/gi8lino/keycloak-warden/internal/application/notifications"
 	"github.com/gi8lino/keycloak-warden/internal/config"
 	"github.com/gi8lino/keycloak-warden/internal/providers/webhook"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
@@ -18,19 +19,21 @@ func TestNotifications(t *testing.T) {
 	t.Run("shares webhook settings and routing identity with enforcement", func(t *testing.T) {
 		t.Parallel()
 
-		settings := config.WebhookTarget{
+		settings := webhook.Config{
 			URL:          "https://example.org/hook",
 			Headers:      map[string]string{"X-Source": "warden"},
 			BodyTemplate: `literal:{"id": {{ .Payload.ID | json }}, "channel": {{ .Vars.channel | json }}}`,
 			TemplateVars: map[string]string{"channel": "example"},
 		}
-		notificationTargets, err := Notifications(config.Destinations{
-			Webhook: map[string]config.WebhookTarget{"ops": settings},
+		notificationTargets, err := buildNotifications(config.Destinations{
+			Webhook: map[string]webhook.Config{"ops": settings},
 		})
 		require.NoError(t, err)
 
-		enforcementTargets, _, err := Destinations(config.Destinations{
-			Webhook: map[string]config.WebhookTarget{"ops": settings},
+		settings.Role = "enforcement"
+
+		enforcementTargets, _, err := buildEnforcement(config.Destinations{
+			Webhook: map[string]webhook.Config{"ops": settings},
 		})
 		require.NoError(t, err)
 
@@ -45,8 +48,8 @@ func TestNotifications(t *testing.T) {
 	t.Run("rejects a decision-only template for an incident", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Notifications(config.Destinations{
-			Webhook: map[string]config.WebhookTarget{
+		_, err := buildNotifications(config.Destinations{
+			Webhook: map[string]webhook.Config{
 				"ops": {
 					URL:          "https://example.org/hook",
 					BodyTemplate: `literal:{"state": {{ .Payload.State | json }}}`,
@@ -102,9 +105,10 @@ func TestDeploymentTemplates(t *testing.T) {
 func assertBanTemplate(t *testing.T, name string, vars map[string]string) {
 	t.Helper()
 
-	_, _, err := Destinations(config.Destinations{
-		Webhook: map[string]config.WebhookTarget{
+	_, _, err := buildEnforcement(config.Destinations{
+		Webhook: map[string]webhook.Config{
 			"example": {
+				Role:         "enforcement",
 				URL:          "https://example.org/hook",
 				BodyTemplate: "file:" + filepath.Join("..", "..", "deploy", "kubernetes", "templates", name),
 				TemplateVars: vars,
@@ -118,8 +122,8 @@ func assertBanTemplate(t *testing.T, name string, vars map[string]string) {
 func assertIncidentTemplate(t *testing.T, name string, vars map[string]string) {
 	t.Helper()
 
-	_, err := Notifications(config.Destinations{
-		Webhook: map[string]config.WebhookTarget{
+	_, err := buildNotifications(config.Destinations{
+		Webhook: map[string]webhook.Config{
 			"example": {
 				URL:          "https://example.org/hook",
 				BodyTemplate: "file:" + filepath.Join("..", "..", "deploy", "kubernetes", "templates", name),
@@ -128,4 +132,14 @@ func assertIncidentTemplate(t *testing.T, name string, vars map[string]string) {
 		},
 	})
 	require.NoError(t, err)
+}
+
+// buildNotifications constructs configured notification definitions for tests.
+func buildNotifications(cfg config.Destinations) (map[string]notifications.Target, error) {
+	catalog, err := cfg.Catalog()
+	if err != nil {
+		return nil, err
+	}
+	targets, err := BuildDestinations(catalog, config.Delivery{}, false)
+	return targets.Notifications, err
 }

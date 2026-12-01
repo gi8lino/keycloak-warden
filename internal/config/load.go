@@ -14,7 +14,9 @@ type fileConfig struct {
 	ProtectedIPs []string `yaml:"protected-ips"`
 	// Rules contains custom definitions and built-in overrides.
 	Rules map[string]ruleConfig `yaml:"rules"`
-	// Destinations holds the shared catalog.
+	// Delivery contains shared delivery policy.
+	Delivery Delivery `yaml:"delivery"`
+	// Destinations holds the typed provider definitions.
 	Destinations Destinations `yaml:"destinations"`
 	// Manual contains defaults for operator actions.
 	Manual Manual `yaml:"manual"`
@@ -50,6 +52,7 @@ func Load(path string) (Config, error) {
 	return Config{
 		ProtectedIPs: raw.ProtectedIPs,
 		Rules:        rules,
+		Delivery:     raw.Delivery,
 		Destinations: raw.Destinations,
 		Manual:       raw.Manual,
 	}, nil
