@@ -1,0 +1,34 @@
+---
+site_name: Keycloak Warden
+site_url: https://gi8lino.github.io/keycloak-warden/
+source_dir: docs/content
+output_dir: docs/site
+language: en
+navigation_style: sidebar
+navigation_density: compact
+sidebar_width: 300
+footer: Keycloak Warden · Documentation built with Kumbuka
+
+assets_dir: assets
+logo: assets/warden.svg
+favicon: assets/favicon.png
+
+nav:
+  - Getting Started: getting-started.md
+  - Configuration: configuration.md
+  - Builtin Rules: builtin-rules.md
+  - Detection Rules: detection-rules.md
+  - Deployment: deployment.md
+  - CLI: cli.md
+  - Operations: operations.md
+  - Architecture: architecture.md
+  - Ban Lifecycle: ban-lifecycle.md
+  - API: api.md
+  - Web UI: webui.md
+
+external_links:
+  - label: Repository
+    url: https://github.com/gi8lino/keycloak-warden
+    icon: github-simple
+    description: GitHub
+    hover_text: "{{label}} | {{description}}"
