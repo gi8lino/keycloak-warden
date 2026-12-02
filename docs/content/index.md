@@ -4,6 +4,21 @@
 
 Warden receives authenticated security events from [Keycloak Snitch](https://github.com/gi8lino/keycloak-snitch), evaluates named detection rules, records security incidents, and keeps the desired ban state synchronized with Cloudflare and/or HTTP webhook destinations.
 
+## What is an incident?
+
+An **incident** is a record that a detection rule reached its threshold—for example, five failed logins from one IP address within a minute. It signals activity worth investigating, not necessarily a confirmed attack. Depending on the rule, Warden may only record it, send a notification, request a ban, or do both. An incident does not prove that an IP was successfully blocked.
+
+| Term | Meaning |
+| --- | --- |
+| **Event** | An individual action reported by Keycloak through Snitch, such as a failed login or an administrator creating a user. |
+| **Incident** | A recorded rule threshold crossing. Rules with a threshold of one record each matching event. |
+| **Ban decision** | Warden's desired blocking state for an IP address at selected enforcement destinations. It can result from a rule or a manual action. |
+| **Delivery** | The work of sending a ban-state update or a notification to one destination. Delivery has its own status and may require several attempts. |
+
+Notifications and enforcement are independent: a notification can arrive even when no ban was requested or a blocking update has failed. Repeated events above a rule's threshold may extend a ban without creating another incident.
+
+See [Detection rules](detection-rules.md) for thresholds and actions.
+
 ```mermaid
 flowchart LR
     A[Keycloak] --> B[Snitch]
