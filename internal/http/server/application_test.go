@@ -606,6 +606,26 @@ func TestIncidentsRoute(t *testing.T) {
 	assert.Equal(t, events.KindAdmin, page.Items[0].EventKind)
 	assert.Empty(t, page.Items[0].EventType)
 	assert.Equal(t, "master", page.Items[0].ActorRealmID)
+
+	t.Run("accepts rule filters longer than 64 bytes", func(t *testing.T) {
+		t.Parallel()
+
+		response := adminRequest(application, http.MethodGet, "/incidents?rule="+strings.Repeat("x", 65), "admin-token", "")
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+
+		var page model.IncidentPage
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &page))
+		assert.NotNil(t, page.Items)
+		assert.Empty(t, page.Items)
+	})
+
+	t.Run("rejects unsupported event categories", func(t *testing.T) {
+		t.Parallel()
+
+		response := adminRequest(application, http.MethodGet, "/incidents?kind=unknown", "admin-token", "")
+
+		assert.Equal(t, http.StatusBadRequest, response.Code)
+	})
 }
 
 // testMaintenance responds to maintenance API requests without a database.
@@ -926,6 +946,7 @@ func newTestServer(config server.Config) appkithttpserver.Handlers {
 	return server.New(config)
 }
 
+// Destinations supplies the destination catalog used by administrative handler tests.
 func (noOpBanAdministration) Destinations() model.DestinationCatalog {
 	return model.DestinationCatalog{}
 }
