@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"net/url"
 
+	httpkitresponse "github.com/containeroo/httpkit/response"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
@@ -213,14 +214,14 @@ func (p Provider) call(ctx context.Context, method, endpoint string, body any) (
 	}
 
 	if err := json.Unmarshal(data, &out); err != nil {
-		if !isSuccessfulStatus(resp.StatusCode) {
+		if !httpkitresponse.IsSuccessfulStatus(resp.StatusCode) {
 			return out, out.rejection(resp.StatusCode)
 		}
 
 		return out, fmt.Errorf("decode Cloudflare response: %w", err)
 	}
 
-	if !isSuccessfulStatus(resp.StatusCode) || !out.Success {
+	if !httpkitresponse.IsSuccessfulStatus(resp.StatusCode) || !out.Success {
 		return out, out.rejection(resp.StatusCode)
 	}
 
@@ -236,9 +237,4 @@ func (r response) rejection(status int) error {
 	}
 
 	return fmt.Errorf("Cloudflare HTTP %d", status) // nolint:staticcheck
-}
-
-// isSuccessfulStatus reports whether the HTTP status is in the 2xx range.
-func isSuccessfulStatus(status int) bool {
-	return status >= http.StatusOK && status < http.StatusMultipleChoices
 }

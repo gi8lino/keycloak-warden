@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	httpkitresponse "github.com/containeroo/httpkit/response"
 )
 
 // do performs an authenticated administrative request with bounded JSON response decoding.
@@ -76,7 +78,7 @@ func (c *Client) doWithTimeout(
 	}
 	defer res.Body.Close() // nolint:errcheck
 
-	if res.StatusCode < http.StatusOK || res.StatusCode >= http.StatusMultipleChoices {
+	if !httpkitresponse.IsSuccessfulStatus(res.StatusCode) {
 		message, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
 		var problem struct {
 			// Error contains the safe error message returned by the API.
