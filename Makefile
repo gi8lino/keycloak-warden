@@ -109,7 +109,7 @@ MIGRATION_HELPER := scripts/db/baseline.py
 
 ## Site Configuration
 
-SITE_CONFIG ?= docs/site.toml
+SITE_CONFIG ?= docs/site.yaml
 SITE_PORT = $(call dev-port,site)
 SITE_URL = http://127.0.0.1:$(SITE_PORT)/
 BUILD_ARGS ?=
