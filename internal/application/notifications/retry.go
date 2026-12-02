@@ -59,3 +59,11 @@ func validActor(actor string) bool {
 		len(actor) <= 512 && // Limit the actor to 512 bytes.
 		!strings.ContainsAny(actor, "\x00\r\n\t") // Reject NUL, CR, LF and tab characters.
 }
+
+// CanRetry requires an exhausted occurrence and an unchanged, still-configured destination.
+// Storage must evaluate this policy inside the transaction that requeues the occurrence.
+func CanRetry(state, originalIdentity, configuredIdentity string) bool {
+	return state == Exhausted &&
+		originalIdentity != "" &&
+		originalIdentity == configuredIdentity
+}

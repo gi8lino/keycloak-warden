@@ -21,7 +21,9 @@ const (
 	DefaultMaintenanceTimeout = 35 * time.Second
 )
 
-// ValidateMaxResponseBytes requires a positive limit with room for a one-byte overflow sentinel.
+// ValidateMaxResponseBytes validates the response size limit (default: 1 MiB).
+// The limit must be positive and leave room for one extra byte to detect
+// oversized responses without integer overflow.
 func ValidateMaxResponseBytes(limit int) error {
 	if limit <= 0 || int64(limit) == math.MaxInt64 {
 		return errors.New("maximum response bytes must be positive and less than MaxInt64")

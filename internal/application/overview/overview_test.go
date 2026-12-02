@@ -12,18 +12,26 @@ import (
 
 // queryStore records requested bounds and filters independently of the database.
 type queryStore struct {
-	bounds      Query
-	ip          string
-	state       model.DecisionState
-	status      model.DeliveryStatus
+	// bounds captures the requested page limits.
+	bounds Query
+	// ip captures the canonical address filter.
+	ip string
+	// state captures the decision state filter.
+	state model.DecisionState
+	// status captures the delivery status filter.
+	status model.DeliveryStatus
+	// destination captures the selected provider destination.
 	destination string
 }
 
+// ListRevisions captures the history query and returns an empty page.
 func (s *queryStore) ListRevisions(_ context.Context, q Query, ip string, state model.DecisionState) (model.RevisionPage, error) {
 	s.bounds, s.ip, s.state = q, ip, state
 
 	return model.RevisionPage{Items: []model.Revision{}, Page: q.Page}, nil
 }
+
+// ListDeliveries captures the delivery query and returns an empty page.
 func (s *queryStore) ListDeliveries(_ context.Context, q Query, status model.DeliveryStatus, destination string) (model.DeliveryOverviewPage, error) {
 	s.bounds, s.status, s.destination = q, status, destination
 
@@ -102,12 +110,17 @@ func TestValidation(t *testing.T) {
 	})
 }
 
+// DestinationHealth supplies an empty health overview for unrelated tests.
 func (s *queryStore) DestinationHealth(context.Context) ([]model.DestinationHealth, error) {
 	return nil, nil
 }
+
+// Timeline supplies an empty timeline for unrelated tests.
 func (s *queryStore) Timeline(context.Context, string, Query) (model.TimelinePage, error) {
 	return model.TimelinePage{}, nil
 }
+
+// Incidents supplies an empty incident page for unrelated tests.
 func (s *queryStore) Incidents(context.Context, IncidentQuery) (model.IncidentPage, error) {
 	return model.IncidentPage{}, nil
 }

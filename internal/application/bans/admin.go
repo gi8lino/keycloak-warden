@@ -49,6 +49,7 @@ type Store interface {
 
 // ManualBanRequest specifies a manual ban or extension.
 type ManualBanRequest struct {
+	// ManualRouting selects enforcement destinations and notification recipients.
 	model.ManualRouting
 	// IP identifies the unicast address to ban.
 	IP netip.Addr

@@ -74,7 +74,7 @@ func (c ruleConfig) resolve(name string) (detection.Rule, bool, error) {
 			return detection.Rule{}, false, err
 		}
 
-		if c.Selector != nil || c.Aggregation.GroupBy != nil || c.Aggregation.Distinct != nil {
+		if c.overridesBuiltinMatching() {
 			return detection.Rule{}, false, fmt.Errorf("rule %q: built-in selectors, group-by and distinct cannot be overridden; define a custom rule instead", name)
 		}
 	}
@@ -118,4 +118,9 @@ func (c actionsConfig) apply(actions *detection.Actions) {
 	if c.Notify != nil {
 		actions.Notify = slices.Clone(*c.Notify)
 	}
+}
+
+// overridesBuiltinMatching reports changes that require a separate custom rule.
+func (c ruleConfig) overridesBuiltinMatching() bool {
+	return c.Selector != nil || c.Aggregation.GroupBy != nil || c.Aggregation.Distinct != nil
 }

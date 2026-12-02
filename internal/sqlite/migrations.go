@@ -34,7 +34,12 @@ type migration struct {
 // migrate applies each unapplied migration and records its version atomically.
 func migrate(ctx context.Context, db *sql.DB) error {
 	var exists bool
-	if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations')`).Scan(&exists); err != nil {
+	if err := db.QueryRowContext(ctx, `
+SELECT EXISTS (
+    SELECT 1 FROM sqlite_master
+    WHERE type = 'table' AND name = 'schema_migrations'
+)
+`).Scan(&exists); err != nil {
 		return err
 	}
 	if exists {
@@ -58,7 +63,15 @@ func migrate(ctx context.Context, db *sql.DB) error {
 // validateSchema rejects incompatible reset-version databases before migration.
 func validateSchema(ctx context.Context, db *sql.DB) error {
 	var count int
-	if err := db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM pragma_table_info('notification_deliveries') WHERE name = 'occurrence_id' AND type = 'TEXT') + (SELECT COUNT(*) FROM pragma_table_info('ban_sources') WHERE name = 'destination' AND type = 'TEXT') + (SELECT COUNT(*) FROM pragma_table_info('deliveries') WHERE name = 'revision' AND type = 'INTEGER')`).Scan(&count); err != nil {
+	if err := db.QueryRowContext(ctx, `
+SELECT
+    (SELECT COUNT(*) FROM pragma_table_info('notification_deliveries')
+     WHERE name = 'occurrence_id' AND type = 'TEXT')
+    + (SELECT COUNT(*) FROM pragma_table_info('ban_sources')
+       WHERE name = 'destination' AND type = 'TEXT')
+    + (SELECT COUNT(*) FROM pragma_table_info('deliveries')
+       WHERE name = 'revision' AND type = 'INTEGER')
+`).Scan(&count); err != nil {
 		return err
 	}
 	if count != 3 {
@@ -126,8 +139,8 @@ func parseMigration(files fs.FS, name string) (migration, error) {
 		return migration{}, fmt.Errorf("invalid migration name %q", name)
 	}
 
-	version, err := strconv.Atoi(prefix)
-	if err != nil || version < 1 || strings.Trim(prefix, "0123456789") != "" {
+	version, err := parseMigrationVersion(prefix)
+	if err != nil {
 		return migration{}, fmt.Errorf("invalid migration version in %q", name)
 	}
 
@@ -242,8 +255,8 @@ VALUES (?, ?)
 func baselineReplacesThrough(body []byte) (int, error) {
 	for line := range strings.SplitSeq(string(body), "\n") {
 		if value, ok := strings.CutPrefix(line, baselineMarker); ok {
-			version, err := strconv.Atoi(value)
-			if err != nil || version < 1 || strings.Trim(value, "0123456789") != "" {
+			version, err := parseMigrationVersion(value)
+			if err != nil {
 				return 0, fmt.Errorf("invalid baseline replaces-through marker %q", value)
 			}
 
@@ -255,4 +268,16 @@ func baselineReplacesThrough(body []byte) (int, error) {
 	}
 
 	return 0, fmt.Errorf("missing baseline replaces-through marker")
+}
+
+// parseMigrationVersion accepts a positive decimal version without signs or whitespace.
+func parseMigrationVersion(value string) (int, error) {
+	if strings.Trim(value, "0123456789") != "" {
+		return 0, fmt.Errorf("invalid migration version %q", value)
+	}
+	version, err := strconv.Atoi(value)
+	if err != nil || version < 1 {
+		return 0, fmt.Errorf("invalid migration version %q", value)
+	}
+	return version, nil
 }

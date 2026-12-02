@@ -58,7 +58,7 @@ func writeBatchConfirmation(writer io.Writer, batch BatchResult) error {
 			continue
 		}
 		confirmation := verb
-		if batch.Operation == OperationUnban && result.Ban != nil && result.Ban.Decision.State == model.DecisionBanned {
+		if isPartialRelease(batch.Operation, result) {
 			confirmation = "Partially released"
 		}
 		if _, err := fmt.Fprintf(writer, "%s %s\n", confirmation, result.IPAddress); err != nil {
@@ -67,4 +67,9 @@ func writeBatchConfirmation(writer io.Writer, batch BatchResult) error {
 	}
 
 	return nil
+}
+
+// isPartialRelease reports a successful release that leaves another destination banned.
+func isPartialRelease(operation Operation, result Result) bool {
+	return operation == OperationUnban && result.Ban != nil && result.Ban.Decision.State == model.DecisionBanned
 }

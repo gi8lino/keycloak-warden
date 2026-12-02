@@ -159,7 +159,7 @@ func ReconcileDecisionWithCause(
 			return model.Decision{}, false, err
 		}
 
-		if cause == model.ChangeRelease || current[name].ExpiresAt.After(now) || len(recipients) == 0 {
+		if !expiredAutomatically(cause, current[name], now) || len(recipients) == 0 {
 			continue
 		}
 
@@ -194,4 +194,9 @@ func ReconcileElapsed(ctx context.Context, tx Transaction, ip string, now time.T
 	}
 
 	return nil
+}
+
+// expiredAutomatically distinguishes a timed release from an explicit operator release.
+func expiredAutomatically(cause model.ChangeCause, previous model.Decision, now time.Time) bool {
+	return cause != model.ChangeRelease && !previous.ExpiresAt.After(now)
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
+// sourceChangesLimit bounds the source audit entries included in a decision record.
 const sourceChangesLimit = 50
 
 // readSourceChanges retrieves bounded, newest-first source mutations for an inspected decision.

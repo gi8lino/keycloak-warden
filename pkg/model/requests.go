@@ -31,6 +31,7 @@ type DestinationCatalog struct {
 
 // CreateBanRequest is the JSON body for a manual ban.
 type CreateBanRequest struct {
+	// ManualRouting selects enforcement destinations and notification recipients.
 	ManualRouting
 	// IP is the address requested by the operator.
 	IP string `json:"ipAddress"`

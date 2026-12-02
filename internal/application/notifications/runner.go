@@ -119,6 +119,7 @@ func run(
 ) {
 	for ctx.Err() == nil {
 		processing.Store(true)
+
 		job, err := queue.NextNotification(ctx, time.Now())
 		if err == nil && job != nil {
 			err = deliver(ctx, queue, targets, policy, logger, *job)

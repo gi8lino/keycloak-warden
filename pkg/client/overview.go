@@ -95,8 +95,14 @@ func (c *Client) ListDeliveries(ctx context.Context, filter DeliveryFilter) (mod
 		return model.DeliveryOverviewPage{}, errors.New("invalid status")
 	}
 
-	if len(filter.Destination) > 128 || strings.ContainsAny(filter.Destination, "\x00\r\n\t") {
-		return model.DeliveryOverviewPage{}, errors.New("invalid destination")
+	// Destination names are limited to 128 bytes by the configuration.
+	if len(filter.Destination) > 128 {
+		return model.DeliveryOverviewPage{}, errors.New("destination exceeds maximum length")
+	}
+
+	// Reject null characters, carriage returns, newlines and tabs.
+	if strings.ContainsAny(filter.Destination, "\x00\r\n\t") {
+		return model.DeliveryOverviewPage{}, errors.New("destination contains invalid characters")
 	}
 
 	query := url.Values{

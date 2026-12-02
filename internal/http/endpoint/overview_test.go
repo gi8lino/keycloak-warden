@@ -17,20 +17,28 @@ import (
 
 // overviewStub captures validated selectors passed to the application.
 type overviewStub struct {
-	page        int
-	ip          string
-	state       model.DecisionState
-	status      model.DeliveryStatus
+	// page captures the requested page number.
+	page int
+	// ip captures the requested address filter.
+	ip string
+	// state captures the requested decision state.
+	state model.DecisionState
+	// status captures the requested delivery status.
+	status model.DeliveryStatus
+	// destination captures the destination filter.
 	destination string
-	through     int64
+	// through captures the history sequence boundary.
+	through int64
 }
 
+// RevisionsThrough captures the requested history filters and sequence boundary.
 func (s *overviewStub) RevisionsThrough(_ context.Context, page int, ip string, state model.DecisionState, through int64) (model.RevisionPage, error) {
 	s.page, s.ip, s.state, s.through = page, ip, state, through
 
 	return model.RevisionPage{Items: []model.Revision{}, Page: page}, nil
 }
 
+// Deliveries captures the requested delivery filters.
 func (s *overviewStub) Deliveries(_ context.Context, page int, status model.DeliveryStatus, destination string) (model.DeliveryOverviewPage, error) {
 	s.page, s.status, s.destination = page, status, destination
 

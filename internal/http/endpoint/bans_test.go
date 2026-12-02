@@ -577,6 +577,7 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 	})
 }
 
+// Destinations supplies the destination catalog used by administrative handler tests.
 func (s *scriptedAdministration) Destinations() model.DestinationCatalog {
 	return model.DestinationCatalog{}
 }

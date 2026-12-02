@@ -179,51 +179,30 @@ func (s *Service) processMatches(
 	requested := make(map[string]time.Duration)
 	notificationDestinations := make(map[string][]string)
 	for _, rule := range rules {
-		query := rule.Query(event, now)
-		scopes := rule.Actions.Ban.Destinations
-		if len(scopes) == 0 {
-			scopes = []string{""}
+		evaluation, err := rule.Evaluate(ctx, tx, event, now)
+		if err != nil {
+			return Result{}, err
 		}
-		var count, crossingCount int
-		var crossed, triggered bool
-		var qualified []string
-		for _, destination := range scopes {
-			query.Destination = destination
-			n, err := tx.CountMatches(ctx, query)
-			if err != nil {
-				return Result{}, err
-			}
-			count = max(count, n)
-			if !rule.Triggered(n) {
-				continue
-			}
-			triggered = true
-			crossing, err := detection.Crossed(ctx, tx, rule, query, event.ID)
-			if err != nil {
-				return Result{}, err
-			}
-			if crossing {
-				crossed = true
-				crossingCount = max(crossingCount, n)
-			}
-			if destination != "" {
-				qualified = append(qualified, destination)
-				requested[destination] = max(requested[destination], rule.Actions.Ban.Duration)
-				longest = max(longest, rule.Actions.Ban.Duration)
-			}
-		}
-		result.Evaluations = append(result.Evaluations, detection.Evaluation{Rule: rule.Name, Count: count, Threshold: rule.Aggregation.Threshold})
-		if !triggered {
+		result.Evaluations = append(result.Evaluations, evaluation.Counts)
+		if !evaluation.Triggered {
 			continue
+		}
+
+		for _, destination := range evaluation.Destinations {
+			requested[destination] = max(requested[destination], rule.Actions.Ban.Duration)
+			longest = max(longest, rule.Actions.Ban.Duration)
 		}
 		if result.Outcome == OutcomeBelowThreshold {
 			result.Outcome = OutcomeThresholdMet
 		}
-		if crossed {
+		if evaluation.Crossed {
 			result.Outcome = OutcomeIncident
-			incident := newIncident(rule, event, now, crossingCount, s.policy.ObserveOnly)
-			incident.BanDestinations = qualified
+
+			incident := newIncident(rule, event, now, evaluation.CrossingCount, s.policy.ObserveOnly)
+			incident.BanDestinations = evaluation.Destinations
+
 			result.Incidents = append(result.Incidents, incident)
+
 			if len(rule.Actions.Notify) > 0 {
 				notificationDestinations[rule.Name] = rule.Actions.Notify
 			}

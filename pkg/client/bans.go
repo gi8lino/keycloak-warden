@@ -13,6 +13,7 @@ import (
 
 // ManualBanRequest specifies a manual ban or extension.
 type ManualBanRequest struct {
+	// ManualRouting selects enforcement destinations and notification recipients.
 	model.ManualRouting
 	// IP identifies the address to ban.
 	IP string

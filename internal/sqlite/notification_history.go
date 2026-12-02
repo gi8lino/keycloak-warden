@@ -154,7 +154,7 @@ WHERE id = ?
 	if err != nil {
 		return err
 	}
-	if state != notifications.Exhausted || !identity.Valid || identity.String == "" || identities[destination] != identity.String {
+	if !identity.Valid || !notifications.CanRetry(state, identity.String, identities[destination]) {
 		return notifications.ErrRetryConflict
 	}
 
