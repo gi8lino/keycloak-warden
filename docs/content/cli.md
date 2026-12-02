@@ -14,7 +14,7 @@ The Warden binary provides server operation, manual ban management, decision ins
 | `rules list`           | List the embedded detection rule catalog locally                                               |
 | `rules inspect`        | Show the default definition of a built-in rule locally                                         |
 | `maintenance status`   | Read the latest scheduled and manual cleanup results                                           |
-| `maintenance prune`    | Trigger expired failure-observation cleanup                                                    |
+| `maintenance prune`    | Prune expired observations and eligible historical records                                     |
 | `maintenance optimize` | Refresh SQLite query planner statistics                                                        |
 
 ## Start Warden
@@ -56,7 +56,7 @@ warden inspect DECISION_ID --admin-token="$WARDEN_ADMIN_TOKEN" -o json
 
 Both commands query the running application server; `--database` belongs to `serve` only. Set `--application-url` for remote instances or a non-default address or route prefix.
 
-> Ban and unban print a concise confirmation for each successful IP by default, such as `Banned 203.0.113.10`. Other commands default to YAML. Use `--quiet` / `-q` to suppress command results; errors still go to stderr and failures return a nonzero exit code. `--quiet` and `--output` are mutually exclusive. Explicit output formats include the full result. Use `-o json` or `--output=json` for JSON, and `-o yaml` or `--output=yaml` for YAML. Both commands return `decision`, `sources`, and `deliveries`. In `inspect`, deliveries are grouped by revision (newest first) and destination. Each completed attempt records its number, UTC completion time, outcome and any provider error. A retrying delivery shows its next retry deadline; an acknowledged delivery retains previous failures and shows when it succeeded. A delivery that reaches its attempt limit is marked `exhausted` and retains its failed attempts. Unfinished revisions replaced by a later revision are marked `superseded`. Older databases retain known acknowledgements; attempt history starts at upgrade. Attempts are retained in SQLite for the lifetime of the decision. The default `inspect` view shows page 1 (16 entries per page). Use `warden inspect DECISION_ID --history-page=100` to request page 100 directly with SQL `LIMIT/OFFSET`, or `warden inspect DECISION_ID --history-all` to collect every page. The two flags cannot be combined. Each entry includes up to 16 recent attempts; all attempts remain stored in SQLite. Numbered pages can shift if new history is written between requests.
+> Ban and unban print a concise confirmation for each successful IP by default, such as `Banned 203.0.113.10`. Other commands default to YAML. Use `--quiet` / `-q` to suppress command results; errors still go to stderr and failures return a nonzero exit code. `--quiet` and `--output` are mutually exclusive. Explicit output formats include the full result. Use `-o json` or `--output=json` for JSON, and `-o yaml` or `--output=yaml` for YAML. Both commands return `decision`, `sources`, and `deliveries`. In `inspect`, deliveries are grouped by revision (newest first) and destination. Each completed attempt records its number, UTC completion time, outcome and any provider error. A retrying delivery shows its next retry deadline; an acknowledged delivery retains previous failures and shows when it succeeded. A delivery that reaches its attempt limit is marked `exhausted` and retains its failed attempts. Unfinished revisions replaced by a later revision are marked `superseded`. Older databases retain known acknowledgements; attempt history starts at upgrade. Attempts are retained subject to historical audit retention. The default `inspect` view shows page 1 (16 entries per page). Use `warden inspect DECISION_ID --history-page=100` to request page 100 directly with SQL `LIMIT/OFFSET`, or `warden inspect DECISION_ID --history-all` to collect every page. The two flags cannot be combined. Each entry includes up to 16 recent attempts; attempts remain stored until eligible maintenance pruning. Numbered pages can shift if new history is written between requests.
 
 ## Database maintenance
 
@@ -72,7 +72,7 @@ All three commands call the running application's authenticated HTTP API; they d
 
 As with the ban commands, specify `--application-url` for remote Warden instances, e.g. `--application-url=https://warden.example/warden`. If another maintenance run is already in progress, the API returns `409 Conflict`, and the CLI reports the error.
 
-Pruning removes only expired failure observations. Optimization runs `PRAGMA optimize`; it does not run a full `VACUUM`, reset the database, or remove ban and delivery records.
+Pruning removes expired observations, incidents, terminal notifications, historical audit records and eligible fully resolved decisions. Optimization refreshes SQLite statistics and reclaims a bounded number of free pages on incremental-vacuum databases. It does not run a full `VACUUM`.
 
 ## Discover built-in rules
 

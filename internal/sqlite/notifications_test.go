@@ -120,7 +120,8 @@ func TestNotificationQueue(t *testing.T) {
 		assert.Equal(t, "slack-ops", job.Destination)
 		require.NoError(t, store.FinishNotification(ctx, *job, notifications.Complete(*job, errors.New("receiver unavailable"), 2, now, time.Minute)))
 		require.ErrorContains(t, store.BindNotificationIdentities(ctx, map[string]string{"slack-ops": "changed", "siem": "two"}), "pending deliveries")
-		require.NoError(t, store.Prune(ctx, now, now))
+		_, pruneErr := store.Prune(ctx, now, now)
+		require.NoError(t, pruneErr)
 
 		job, err = store.NextNotification(ctx, now)
 		require.NoError(t, err)

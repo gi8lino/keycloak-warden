@@ -353,7 +353,8 @@ func TestStoreClosedErrors(t *testing.T) {
 	require.NoError(t, store.Close())
 
 	assert.Error(t, store.Ping(t.Context()))
-	assert.Error(t, store.Prune(t.Context(), time.Now(), time.Now()))
+	_, pruneErr := store.Prune(t.Context(), time.Now(), time.Now())
+	assert.Error(t, pruneErr)
 
 	_, err := store.Next(t.Context(), time.Now())
 

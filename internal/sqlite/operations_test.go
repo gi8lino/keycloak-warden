@@ -146,7 +146,8 @@ func TestBanAdmission(t *testing.T) {
 		job, err := store.Next(ctx, now)
 		require.NoError(t, err)
 		assert.Nil(t, job)
-		require.NoError(t, store.Prune(ctx, now, now))
+		_, pruneErr := store.Prune(ctx, now, now)
+		require.NoError(t, pruneErr)
 
 		incidents, err = service.Incidents(ctx, overview.IncidentQuery{})
 		require.NoError(t, err)

@@ -64,7 +64,9 @@ func (fakeExpirer) Expire(context.Context, time.Time) ([]model.Decision, error) 
 type fakeMaintenanceStore struct{}
 
 // Prune acknowledges a scheduled observation cleanup.
-func (fakeMaintenanceStore) Prune(context.Context, time.Time, time.Time) error { return nil }
+func (fakeMaintenanceStore) Prune(context.Context, time.Time, time.Time) (map[string]int64, error) {
+	return nil, nil
+}
 
 // Optimize acknowledges a planned SQLite optimize operation.
 func (fakeMaintenanceStore) Optimize(context.Context) error { return nil }

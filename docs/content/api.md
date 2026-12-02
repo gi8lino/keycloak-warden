@@ -118,7 +118,7 @@ For example, an active manual ban that has been acknowledged by a webhook might 
 }
 ```
 
-`GET /bans` returns an array of records; `GET /bans/{id}` returns one record. History uses numbered pages ordered by revision descending and destination ascending (up to 16 entries per request, with the latest 16 attempts per entry). The first page is returned by default. Request any one-based page directly with `GET /bans/{id}?history-page=100` (SQL `LIMIT/OFFSET`). To keep newer revisions from shifting page boundaries, pass the first response’s `decision.revision` as `history-through-revision` on subsequent requests. This bounds group membership; attempts and statuses can still update. The response includes `historyPage` and, when more entries exist, `historyNextPage`. Attempts omitted from an entry are indicated by `attemptsTruncated`. All completed attempts remain stored in SQLite; paging does not prune them. Compare `acknowledgedRevision` with that destination’s `desiredRevision`, not the aggregate IP revision. Destination state and expiry are independent. Only currently active sources are returned, and `sources` is empty for a released decision. Failed-login observation counts remain internal to detection, not part of the decision or webhook payload.
+`GET /bans` returns an array of records; `GET /bans/{id}` returns one record. History uses numbered pages ordered by revision descending and destination ascending (up to 16 entries per request, with the latest 16 attempts per entry). The first page is returned by default. Request any one-based page directly with `GET /bans/{id}?history-page=100` (SQL `LIMIT/OFFSET`). To keep newer revisions from shifting page boundaries, pass the first response’s `decision.revision` as `history-through-revision` on subsequent requests. This bounds group membership; attempts and statuses can still update. The response includes `historyPage` and, when more entries exist, `historyNextPage`. Attempts omitted from an entry are indicated by `attemptsTruncated`. Completed attempts remain stored until eligible maintenance pruning; paging does not prune them. Compare `acknowledgedRevision` with that destination’s `desiredRevision`, not the aggregate IP revision. Destination state and expiry are independent. Only currently active sources are returned, and `sources` is empty for a released decision. Failed-login observation counts remain internal to detection, not part of the decision or webhook payload.
 
 ## Decision revision journal and current deliveries
 
@@ -177,10 +177,10 @@ Use [CLI](cli.md) for supported manual operations and [Configuration](configurat
 Authenticated administrator requests (the same bearer token as `/bans`) can inspect and trigger housekeeping:
 
 - `GET /maintenance` — worker lifecycle (`state`, `startedAt`) and in-process pruning/optimization task status, including last attempts and results, configured intervals (`pruneInterval`, `optimizeInterval`), and effective retention (`observationRetention`, `incidentRetention`) as Go duration strings.
-- `POST /maintenance/prune` — remove expired observations, incidents, and terminal notification deliveries using Warden's retention settings.
-- `POST /maintenance/optimize` — invoke SQLite `PRAGMA optimize` (not a full `VACUUM`).
+- `POST /maintenance/prune` — remove expired observations, incidents, terminal notifications, historical audit records and eligible fully resolved decisions using Warden's retention settings.
+- `POST /maintenance/optimize` — invoke SQLite `PRAGMA optimize` and bounded incremental vacuum on supported databases (not a full `VACUUM`).
 
-Manual operations run synchronously, return updated status, and are serialized with scheduled maintenance. A concurrent request returns `409 Conflict`; failures return a safe error response. These operations do not remove bans, decisions, enforcement delivery acknowledgements, pending notifications, or live observations. No request bodies or arbitrary SQL are accepted.
+Manual operations run synchronously, return updated status, and are serialized with scheduled maintenance. A concurrent request returns `409 Conflict`; failures return a safe error response. Active bans, unacknowledged releases, pending notifications and live observations are preserved. Old fully resolved decisions may be removed, after which their old IDs return HTTP 404. No request bodies or arbitrary SQL are accepted.
 
 Example:
 

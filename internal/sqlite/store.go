@@ -91,6 +91,17 @@ func openDatabase(ctx context.Context, path string) (*sql.DB, error) {
 	}
 	db.SetMaxOpenConns(1)
 
+	// Enable incremental vacuum before creating any tables. Existing databases retain their mode.
+	var pages int
+	if err := db.QueryRowContext(ctx, "PRAGMA page_count").Scan(&pages); err != nil {
+		return nil, errors.Join(err, db.Close())
+	}
+	if pages == 0 {
+		if _, err := db.ExecContext(ctx, "PRAGMA auto_vacuum = INCREMENTAL"); err != nil {
+			return nil, errors.Join(fmt.Errorf("configure incremental vacuum: %w", err), db.Close())
+		}
+	}
+
 	// WAL persists in the database and allows readers alongside a writer.
 	if _, err := db.ExecContext(ctx, "PRAGMA journal_mode = WAL"); err != nil {
 		return nil, errors.Join(fmt.Errorf("configure sqlite database: %w", err), db.Close())

@@ -37,7 +37,9 @@ func TestPrune(t *testing.T) {
 			require.NoError(t, err)
 		}
 
-		require.NoError(t, store.Prune(t.Context(), now.Add(-24*time.Hour), now.Add(-24*time.Hour)))
+		_, pruneErr := store.Prune(t.Context(), now.Add(-24*time.Hour), now.Add(-24*time.Hour))
+
+		require.NoError(t, pruneErr)
 
 		err := store.TransactObservation(t.Context(), func(tx ingestion.Transaction) error {
 			count, err := tx.CountMatches(t.Context(), (detection.Rule{
@@ -109,7 +111,9 @@ func TestPrune(t *testing.T) {
 			require.NoError(t, err)
 		}
 
-		require.NoError(t, store.Prune(t.Context(), now.Add(-48*time.Hour), now.Add(-48*time.Hour)))
+		_, pruneErr := store.Prune(t.Context(), now.Add(-48*time.Hour), now.Add(-48*time.Hour))
+
+		require.NoError(t, pruneErr)
 
 		err = store.TransactObservation(t.Context(), func(tx ingestion.Transaction) error {
 			count, err := tx.CountMatches(t.Context(), (detection.Rule{

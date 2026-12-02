@@ -127,7 +127,8 @@ func TestNotificationHistory(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		job := queueIncident(t, store, now)
 		require.NoError(t, store.FinishNotification(ctx, job, notifications.Complete(job, nil, 1, now, time.Second)))
-		require.NoError(t, store.Prune(ctx, now, now))
+		_, pruneErr := store.Prune(ctx, now, now)
+		require.NoError(t, pruneErr)
 
 		items, err := store.ListNotifications(ctx, "", 20)
 		require.NoError(t, err)

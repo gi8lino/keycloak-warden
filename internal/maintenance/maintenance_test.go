@@ -33,15 +33,15 @@ type fakeStore struct {
 }
 
 // Prune records a cleanup attempt and optionally injects a transient failure.
-func (s *fakeStore) Prune(_ context.Context, cutoff, incidentCutoff time.Time) error {
+func (s *fakeStore) Prune(_ context.Context, cutoff, incidentCutoff time.Time) (map[string]int64, error) {
 	s.lastCutoffMillis.Store(cutoff.UnixMilli())
 	s.lastIncidentCutoffMillis.Store(incidentCutoff.UnixMilli())
 	attempt := s.pruneCalls.Add(1)
 	if s.pruneFailure && attempt == 1 {
-		return errors.New("prune failed")
+		return nil, errors.New("prune failed")
 	}
 
-	return nil
+	return map[string]int64{"incidents": 1}, nil
 }
 
 // Optimize records an optimization attempt and optionally injects a transient failure.
@@ -276,7 +276,7 @@ type manualStore struct {
 }
 
 // Prune blocks until released, allowing a concurrent maintenance request.
-func (s *manualStore) Prune(ctx context.Context, _, _ time.Time) error {
+func (s *manualStore) Prune(ctx context.Context, _, _ time.Time) (map[string]int64, error) {
 	select {
 	case s.started <- struct{}{}:
 	default:
@@ -284,9 +284,9 @@ func (s *manualStore) Prune(ctx context.Context, _, _ time.Time) error {
 
 	select {
 	case <-s.release:
-		return s.failure
+		return nil, s.failure
 	case <-ctx.Done():
-		return ctx.Err()
+		return nil, ctx.Err()
 	}
 }
 

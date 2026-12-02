@@ -46,7 +46,7 @@ type Operation string
 const (
 	// OperationPrune deletes expired observations, incidents, terminal notifications and historical audit journals.
 	OperationPrune Operation = "prune"
-	// OperationOptimize refreshes SQLite query-planner statistics.
+	// OperationOptimize refreshes SQLite query-planner statistics and reclaims free pages.
 	OperationOptimize Operation = "optimize"
 )
 
@@ -105,8 +105,8 @@ func ValidateIncidentRetention(retention time.Duration) error {
 
 // Store provides the independent SQLite maintenance operations.
 type Store interface {
-	// Prune deletes expired records using the observation and incident cutoffs.
-	Prune(context.Context, time.Time, time.Time) error
+	// Prune deletes expired records and returns committed deletion counts by table.
+	Prune(context.Context, time.Time, time.Time) (map[string]int64, error)
 	// Optimize refreshes SQLite's query-planner statistics.
 	Optimize(context.Context) error
 }
@@ -231,9 +231,10 @@ func (r *Runner) execute(ctx context.Context, operation Operation, trigger Trigg
 	r.statusMu.Unlock()
 
 	var err error
+	var deleted map[string]int64
 	switch operation {
 	case OperationPrune:
-		err = r.store.Prune(ctx, now.Add(-r.retention.Observations), now.Add(-r.retention.Incidents))
+		deleted, err = r.store.Prune(ctx, now.Add(-r.retention.Observations), now.Add(-r.retention.Incidents))
 	case OperationOptimize:
 		err = r.store.Optimize(ctx)
 	default:
@@ -252,13 +253,13 @@ func (r *Runner) execute(ctx context.Context, operation Operation, trigger Trigg
 
 	r.statusMu.Unlock()
 
-	r.logOutcome(operation, trigger, started, err)
+	r.logOutcome(operation, trigger, started, deleted, err)
 
 	return err
 }
 
 // logOutcome records actual execution results without attributing callers from untrusted headers.
-func (r *Runner) logOutcome(operation Operation, trigger Trigger, started time.Time, err error) {
+func (r *Runner) logOutcome(operation Operation, trigger Trigger, started time.Time, deleted map[string]int64, err error) {
 	logger := r.logger.With(
 		"operation", operation,
 		"trigger", trigger,
@@ -272,6 +273,10 @@ func (r *Runner) logOutcome(operation Operation, trigger Trigger, started time.T
 			"error", err,
 		)
 		return
+	}
+
+	if deleted != nil {
+		logger = logger.With("deleted_rows", deleted)
 	}
 
 	logger.Info("database maintenance completed",

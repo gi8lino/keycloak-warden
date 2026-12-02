@@ -3,7 +3,10 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/gi8lino/keycloak-warden/internal/application/enforcement"
 )
@@ -35,6 +38,10 @@ func (s *Store) ConfigureDestinations(ctx context.Context, enforcementIdentities
 		return err
 	}
 
+	if err := pruneDestinationIdentities(ctx, tx, enforcementIdentities, notificationIdentities); err != nil {
+		return err
+	}
+
 	return tx.Commit()
 }
 
@@ -47,4 +54,37 @@ type attemptReconciler struct {
 // ReconcileAttemptLimit persists the policy's statuses inside the startup transaction.
 func (r attemptReconciler) ReconcileAttemptLimit(ctx context.Context, name string, limit enforcement.AttemptLimit) error {
 	return reconcileAttemptLimit(ctx, r.tx, name, limit)
+}
+
+// pruneDestinationIdentities removes retired names only after admission and retained-reference checks.
+func pruneDestinationIdentities(ctx context.Context, tx *sql.Tx, enforcement, notifications map[string]string) error {
+	// JSON arrays bind arbitrary configured names without constructing SQL from configuration.
+	targets, err := json.Marshal(slices.Sorted(maps.Keys(enforcement)))
+	if err != nil {
+		return err
+	}
+	recipients, err := json.Marshal(slices.Sorted(maps.Keys(notifications)))
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+DELETE FROM target_identities AS t
+WHERE NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value = t.name)
+AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.destination = t.name)
+AND NOT EXISTS (SELECT 1 FROM delivery_history h WHERE h.destination = t.name)
+AND NOT EXISTS (SELECT 1 FROM ban_sources s WHERE s.destination = t.name)
+AND NOT EXISTS (SELECT 1 FROM expiry_recipients e WHERE e.destination = t.name)
+AND NOT EXISTS (SELECT 1 FROM source_changes s WHERE s.destination = t.name)
+`, string(targets)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+DELETE FROM notification_identities AS n
+WHERE NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value = n.name)
+AND NOT EXISTS (SELECT 1 FROM notification_deliveries d WHERE d.destination = n.name)
+AND NOT EXISTS (SELECT 1 FROM expiry_recipients e WHERE e.recipient = n.name)
+`, string(recipients)); err != nil {
+		return err
+	}
+	return nil
 }
