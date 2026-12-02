@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -320,4 +321,25 @@ func TestFindPagination(t *testing.T) {
 		assert.Empty(t, ids)
 		assert.EqualValues(t, 1, requests.Load())
 	})
+}
+
+func TestDeliveryDeadlineCoversPagination(t *testing.T) {
+	t.Parallel()
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(40 * time.Millisecond):
+		}
+		_, _ = w.Write([]byte(`{"success":true,"result":[],"result_info":{"total_pages":100}}`))
+	}))
+	defer server.Close()
+	provider := Provider{RulesURL: server.URL, Client: &http.Client{Timeout: 100 * time.Millisecond}}
+	started := time.Now()
+	err := provider.Deliver(t.Context(), model.Decision{ID: "one", IP: "203.0.113.1", State: model.DecisionBanned})
+	require.Error(t, err)
+	assert.Less(t, time.Since(started), time.Second)
+	assert.Less(t, requests.Load(), int32(10))
 }

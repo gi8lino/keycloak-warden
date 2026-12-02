@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"time"
 
 	httpkitresponse "github.com/containeroo/httpkit/response"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
@@ -21,6 +22,8 @@ const (
 	ruleModeBlock = "block"
 	// ruleOwnerPrefix marks access rules created from Warden decisions.
 	ruleOwnerPrefix = "warden:"
+	// defaultDeliveryTimeout bounds a complete reconciliation when the client has no deadline.
+	defaultDeliveryTimeout = 5 * time.Second
 	// maxRulePages bounds the number of Cloudflare list requests in one reconciliation.
 	maxRulePages = 100
 	// maxResponseBytes bounds each Cloudflare response before JSON decoding.
@@ -83,6 +86,7 @@ type pagination struct {
 
 // Deliver discovers an owned rule before creation or release, including after an interrupted request.
 func (p Provider) Deliver(ctx context.Context, d model.Decision) error {
+
 	if !d.State.Valid() {
 		return fmt.Errorf("invalid decision state %q", d.State)
 	}
@@ -91,6 +95,14 @@ func (p Provider) Deliver(ctx context.Context, d model.Decision) error {
 	if err != nil {
 		return err
 	}
+
+	// Share one budget across pagination, creation and deletion requests.
+	timeout := p.Client.Timeout
+	if timeout <= 0 {
+		timeout = defaultDeliveryTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 
 	target := "ip"
 
