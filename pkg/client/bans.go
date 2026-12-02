@@ -91,14 +91,35 @@ func (c *Client) GetPageThroughRevision(
 	return c.doBanRequest(ctx, http.MethodGet, path, nil)
 }
 
-// List fetches effective bans with their automatic and manual sources.
+// List fetches all effective bans using bounded API pages for CLI consumers.
 func (c *Client) List(ctx context.Context) ([]model.Record, error) {
-	var list []model.Record
-	if err := c.do(ctx, http.MethodGet, "/bans", nil, &list); err != nil {
-		return nil, err
+	records := []model.Record{}
+	after := ""
+	for {
+		page, err := c.ListActivePage(ctx, after)
+		if err != nil {
+			return nil, err
+		}
+		records = append(records, page.Items...)
+		if page.NextAfterIP == "" {
+			return records, nil
+		}
+		if page.NextAfterIP <= after {
+			return nil, errors.New("non-advancing active-ban cursor")
+		}
+		after = page.NextAfterIP
 	}
+}
 
-	return list, nil
+// ListActivePage retrieves one live page; concurrent changes appear when the listing is refreshed.
+func (c *Client) ListActivePage(ctx context.Context, after string) (model.ActiveBanPage, error) {
+	path := "/bans"
+	if after != "" {
+		path += "?" + url.Values{"after-ip": {after}}.Encode()
+	}
+	var page model.ActiveBanPage
+	err := c.do(ctx, http.MethodGet, path, nil, &page)
+	return page, err
 }
 
 // doBanRequest executes an administrative ban request and decodes its record.

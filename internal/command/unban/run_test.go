@@ -35,7 +35,7 @@ func TestRun(t *testing.T) {
 
 				assert.Equal(t, "/bans", r.URL.Path)
 
-				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000010","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"automatic"}],"deliveries":[]},{"decision":{"id":"018f1234-5678-7000-8000-000000000020","ipAddress":"203.0.113.20","state":"banned"},"sources":[{"kind":"manual"}],"deliveries":[]}]`))
+				_, _ = w.Write([]byte(`{"items":[{"decision":{"id":"018f1234-5678-7000-8000-000000000010","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"automatic"}],"deliveries":[]},{"decision":{"id":"018f1234-5678-7000-8000-000000000020","ipAddress":"203.0.113.20","state":"banned"},"sources":[{"kind":"manual"}],"deliveries":[]}]}`))
 			case http.MethodPost:
 				deletedMu.Lock()
 				deleted = append(deleted, r.URL.Path)
@@ -87,7 +87,7 @@ func TestRun(t *testing.T) {
 			switch r.Method {
 			case http.MethodGet:
 				gets.Add(1)
-				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000010","ipAddress":"203.0.113.10"}},{"decision":{"id":"018f1234-5678-7000-8000-000000000020","ipAddress":"203.0.113.20"}}]`))
+				_, _ = w.Write([]byte(`{"items":[{"decision":{"id":"018f1234-5678-7000-8000-000000000010","ipAddress":"203.0.113.10"}},{"decision":{"id":"018f1234-5678-7000-8000-000000000020","ipAddress":"203.0.113.20"}}]}`))
 			case http.MethodPost:
 				deletedMu.Lock()
 				deleted = append(deleted, r.URL.Path)
@@ -144,7 +144,7 @@ func TestRun(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.Method {
 			case http.MethodGet:
-				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000020","ipAddress":"203.0.113.20"}}]`))
+				_, _ = w.Write([]byte(`{"items":[{"decision":{"id":"018f1234-5678-7000-8000-000000000020","ipAddress":"203.0.113.20"}}]}`))
 			case http.MethodPost:
 				deletes.Add(1)
 				_, _ = w.Write([]byte(`{"decision":{"state":"unbanned"},"sources":[],"deliveries":[]}`))
@@ -227,7 +227,7 @@ func TestRunFailures(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodGet {
-				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000001","ipAddress":"203.0.113.10"}}]`))
+				_, _ = w.Write([]byte(`{"items":[{"decision":{"id":"018f1234-5678-7000-8000-000000000001","ipAddress":"203.0.113.10"}}]}`))
 				return
 			}
 
@@ -251,7 +251,7 @@ func TestRunFailures(t *testing.T) {
 		t.Parallel()
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`[]`))
+			_, _ = w.Write([]byte(`{"items":[]}`))
 		}))
 		defer server.Close()
 

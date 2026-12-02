@@ -581,3 +581,18 @@ func TestGetBanHistoryPageValidation(t *testing.T) {
 func (s *scriptedAdministration) Destinations() model.DestinationCatalog {
 	return model.DestinationCatalog{}
 }
+
+// ListActivePage supplies an active page for HTTP adapter tests.
+func (s *scriptedAdministration) ListActivePage(ctx context.Context, now time.Time, after string) (model.ActiveBanPage, error) {
+	records, err := s.ListActive(ctx, now)
+	return model.ActiveBanPage{Items: records}, err
+}
+
+func TestListBansRejectsAmbiguousCursor(t *testing.T) {
+	t.Parallel()
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	response := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/bans?after-ip=203.0.113.1&after-ip=203.0.113.2", nil)
+	endpoint.ListBans(nil, logger)(response, request)
+	assert.Equal(t, http.StatusBadRequest, response.Code)
+}

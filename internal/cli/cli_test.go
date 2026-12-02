@@ -364,7 +364,7 @@ destinations:
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodGet {
-				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000003","ipAddress":"203.0.113.10"},"sources":[],"deliveries":[]}]`))
+				_, _ = w.Write([]byte(`{"items":[{"decision":{"id":"018f1234-5678-7000-8000-000000000003","ipAddress":"203.0.113.10"},"sources":[],"deliveries":[]}]}`))
 				return
 			}
 
@@ -562,7 +562,7 @@ destinations:
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.Method {
 			case http.MethodGet:
-				_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000003","ipAddress":"203.0.113.10"}}]`))
+				_, _ = w.Write([]byte(`{"items":[{"decision":{"id":"018f1234-5678-7000-8000-000000000003","ipAddress":"203.0.113.10"}}]}`))
 			case http.MethodPost:
 				deletes.Add(1)
 
@@ -677,7 +677,7 @@ func adminReadServer(t *testing.T) *httptest.Server {
 		case "/bans/018f1234-5678-7000-8000-000000000002":
 			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000002","ipAddress":"203.0.113.11","state":"banned"},"sources":[{"kind":"manual","reason":"incident two"}],"deliveries":[]}`))
 		case "/bans":
-			_, _ = w.Write([]byte(`[{"decision":{"id":"018f1234-5678-7000-8000-000000000001","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"manual","reason":"incident one"}],"deliveries":[]}]`))
+			_, _ = w.Write([]byte(`{"items":[{"decision":{"id":"018f1234-5678-7000-8000-000000000001","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"manual","reason":"incident one"}],"deliveries":[]}]}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(`{"error":"not found"}`))
@@ -955,7 +955,7 @@ func TestAdminClientFlags(t *testing.T) {
 		t.Parallel()
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = io.WriteString(w, "[] ")
+			_, _ = io.WriteString(w, `{ "items":[]}`)
 		}))
 		t.Cleanup(server.Close)
 
@@ -975,7 +975,7 @@ func TestAdminClientFlags(t *testing.T) {
 		t.Parallel()
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = io.WriteString(w, "[] ")
+			_, _ = io.WriteString(w, `{ "items":[]}`)
 		}))
 		t.Cleanup(server.Close)
 
@@ -984,7 +984,7 @@ func TestAdminClientFlags(t *testing.T) {
 			"list-active",
 			"--application-url=" + server.URL,
 			"--admin-token=secret",
-			"--max-response-bytes=3",
+			"--max-response-bytes=13",
 			"--output=json",
 		}, "test", &stdout, io.Discard)
 

@@ -24,7 +24,7 @@ func TestRun(t *testing.T) {
 			assert.Equal(t, "/warden/bans", r.URL.Path)
 			assert.Equal(t, "Bearer admin-secret", r.Header.Get("Authorization"))
 
-			_, _ = w.Write([]byte(`[{"decision":{"id":"id-one"},"sources":[],"deliveries":[]}]`))
+			_, _ = w.Write([]byte(`{"items":[{"decision":{"id":"id-one"},"sources":[],"deliveries":[]}]}`))
 		}))
 		defer server.Close()
 
@@ -65,7 +65,7 @@ func TestRun(t *testing.T) {
 		t.Parallel()
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`[]`))
+			_, _ = w.Write([]byte(`{"items":[]}`))
 		}))
 		defer server.Close()
 

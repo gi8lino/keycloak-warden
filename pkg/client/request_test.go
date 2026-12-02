@@ -33,7 +33,7 @@ func TestAdminResponseValidation(t *testing.T) {
 	t.Run("accepts one JSON response", func(t *testing.T) {
 		t.Parallel()
 
-		client := responseClient(t, http.StatusOK, `[{"decision":{"id":"018f1234-5678-7000-8000-000000000001"},"sources":[],"deliveries":[]}]`)
+		client := responseClient(t, http.StatusOK, `{"items":[{"decision":{"id":"018f1234-5678-7000-8000-000000000001"},"sources":[],"deliveries":[]}]}`)
 		list, err := client.List(t.Context())
 		require.NoError(t, err)
 		require.Len(t, list, 1)
@@ -43,7 +43,7 @@ func TestAdminResponseValidation(t *testing.T) {
 	t.Run("accepts trailing JSON whitespace", func(t *testing.T) {
 		t.Parallel()
 
-		client := responseClient(t, http.StatusOK, "[] \n\t")
+		client := responseClient(t, http.StatusOK, "{} \n\t")
 		list, err := client.List(t.Context())
 		require.NoError(t, err)
 		assert.Empty(t, list)
@@ -52,7 +52,7 @@ func TestAdminResponseValidation(t *testing.T) {
 	t.Run("rejects second JSON document", func(t *testing.T) {
 		t.Parallel()
 
-		client := responseClient(t, http.StatusOK, "[] []")
+		client := responseClient(t, http.StatusOK, "{} []")
 		_, err := client.List(t.Context())
 
 		require.ErrorContains(t, err, "decode application response")
@@ -61,7 +61,7 @@ func TestAdminResponseValidation(t *testing.T) {
 	t.Run("rejects junk after JSON document", func(t *testing.T) {
 		t.Parallel()
 
-		client := responseClient(t, http.StatusOK, "[]garbage")
+		client := responseClient(t, http.StatusOK, "{}garbage")
 		_, err := client.List(t.Context())
 
 		require.ErrorContains(t, err, "decode application response")
@@ -70,7 +70,7 @@ func TestAdminResponseValidation(t *testing.T) {
 	t.Run("rejects oversized response even if extra bytes are whitespace", func(t *testing.T) {
 		t.Parallel()
 
-		client := responseClient(t, http.StatusOK, "[]"+strings.Repeat(" ", 1<<20))
+		client := responseClient(t, http.StatusOK, "{}"+strings.Repeat(" ", 1<<20))
 		_, err := client.List(t.Context())
 
 		require.ErrorContains(t, err, "application response exceeds")
@@ -79,7 +79,7 @@ func TestAdminResponseValidation(t *testing.T) {
 	t.Run("accepts response exactly at byte limit", func(t *testing.T) {
 		t.Parallel()
 
-		client := responseClient(t, http.StatusOK, "[]"+strings.Repeat(" ", (1<<20)-2))
+		client := responseClient(t, http.StatusOK, "{}"+strings.Repeat(" ", (1<<20)-2))
 		list, err := client.List(t.Context())
 		require.NoError(t, err)
 		assert.Empty(t, list)

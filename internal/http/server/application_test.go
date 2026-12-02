@@ -191,9 +191,11 @@ func TestNewApplication(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, listed.Code)
 
+		var active model.ActiveBanPage
 		var all []model.Record
 
-		require.NoError(t, json.Unmarshal(listed.Body.Bytes(), &all))
+		require.NoError(t, json.Unmarshal(listed.Body.Bytes(), &active))
+		all = active.Items
 		require.Len(t, all, 1)
 		assert.Equal(t, view.Decision.ID, all[0].Decision.ID)
 
@@ -281,9 +283,11 @@ func TestNewApplication(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, listed.Code, listed.Body.String())
 
+		var active model.ActiveBanPage
 		var all []model.Record
 
-		require.NoError(t, json.Unmarshal(listed.Body.Bytes(), &all))
+		require.NoError(t, json.Unmarshal(listed.Body.Bytes(), &active))
+		all = active.Items
 		require.Len(t, all, 1)
 		require.Len(t, all[0].Sources, 1)
 		assert.Equal(t, model.SourceAutomatic, all[0].Sources[0].Kind)
@@ -949,4 +953,10 @@ func newTestServer(config server.Config) appkithttpserver.Handlers {
 // Destinations supplies the destination catalog used by administrative handler tests.
 func (noOpBanAdministration) Destinations() model.DestinationCatalog {
 	return model.DestinationCatalog{}
+}
+
+// ListActivePage supplies an active page for HTTP adapter tests.
+func (s noOpBanAdministration) ListActivePage(ctx context.Context, now time.Time, after string) (model.ActiveBanPage, error) {
+	records, err := s.ListActive(ctx, now)
+	return model.ActiveBanPage{Items: records}, err
 }

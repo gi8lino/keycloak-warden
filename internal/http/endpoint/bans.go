@@ -21,7 +21,8 @@ type BanAdministration interface {
 	BanManual(context.Context, bans.ManualBanRequest, time.Time) (model.Record, error)
 	Release(context.Context, string, model.ManualRouting, time.Time) (model.Record, error)
 	Destinations() model.DestinationCatalog
-	ListActive(context.Context, time.Time) ([]model.Record, error)
+	// ListActivePage reads one bounded active-ban page.
+	ListActivePage(context.Context, time.Time, string) (model.ActiveBanPage, error)
 	GetDecisionPage(context.Context, string, time.Time, int, int64) (model.Record, error)
 }
 
@@ -77,7 +78,12 @@ func decodeBanPayload(w http.ResponseWriter, r *http.Request) (model.CreateBanRe
 // ListBans returns current blocks and their independent sources.
 func ListBans(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		list, err := service.ListActive(r.Context(), time.Now())
+		query, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil || !validActiveQuery(query) {
+			httpresponse.Problem(w, http.StatusBadRequest, "Invalid active-ban cursor.")
+			return
+		}
+		list, err := service.ListActivePage(r.Context(), time.Now(), query.Get("after-ip"))
 		if writeBanError(w, logger, err) {
 			return
 		}
@@ -208,4 +214,14 @@ func Destinations(service BanAdministration) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		httpresponse.Respond(w, http.StatusOK, service.Destinations())
 	}
+}
+
+// validActiveQuery permits only one exclusive IP cursor.
+func validActiveQuery(query url.Values) bool {
+	for name, values := range query {
+		if name != "after-ip" || len(values) != 1 || values[0] == "" {
+			return false
+		}
+	}
+	return true
 }

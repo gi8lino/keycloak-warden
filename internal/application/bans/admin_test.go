@@ -405,3 +405,9 @@ func (r *fakeStore) RememberExpiryRecipients(context.Context, string, []string, 
 func (r *fakeStore) TakeExpiryRecipients(context.Context, string, string) ([]string, error) {
 	return nil, nil
 }
+
+// ListActivePage returns the fake store's active records in a bounded response.
+func (r *fakeStore) ListActivePage(ctx context.Context, now time.Time, after string) (model.ActiveBanPage, error) {
+	records, err := r.ListActive(ctx, now)
+	return model.ActiveBanPage{Items: records}, err
+}

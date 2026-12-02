@@ -39,6 +39,8 @@ var (
 // Store provides atomic ban transactions and read-only decision queries.
 type Store interface {
 	Writer
+	// ListActivePage returns a bounded active-ban page after the exclusive IP cursor.
+	ListActivePage(context.Context, time.Time, string) (model.ActiveBanPage, error)
 	// ListActive returns currently effective blocks.
 	ListActive(context.Context, time.Time) ([]model.Record, error)
 	// GetDecision returns the decision, including released historical decisions.

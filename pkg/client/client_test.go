@@ -242,7 +242,7 @@ func TestInsecureHTTPOptionRequests(t *testing.T) {
 			authHeader <- r.Header.Get("Authorization")
 			requestPath <- r.URL.Path
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte("[]"))
+			_, _ = w.Write([]byte("{}"))
 		}))
 		t.Cleanup(server.Close)
 
@@ -263,7 +263,7 @@ func TestInsecureHTTPOptionRequests(t *testing.T) {
 		redirected := make(chan struct{}, 1)
 		destination := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			redirected <- struct{}{}
-			_, _ = w.Write([]byte("[]"))
+			_, _ = w.Write([]byte("{}"))
 		}))
 		t.Cleanup(destination.Close)
 
@@ -365,7 +365,7 @@ func TestRequestOptions(t *testing.T) {
 	t.Run("response at configured limit is accepted", func(t *testing.T) {
 		t.Parallel()
 
-		c := responseLimitClient(t, "[]")
+		c := responseLimitClient(t, "{}")
 		_, err := c.List(t.Context())
 		require.NoError(t, err)
 	})
@@ -373,7 +373,7 @@ func TestRequestOptions(t *testing.T) {
 	t.Run("response exceeding configured limit is rejected", func(t *testing.T) {
 		t.Parallel()
 
-		c := responseLimitClient(t, "[] ")
+		c := responseLimitClient(t, "{} ")
 		_, err := c.List(t.Context())
 
 		require.ErrorContains(t, err, "exceeds 2 bytes")
@@ -468,7 +468,7 @@ func deadlineClient(t *testing.T, minimum, maximum time.Duration, options ...Opt
 		body := "{}"
 
 		if r.URL.Path == "/bans" {
-			body = "[]"
+			body = "{}"
 		}
 
 		return &http.Response{
