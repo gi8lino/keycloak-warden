@@ -59,6 +59,9 @@ The corresponding environment variables are `WARDEN__PRUNE_INTERVAL`, `WARDEN__O
 
 Pruning runs at startup and then on schedule. Counting observations are retained for at least 24 hours or the longest configured detection window, whichever is longer. Incidents, including hypothetical bans, use `--incident-retention` (default 30 days). Completed and exhausted notifications use the same retention from delivery completion. Pending notifications are not pruned. Reducing retention can permanently delete history on startup; back up the database first if that history is needed. Records can remain until the next successful prune. The maintenance status API reports effective incident and observation retention. Optimization does **not** run a full `VACUUM`; SQLite reuses freed pages, and its automatic WAL checkpointing remains enabled.
 
+Historical decision revisions, superseded delivery groups (including attempts and retries), and source-change entries also use `--incident-retention`. Current decision snapshots and current delivery groups are always retained, including exhausted deliveries that can still be retried. A recent attempt or retry preserves its historical group. Stable decision identities and active sources are never removed by pruning.
+
+
 Manual maintenance is available through the authenticated application API (`GET /maintenance`, `POST /maintenance/prune`, and `POST /maintenance/optimize`). Scheduled tasks continue unchanged, and operations are serialized to avoid overlapping housekeeping. These actions do not delete ban decisions or run `VACUUM`.
 
 ## Migration baselines

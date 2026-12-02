@@ -44,7 +44,7 @@ type Options struct {
 	MetricsEnabled bool
 	// Maintenance configures observation pruning and SQLite optimization.
 	Maintenance maintenance.Schedule
-	// IncidentRetention controls the lifetime of incident history and terminal notification deliveries.
+	// IncidentRetention controls the lifetime of incident, terminal notification and historical audit retention.
 	IncidentRetention time.Duration
 	// Version labels the running build in metrics.
 	Version string

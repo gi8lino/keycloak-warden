@@ -103,7 +103,7 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 		Validate(tinyflags.Between(maintenance.MinInterval, maintenance.MaxInterval)).
 		Value()
 
-	incidentRetention := command.Duration("incident-retention", maintenance.DefaultIncidentRetention, "Retention of incidents and terminal notification deliveries").
+	incidentRetention := command.Duration("incident-retention", maintenance.DefaultIncidentRetention, "Retention of incidents, terminal notifications and historical audit journals").
 		Section(sectionMaintenance).
 		Validate(tinyflags.Between(maintenance.MinIncidentRetention, maintenance.MaxIncidentRetention)).
 		Value()

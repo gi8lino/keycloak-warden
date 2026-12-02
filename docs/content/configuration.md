@@ -190,6 +190,9 @@ The shared `delivery` section accepts `retry-initial-delay` (default `10s`) and 
 
 The two maintenance intervals must be between `5m` and `8760h`. Intervals determine how frequently maintenance runs, **not** how long records are retained. `--incident-retention` (`WARDEN__INCIDENT_RETENTION`) accepts `24h` through `8760h` and defaults to `720h` (30 days). It controls incident history and completed or exhausted notification deliveries, measured from incident recording or delivery completion respectively. Pending notification deliveries are preserved. Counting observations retain at least 24 hours or the longest detection window, whichever is longer. Remove any old `incident-retention` YAML key; it is no longer supported. Lowering the retention can permanently delete history during startup pruning or subsequent maintenance.
 
+Historical decision revisions, superseded delivery groups (including attempts and retries), and source-change entries also use `--incident-retention`. Current decision snapshots and current delivery groups are always retained, including exhausted deliveries that can still be retried. A recent attempt or retry preserves its historical group. Stable decision identities and active sources are never removed by pruning.
+
+
 Administrative CLI commands (`ban`, `unban`, `list-active`, `inspect`, and `maintenance` subcommands) also accept `--request-timeout` (default `10s`), `--maintenance-timeout` (default `35s`), and `--max-response-bytes` (default `1048576`). These flags configure only the outgoing administrative HTTP client, not Warden's server request limits or outbound webhook destinations. Their corresponding environment variables are `WARDEN__REQUEST_TIMEOUT`, `WARDEN__MAINTENANCE_TIMEOUT`, and `WARDEN__MAX_RESPONSE_BYTES`. Both timeouts must be positive; the response limit must also be less than `MaxInt64`.
 
 Consult `warden serve --help` for the definitive list of supported flags for your installed release.

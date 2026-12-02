@@ -44,7 +44,7 @@ var (
 type Operation string
 
 const (
-	// OperationPrune deletes expired observations, incidents and terminal notifications.
+	// OperationPrune deletes expired observations, incidents, terminal notifications and historical audit journals.
 	OperationPrune Operation = "prune"
 	// OperationOptimize refreshes SQLite query-planner statistics.
 	OperationOptimize Operation = "optimize"
@@ -90,7 +90,7 @@ func validMaintenanceInterval(interval time.Duration) bool {
 type Retention struct {
 	// Observations controls the lifetime of counting data.
 	Observations time.Duration
-	// Incidents controls the lifetime of incident history and terminal notification deliveries.
+	// Incidents controls the lifetime of incident, terminal notification and historical audit retention.
 	Incidents time.Duration
 }
 
@@ -123,7 +123,7 @@ type Runner struct {
 	startedAt time.Time
 	// schedule configures normal recurrence.
 	schedule Schedule
-	// retention determines how long observations, incidents and terminal notifications remain available.
+	// retention determines how long observations, incidents, terminal notifications and historical audit journals remain available.
 	retention Retention
 	// logger records maintenance outcomes independently of HTTP access logging.
 	logger *slog.Logger
