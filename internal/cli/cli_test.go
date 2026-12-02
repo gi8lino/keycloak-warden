@@ -25,6 +25,27 @@ import (
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
+// assertServeFailureLogs checks the complete structured startup failure stream.
+func assertServeFailureLogs(t *testing.T, output io.Reader, event string, err error) {
+	t.Helper()
+
+	decoder := json.NewDecoder(output)
+	var startup, overrides, failure map[string]any
+
+	require.NoError(t, decoder.Decode(&startup))
+	require.NoError(t, decoder.Decode(&overrides))
+	require.NoError(t, decoder.Decode(&failure))
+	require.ErrorIs(t, decoder.Decode(new(any)), io.EOF)
+
+	assert.Equal(t, "INFO", startup["level"])
+	assert.Equal(t, "app_starting", startup["event"])
+	assert.Equal(t, "INFO", overrides["level"])
+	assert.Equal(t, "cli_overrides", overrides["event"])
+	assert.Equal(t, "ERROR", failure["level"])
+	assert.Equal(t, event, failure["event"])
+	assert.Equal(t, err.Error(), failure["error"])
+}
+
 func TestRun(t *testing.T) {
 	t.Parallel()
 
@@ -135,11 +156,7 @@ func TestRun(t *testing.T) {
 		require.ErrorIs(t, err, os.ErrNotExist)
 		assert.Empty(t, stderr.String())
 
-		var record map[string]any
-		require.NoError(t, json.Unmarshal(stdout.Bytes(), &record))
-		assert.Equal(t, "ERROR", record["level"])
-		assert.Equal(t, "config_load_failed", record["event"])
-		assert.Equal(t, err.Error(), record["error"])
+		assertServeFailureLogs(t, &stdout, "config_load_failed", err)
 	})
 
 	t.Run("serve reports missing configuration using text format", func(t *testing.T) {
@@ -159,7 +176,7 @@ func TestRun(t *testing.T) {
 		assert.Contains(t, stdout.String(), "level=ERROR")
 		assert.Contains(t, stdout.String(), "event=config_load_failed")
 		assert.Contains(t, stdout.String(), "missing.yaml")
-		assert.Equal(t, 1, strings.Count(stdout.String(), "\n"))
+		assert.Equal(t, 3, strings.Count(stdout.String(), "\n"))
 	})
 
 	t.Run("serve reports invalid detection policy once", func(t *testing.T) {
@@ -190,17 +207,7 @@ destinations:
 		require.ErrorContains(t, err, "ban destinations require a positive duration")
 		assert.Empty(t, stderr.String())
 
-		decoder := json.NewDecoder(&stdout)
-		var startup, overrides, failure map[string]any
-		require.NoError(t, decoder.Decode(&startup))
-		require.NoError(t, decoder.Decode(&overrides))
-		require.NoError(t, decoder.Decode(&failure))
-		assert.Equal(t, "app_starting", startup["event"])
-		assert.Equal(t, "cli_overrides", overrides["event"])
-		assert.Equal(t, "ERROR", failure["level"])
-		assert.Equal(t, "server_run_failed", failure["event"])
-		assert.Equal(t, err.Error(), failure["error"])
-		require.ErrorIs(t, decoder.Decode(new(any)), io.EOF)
+		assertServeFailureLogs(t, &stdout, "server_run_failed", err)
 	})
 
 	t.Run("serve rejects operational settings in YAML", func(t *testing.T) {
@@ -225,11 +232,7 @@ destinations:
 		require.ErrorContains(t, err, "invalid Warden YAML")
 		assert.Empty(t, stderr.String())
 
-		var record map[string]any
-		require.NoError(t, json.Unmarshal(stdout.Bytes(), &record))
-		assert.Equal(t, "ERROR", record["level"])
-		assert.Equal(t, "config_load_failed", record["event"])
-		assert.Equal(t, err.Error(), record["error"])
+		assertServeFailureLogs(t, &stdout, "config_load_failed", err)
 	})
 
 	t.Run("serve validates the secret", func(t *testing.T) {

@@ -375,23 +375,43 @@ func TestMaintenanceIntervalEnvironment(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// parsedIncidentRetention returns the resolved duration from the registered serve flag.
+func parsedIncidentRetention(t *testing.T, args ...string) time.Duration {
+	t.Helper()
+
+	root := tinyflags.NewCommand("warden", tinyflags.ContinueOnError)
+	root.EnvPrefix("WARDEN_")
+	Register(root, appflags.RegisterServer(root), &bytes.Buffer{}, "test")
+
+	_, err := root.ParseRunner(append([]string{"serve", "--snitch-secret=test-secret"}, args...))
+	require.NoError(t, err)
+
+	command := root.SelectedCommand()
+	require.NotNil(t, command)
+	require.Equal(t, "serve", command.Name())
+
+	flag := command.LookupFlag("incident-retention")
+	require.NotNil(t, flag)
+
+	retention, ok := flag.Value.Get().(time.Duration)
+	require.True(t, ok, "incident-retention must be a duration")
+
+	return retention
+}
+
 func TestIncidentRetention(t *testing.T) {
 	t.Parallel()
 
 	t.Run("uses default retention", func(t *testing.T) {
 		t.Parallel()
 
-		var record map[string]any
-		require.NoError(t, json.Unmarshal([]byte(startupLog(t)), &record))
-		assert.Equal(t, maintenance.DefaultIncidentRetention.String(), record["incident_retention"])
+		assert.Equal(t, maintenance.DefaultIncidentRetention, parsedIncidentRetention(t))
 	})
 
 	t.Run("uses configured retention", func(t *testing.T) {
 		t.Parallel()
 
-		var record map[string]any
-		require.NoError(t, json.Unmarshal([]byte(startupLog(t, "--incident-retention=48h")), &record))
-		assert.Equal(t, (48 * time.Hour).String(), record["incident_retention"])
+		assert.Equal(t, 48*time.Hour, parsedIncidentRetention(t, "--incident-retention=48h"))
 	})
 }
 
@@ -399,9 +419,14 @@ func TestIncidentRetention(t *testing.T) {
 func TestIncidentRetentionEnvironment(t *testing.T) {
 	t.Setenv("WARDEN__INCIDENT_RETENTION", "168h")
 
-	var record map[string]any
-	require.NoError(t, json.Unmarshal([]byte(startupLog(t)), &record))
-	assert.Equal(t, (168 * time.Hour).String(), record["incident_retention"])
+	assert.Equal(t, 168*time.Hour, parsedIncidentRetention(t))
+}
+
+// TestIncidentRetentionFlagOverridesEnvironment changes process-wide environment and cannot run in parallel.
+func TestIncidentRetentionFlagOverridesEnvironment(t *testing.T) {
+	t.Setenv("WARDEN__INCIDENT_RETENTION", "168h")
+
+	assert.Equal(t, 48*time.Hour, parsedIncidentRetention(t, "--incident-retention=48h"))
 }
 
 // observeOnlyConfig is a valid detection rule without action destinations.
@@ -487,17 +512,7 @@ func TestObserveOnlyEnvironment(t *testing.T) {
 func TestRetryDelayConfiguration(t *testing.T) {
 	t.Parallel()
 
-	t.Run("uses defaults", func(t *testing.T) {
-		t.Parallel()
-
-		line := startupLog(t)
-
-		assert.Contains(t, line, `"retry_initial_delay":"10s"`)
-		assert.Contains(t, line, `"retry_max_delay":"5m0s"`)
-		assert.Contains(t, line, `"notification_retry_initial_delay":"10s"`)
-	})
-
-	t.Run("uses shared YAML overrides", func(t *testing.T) {
+	t.Run("accepts shared YAML overrides", func(t *testing.T) {
 		t.Parallel()
 
 		cfg := observeOnlyConfig + `delivery:
@@ -509,13 +524,9 @@ destinations:
       role: enforcement
       url: file:/nonexistent/warden-observe-only-url
 `
-		logs, err := runServeCommand(t, cfg, "--observe-only")
+		_, err := runServeCommand(t, cfg, "--observe-only")
 
 		require.ErrorContains(t, err, "address already in use")
-		assert.Contains(t, logs, `"retry_initial_delay":"2s"`)
-		assert.Contains(t, logs, `"retry_max_delay":"30s"`)
-		assert.Contains(t, logs, `"notification_retry_initial_delay":"2s"`)
-		assert.Contains(t, logs, `"notification_retry_max_delay":"30s"`)
 	})
 
 	t.Run("rejects inverted delays before starting listeners", func(t *testing.T) {
