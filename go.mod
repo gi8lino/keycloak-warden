@@ -3,7 +3,7 @@ module github.com/gi8lino/keycloak-warden
 go 1.27.3
 
 require (
-	github.com/containeroo/appkit v0.11.1
+	github.com/containeroo/appkit v0.12.0
 	github.com/containeroo/httpkit v0.3.0
 	github.com/containeroo/notifykit v0.13.0
 	github.com/containeroo/resolver v0.6.1
