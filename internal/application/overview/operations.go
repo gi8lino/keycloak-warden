@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
-	"github.com/gi8lino/keycloak-warden/internal/application/events"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
@@ -49,7 +48,7 @@ type IncidentQuery struct {
 
 // Incidents returns recorded rule occurrences using a stable ID cursor.
 func (s *Service) Incidents(ctx context.Context, query IncidentQuery) (model.IncidentPage, error) {
-	if query.Kind != "" && !events.ValidKind(query.Kind) {
+	if query.Kind != "" && !model.EventKind(query.Kind).Valid() {
 		return model.IncidentPage{}, fmt.Errorf("%w: unsupported event category", ErrInvalid)
 	}
 

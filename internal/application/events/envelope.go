@@ -4,31 +4,23 @@ package events
 import (
 	"net/netip"
 	"time"
+
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
 const (
 	// SourceKeycloak identifies events emitted by the Keycloak Snitch listener.
 	SourceKeycloak = "keycloak"
 	// KindUser identifies user events.
-	KindUser = "user"
+	KindUser = string(model.EventUser)
 	// KindAdmin identifies administrative events.
-	KindAdmin = "admin"
+	KindAdmin = string(model.EventAdmin)
 	// TypeLoginError identifies failed Keycloak login attempts.
 	TypeLoginError = "LOGIN_ERROR"
 )
 
 // SchemaVersion identifies the Snitch event schema.
 const SchemaVersion = 2
-
-// ValidKind reports whether the kind identifies a supported event category.
-func ValidKind(kind string) bool {
-	switch kind {
-	case KindUser, KindAdmin:
-		return true
-	default:
-		return false
-	}
-}
 
 // Envelope carries exactly one typed Snitch event.
 type Envelope struct {
