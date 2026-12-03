@@ -64,3 +64,43 @@ func TestAllowedTransport(t *testing.T) {
 		assert.False(t, AllowedTransport(nil))
 	})
 }
+
+func TestIsLoopback(t *testing.T) {
+	t.Parallel()
+
+	t.Run("localhost is allowed", func(t *testing.T) {
+		t.Parallel()
+
+		assert.True(t, isLoopback("localhost"))
+	})
+
+	t.Run("IPv4 loopback is allowed", func(t *testing.T) {
+		t.Parallel()
+
+		assert.True(t, isLoopback("127.0.0.1"))
+	})
+
+	t.Run("IPv6 loopback is allowed", func(t *testing.T) {
+		t.Parallel()
+
+		assert.True(t, isLoopback("::1"))
+	})
+
+	t.Run("other loopback addresses are rejected", func(t *testing.T) {
+		t.Parallel()
+
+		assert.False(t, isLoopback("127.0.0.2"))
+	})
+
+	t.Run("empty host is rejected", func(t *testing.T) {
+		t.Parallel()
+
+		assert.False(t, isLoopback(""))
+	})
+
+	t.Run("remote host is rejected", func(t *testing.T) {
+		t.Parallel()
+
+		assert.False(t, isLoopback("example.org"))
+	})
+}

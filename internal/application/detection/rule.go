@@ -154,11 +154,11 @@ func (r Rule) Triggered(count int) bool {
 
 // Validate checks grouping and distinct keys.
 func (r Aggregation) Validate() error {
-	if r.GroupBy != GroupIP && r.GroupBy != GroupUser && r.GroupBy != GroupRealm {
+	if !validGroupBy(r.GroupBy) {
 		return errors.New("group-by must be ip, user-id or realm")
 	}
 
-	if r.Distinct != "" && r.Distinct != GroupIP && r.Distinct != GroupUser {
+	if !validDistinct(r.Distinct) {
 		return errors.New("distinct must be ip or user-id")
 	}
 
@@ -167,6 +167,26 @@ func (r Aggregation) Validate() error {
 	}
 
 	return nil
+}
+
+// validGroupBy reports whether the aggregation key is supported.
+func validGroupBy(group string) bool {
+	switch group {
+	case GroupIP, GroupUser, GroupRealm:
+		return true
+	default:
+		return false
+	}
+}
+
+// validDistinct reports whether the optional distinct aggregation key is supported.
+func validDistinct(distinct string) bool {
+	switch distinct {
+	case "", GroupIP, GroupUser:
+		return true
+	default:
+		return false
+	}
 }
 
 // Validate checks event and administrative filters.

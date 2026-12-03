@@ -12,6 +12,16 @@ const (
 	SourceManual SourceKind = "manual"
 )
 
+// Valid reports whether the kind identifies a supported ban source.
+func (k SourceKind) Valid() bool {
+	switch k {
+	case SourceAutomatic, SourceManual:
+		return true
+	default:
+		return false
+	}
+}
+
 // Source describes one active reason to block an IP address.
 type Source struct {
 	// Destination identifies the enforcement target governed by this source.

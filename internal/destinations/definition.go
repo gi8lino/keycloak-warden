@@ -20,6 +20,16 @@ const (
 	Notification Role = "notification"
 )
 
+// Valid reports whether the role identifies a supported destination capability.
+func (r Role) Valid() bool {
+	switch r {
+	case Enforcement, Notification:
+		return true
+	default:
+		return false
+	}
+}
+
 // Metadata describes an unresolved definition without exposing secrets.
 type Metadata struct {
 	// Provider identifies the configured provider type.

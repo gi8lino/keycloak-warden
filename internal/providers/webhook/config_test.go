@@ -6,6 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/gi8lino/keycloak-warden/internal/destinations"
 )
 
 func TestAllowedWebhook(t *testing.T) {
@@ -100,5 +102,53 @@ func TestSendResolved(t *testing.T) {
 			SendResolved: true,
 		}
 		require.ErrorContains(t, cfg.Validate(), "send-resolved requires notification role")
+	})
+}
+
+func TestConfigRole(t *testing.T) {
+	t.Parallel()
+
+	t.Run("omitted role defaults to notification", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := Config{URL: "https://example.com/hook"}
+
+		require.NoError(t, cfg.Validate())
+		assert.Equal(t, destinations.Notification, cfg.Metadata().Role)
+	})
+
+	t.Run("accepts explicit notification role", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := Config{
+			Role: destinations.Notification,
+			URL:  "https://example.com/hook",
+		}
+
+		require.NoError(t, cfg.Validate())
+		assert.Equal(t, destinations.Notification, cfg.Metadata().Role)
+	})
+
+	t.Run("accepts explicit enforcement role", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := Config{
+			Role: destinations.Enforcement,
+			URL:  "https://example.com/hook",
+		}
+
+		require.NoError(t, cfg.Validate())
+		assert.Equal(t, destinations.Enforcement, cfg.Metadata().Role)
+	})
+
+	t.Run("rejects unsupported role", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := Config{
+			Role: "unknown",
+			URL:  "https://example.com/hook",
+		}
+
+		require.ErrorContains(t, cfg.Validate(), "role must be notification or enforcement")
 	})
 }

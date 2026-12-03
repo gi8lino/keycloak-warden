@@ -43,7 +43,7 @@ func (c *Catalog) Register(name string, definition Definition) error {
 		return fmt.Errorf("target %q: provider must not be empty", id)
 	}
 
-	if metadata.Role != Enforcement && metadata.Role != Notification {
+	if !metadata.Role.Valid() {
 		return fmt.Errorf("target %q: role must be notification or enforcement", id)
 	}
 

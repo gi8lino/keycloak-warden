@@ -548,3 +548,71 @@ func TestNamedRule(t *testing.T) {
 		assert.ErrorContains(t, ValidateRules([]Rule{admin, admin}), "duplicate rule")
 	})
 }
+
+func TestValidGroupBy(t *testing.T) {
+	t.Parallel()
+
+	t.Run("ip is valid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.True(t, validGroupBy(GroupIP))
+	})
+
+	t.Run("user is valid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.True(t, validGroupBy(GroupUser))
+	})
+
+	t.Run("realm is valid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.True(t, validGroupBy(GroupRealm))
+	})
+
+	t.Run("empty is invalid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.False(t, validGroupBy(""))
+	})
+
+	t.Run("unsupported value is invalid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.False(t, validGroupBy("unknown"))
+	})
+}
+
+func TestValidDistinct(t *testing.T) {
+	t.Parallel()
+
+	t.Run("ip is valid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.True(t, validDistinct(GroupIP))
+	})
+
+	t.Run("user is valid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.True(t, validDistinct(GroupUser))
+	})
+
+	t.Run("empty is valid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.True(t, validDistinct(""))
+	})
+
+	t.Run("realm is invalid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.False(t, validDistinct(GroupRealm))
+	})
+
+	t.Run("unsupported value is invalid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.False(t, validDistinct("unknown"))
+	})
+}

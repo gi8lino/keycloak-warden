@@ -16,6 +16,16 @@ const (
 	NotificationBanExpired NotificationKind = "ban-expired"
 )
 
+// Valid reports whether the kind identifies a supported notification occurrence.
+func (k NotificationKind) Valid() bool {
+	switch k {
+	case NotificationIncident, NotificationManualBan, NotificationManualRelease, NotificationBanExpired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Notification is the immutable occurrence sent to a notification webhook.
 // Exactly one of Incident, Manual and Expiry is present, according to Kind.
 type Notification struct {

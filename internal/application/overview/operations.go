@@ -49,9 +49,7 @@ type IncidentQuery struct {
 
 // Incidents returns recorded rule occurrences using a stable ID cursor.
 func (s *Service) Incidents(ctx context.Context, query IncidentQuery) (model.IncidentPage, error) {
-	if query.Kind != "" &&
-		query.Kind != events.KindUser &&
-		query.Kind != events.KindAdmin {
+	if query.Kind != "" && !events.ValidKind(query.Kind) {
 		return model.IncidentPage{}, fmt.Errorf("%w: unsupported event category", ErrInvalid)
 	}
 

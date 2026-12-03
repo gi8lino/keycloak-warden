@@ -21,5 +21,10 @@ func AllowedTransport(u *url.URL) bool {
 
 // isLoopback identifies hosts permitted to use plaintext HTTP for local development.
 func isLoopback(host string) bool {
-	return host == "localhost" || host == "127.0.0.1" || host == "::1"
+	switch host {
+	case "localhost", "127.0.0.1", "::1":
+		return true
+	default:
+		return false
+	}
 }

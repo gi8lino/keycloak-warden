@@ -22,7 +22,7 @@ import (
 // Config configures an outbound HTTP destination.
 type Config struct {
 	// Role selects the webhook payload contract: notification (default) or enforcement.
-	Role string `yaml:"role"`
+	Role destinations.Role `yaml:"role"`
 	// SendResolved enables notification of effective timed ban releases.
 	SendResolved bool `yaml:"send-resolved"`
 	// MaxAttempts limits delivery attempts per revision or incident; omission inherits the default.
@@ -45,7 +45,7 @@ type Config struct {
 func (target Config) Metadata() destinations.Metadata {
 	role := destinations.Notification
 	if target.Role != "" {
-		role = destinations.Role(target.Role)
+		role = target.Role
 	}
 	return destinations.Metadata{
 		Provider:     "webhook",
@@ -57,11 +57,12 @@ func (target Config) Metadata() destinations.Metadata {
 
 // Validate checks unresolved endpoint settings and header names.
 func (target Config) Validate() error {
-	if target.Role != "" && target.Role != "notification" && target.Role != "enforcement" {
+	role := target.Metadata().Role
+	if !role.Valid() {
 		return errors.New("role must be notification or enforcement")
 	}
 
-	if target.SendResolved && target.Metadata().Role != destinations.Notification {
+	if target.SendResolved && role != destinations.Notification {
 		return errors.New("send-resolved requires notification role")
 	}
 

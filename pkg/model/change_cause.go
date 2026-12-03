@@ -15,3 +15,13 @@ const (
 	// ChangeReconciled identifies a revision caused by decision reconciliation.
 	ChangeReconciled ChangeCause = "reconciled"
 )
+
+// Valid reports whether the cause identifies a supported decision workflow.
+func (c ChangeCause) Valid() bool {
+	switch c {
+	case ChangeAutomatic, ChangeManual, ChangeRelease, ChangeExpiry, ChangeReconciled:
+		return true
+	default:
+		return false
+	}
+}

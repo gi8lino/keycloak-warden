@@ -72,3 +72,31 @@ func TestEnvelopeAccessors(t *testing.T) {
 		assert.Empty(t, event.ActorRealmID())
 	})
 }
+
+func TestValidKind(t *testing.T) {
+	t.Parallel()
+
+	t.Run("user is valid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.True(t, ValidKind(KindUser))
+	})
+
+	t.Run("admin is valid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.True(t, ValidKind(KindAdmin))
+	})
+
+	t.Run("empty is invalid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.False(t, ValidKind(""))
+	})
+
+	t.Run("unsupported value is invalid", func(t *testing.T) {
+		t.Parallel()
+
+		assert.False(t, ValidKind("unknown"))
+	})
+}

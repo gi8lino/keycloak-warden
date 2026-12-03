@@ -20,6 +20,16 @@ const (
 // SchemaVersion identifies the Snitch event schema.
 const SchemaVersion = 2
 
+// ValidKind reports whether the kind identifies a supported event category.
+func ValidKind(kind string) bool {
+	switch kind {
+	case KindUser, KindAdmin:
+		return true
+	default:
+		return false
+	}
+}
+
 // Envelope carries exactly one typed Snitch event.
 type Envelope struct {
 	// Version identifies the Snitch event schema.
