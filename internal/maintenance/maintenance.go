@@ -50,6 +50,16 @@ const (
 	OperationOptimize Operation = "optimize"
 )
 
+// Valid reports whether the state is a supported Operation state.
+func (o Operation) Valid() bool {
+	switch o {
+	case OperationPrune, OperationOptimize:
+		return true
+	default:
+		return false
+	}
+}
+
 // Trigger identifies how a maintenance execution was initiated.
 type Trigger string
 
@@ -59,6 +69,16 @@ const (
 	// TriggerScheduled identifies an execution started by the scheduler.
 	TriggerScheduled Trigger = "scheduled"
 )
+
+// Valid reports whether the state is a supported Trigger state.
+func (t Trigger) Valid() bool {
+	switch t {
+	case TriggerManual, TriggerScheduled:
+		return true
+	default:
+		return false
+	}
+}
 
 // Schedule configures the independent database maintenance intervals.
 type Schedule struct {
@@ -204,7 +224,7 @@ func (r *Runner) Snapshot() model.Maintenance {
 
 // Trigger runs one operator-requested maintenance operation and returns ErrBusy on overlap.
 func (r *Runner) Trigger(ctx context.Context, operation Operation) error {
-	if operation != OperationPrune && operation != OperationOptimize {
+	if !operation.Valid() {
 		return ErrInvalidOperation
 	}
 

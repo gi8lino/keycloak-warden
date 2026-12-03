@@ -11,4 +11,11 @@ const (
 )
 
 // Valid reports whether the state represents a supported desired blocking state.
-func (s DecisionState) Valid() bool { return s == DecisionBanned || s == DecisionUnbanned }
+func (s DecisionState) Valid() bool {
+	switch s {
+	case DecisionBanned, DecisionUnbanned:
+		return true
+	default:
+		return false
+	}
+}

@@ -37,7 +37,14 @@ const (
 )
 
 // Valid reports whether o represents a known attempt outcome.
-func (o AttemptOutcome) Valid() bool { return o == AttemptSucceeded || o == AttemptFailed }
+func (o AttemptOutcome) Valid() bool {
+	switch o {
+	case AttemptSucceeded, AttemptFailed:
+		return true
+	default:
+		return false
+	}
+}
 
 // Current reports whether the status can describe a decision's latest revision.
 // Superseded belongs exclusively to older revisions in the historical timeline.

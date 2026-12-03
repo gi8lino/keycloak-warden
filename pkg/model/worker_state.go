@@ -14,5 +14,10 @@ const (
 
 // Valid reports whether the state is a supported worker lifecycle state.
 func (s WorkerState) Valid() bool {
-	return s == WorkerIdle || s == WorkerProcessing || s == WorkerStopped
+	switch s {
+	case WorkerIdle, WorkerProcessing, WorkerStopped:
+		return true
+	default:
+		return false
+	}
 }
