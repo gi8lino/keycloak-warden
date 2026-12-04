@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.29
 
 # GoReleaser supplies one prebuilt binary per TARGETPLATFORM; do not rebuild.
-FROM --platform=$BUILDPLATFORM alpine:3.24 AS prep
+FROM --platform=$BUILDPLATFORM alpine:3.25 AS prep
 
 RUN install -d -o 0 -g 0 -m 2775 /outfs/config /outfs/data /outfs/tmp
 
