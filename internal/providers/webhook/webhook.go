@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/containeroo/notifykit/notify"
 	"github.com/containeroo/notifykit/response"
@@ -22,17 +23,25 @@ const (
 
 // NewTarget configures Notifykit with Warden's JSON delivery limits and response policy.
 // The supplied HTTP client owns timeout and redirect policy.
-func NewTarget(endpoint string, headers map[string]string, client *http.Client, rule *response.Rule) *notifywebhook.Target {
+func NewTarget(endpoint string, headers map[string]string, client *http.Client, rule *response.Rule, userAgent string) *notifywebhook.Target {
 	opts := []notifywebhook.Option{
 		notifywebhook.WithURL(endpoint),
-		notifywebhook.WithHeaders(headers),
-		notifywebhook.WithHeader("Content-Type", "application/json"),
+		notifywebhook.WithHeader("User-Agent", userAgent),
 		notifywebhook.WithClient(client),
 		notifywebhook.WithValidateJSON(),
 		notifywebhook.WithRequestBodyLimit(maxBodyBytes),
 		notifywebhook.WithResponseBodyLimit(maxResponseBytes),
 		notifywebhook.WithDiscardResponseBody(),
 	}
+
+	// Keep the sender identity fixed, including differently cased configured headers.
+	for name, value := range headers {
+		if !strings.EqualFold(name, "User-Agent") {
+			opts = append(opts, notifywebhook.WithHeader(name, value))
+		}
+	}
+
+	opts = append(opts, notifywebhook.WithHeader("Content-Type", "application/json"))
 
 	if rule != nil {
 		opts = append(opts, notifywebhook.WithResponseRule(*rule))

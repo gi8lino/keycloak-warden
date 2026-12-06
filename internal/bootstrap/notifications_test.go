@@ -121,6 +121,6 @@ func buildNotifications(cfg config.Destinations) (map[string]notifications.Targe
 	if err != nil {
 		return nil, err
 	}
-	targets, err := BuildDestinations(catalog, config.Delivery{}, false)
+	targets, err := BuildDestinations(catalog, config.Delivery{}, false, "test")
 	return targets.Notifications, err
 }

@@ -952,7 +952,7 @@ func buildEnforcement(cfg config.Destinations, policies ...config.Delivery) (map
 	if len(policies) > 0 {
 		delivery = policies[0]
 	}
-	targets, err := BuildDestinations(catalog, delivery, false)
+	targets, err := BuildDestinations(catalog, delivery, false, "test")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -988,11 +988,14 @@ func TestBuildDestinations(t *testing.T) {
 		require.NoError(t, err)
 
 		global := 4
-		targets, err := BuildDestinations(catalog, config.Delivery{MaxAttempts: &global}, false)
+		targets, err := BuildDestinations(catalog, config.Delivery{MaxAttempts: &global}, false, "v1.2.3")
 		require.NoError(t, err)
 
 		assert.Len(t, targets.Enforcement, 2)
 		assert.Len(t, targets.Notifications, 1)
+		assert.Equal(t, "warden/1.2.3", targets.Enforcement["edge"].Provider.(cloudflare.Provider).UserAgent)
+		assert.Equal(t, "warden/1.2.3", targets.Enforcement["firewall"].Provider.(webhook.Provider[model.Decision]).Target.Headers["User-Agent"])
+		assert.Equal(t, "warden/1.2.3", targets.Notifications["ops"].Provider.(webhook.Provider[model.Notification]).Target.Headers["User-Agent"])
 		assert.IsType(t, cloudflare.Provider{}, targets.Enforcement["edge"].Provider)
 		assert.IsType(t, webhook.Provider[model.Decision]{}, targets.Enforcement["firewall"].Provider)
 		assert.IsType(t, webhook.Provider[model.Notification]{}, targets.Notifications["ops"].Provider)
@@ -1024,14 +1027,14 @@ func TestBuildDestinations(t *testing.T) {
 		catalog, err := cfg.Catalog()
 		require.NoError(t, err)
 
-		targets, err := BuildDestinations(catalog, config.Delivery{}, true)
+		targets, err := BuildDestinations(catalog, config.Delivery{}, true, "test")
 		require.NoError(t, err)
 
 		assert.Empty(t, targets.Enforcement)
 		assert.Contains(t, targets.Notifications, "ops")
 		assert.Equal(t, []string{"edge", "firewall"}, catalog.NamesFor(destinations.Enforcement))
 
-		_, err = BuildDestinations(catalog, config.Delivery{}, false)
+		_, err = BuildDestinations(catalog, config.Delivery{}, false, "test")
 		require.ErrorContains(t, err, "zone-id")
 	})
 
@@ -1046,7 +1049,7 @@ func TestBuildDestinations(t *testing.T) {
 		catalog, err := cfg.Catalog()
 		require.NoError(t, err)
 
-		_, err = BuildDestinations(catalog, config.Delivery{}, true)
+		_, err = BuildDestinations(catalog, config.Delivery{}, true, "test")
 		require.ErrorContains(t, err, `target "webhook.ops": url:`)
 	})
 
@@ -1068,7 +1071,7 @@ func TestBuildDestinations(t *testing.T) {
 		catalog, err := cfg.Catalog()
 		require.NoError(t, err)
 
-		_, err = BuildDestinations(catalog, config.Delivery{}, false)
+		_, err = BuildDestinations(catalog, config.Delivery{}, false, "test")
 		require.ErrorContains(t, err, `destinations "primary" and "secondary" reference the same exclusive cloudflare resource`)
 	})
 
@@ -1084,10 +1087,26 @@ func TestBuildDestinations(t *testing.T) {
 		catalog, err := cfg.Catalog()
 		require.NoError(t, err)
 
-		targets, err := BuildDestinations(catalog, config.Delivery{}, false)
+		targets, err := BuildDestinations(catalog, config.Delivery{}, false, "test")
 		require.NoError(t, err)
 
 		assert.Len(t, targets.Notifications, 2)
 		assert.Equal(t, targets.Notifications["first"].Identity, targets.Notifications["second"].Identity)
+	})
+}
+
+func TestProviderUserAgent(t *testing.T) {
+	t.Parallel()
+	t.Run("release version", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "warden/1.2.3", providerUserAgent("v1.2.3"))
+	})
+	t.Run("development build", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "warden/dev", providerUserAgent("dev"))
+	})
+	t.Run("missing build metadata", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "warden/dev", providerUserAgent(""))
 	})
 }

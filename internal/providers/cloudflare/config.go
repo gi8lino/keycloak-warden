@@ -46,7 +46,7 @@ func (target Config) Validate() error {
 
 // Build resolves credentials and constructs a Cloudflare enforcement provider.
 func (target Config) Build(deps destinations.Dependencies) (destinations.Bound, error) {
-	provider, err := buildCloudflare(target, deps.Client, deps.Resolver)
+	provider, err := buildCloudflare(target, deps.Client, deps.Resolver, deps.UserAgent)
 	if err != nil {
 		return destinations.Bound{}, err
 	}
@@ -63,6 +63,7 @@ func buildCloudflare(
 	target Config,
 	client *http.Client,
 	registry *resolver.Registry,
+	userAgent string,
 ) (Provider, error) {
 	zoneID, err := registry.ResolveVariable(target.ZoneID)
 	if err != nil {
@@ -79,9 +80,10 @@ func buildCloudflare(
 	}
 
 	return Provider{
-		RulesURL: "https://api.cloudflare.com/client/v4/zones/" + strings.ToLower(zoneID) + "/firewall/access_rules/rules",
-		Token:    token,
-		Client:   client,
+		RulesURL:  "https://api.cloudflare.com/client/v4/zones/" + strings.ToLower(zoneID) + "/firewall/access_rules/rules",
+		Token:     token,
+		Client:    client,
+		UserAgent: userAgent,
 	}, nil
 }
 

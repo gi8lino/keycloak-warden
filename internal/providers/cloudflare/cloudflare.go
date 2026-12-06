@@ -32,6 +32,8 @@ const (
 
 // Provider manages blocks in one Cloudflare zone.
 type Provider struct {
+	// UserAgent is the sender identity supplied by application startup.
+	UserAgent string
 	// RulesURL points to the zone's IP Access rules endpoint.
 	RulesURL string
 	// Token authorizes zone firewall changes.
@@ -209,6 +211,7 @@ func (p Provider) call(ctx context.Context, method, endpoint string, body any) (
 
 	req.Header.Set("Authorization", "Bearer "+p.Token)
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", p.UserAgent)
 
 	resp, err := p.Client.Do(req)
 	if err != nil {

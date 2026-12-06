@@ -46,7 +46,7 @@ type Options struct {
 	Maintenance maintenance.Schedule
 	// IncidentRetention controls the lifetime of incident, terminal notification and historical audit retention.
 	IncidentRetention time.Duration
-	// Version labels the running build in metrics.
+	// Version identifies the running build in metrics and outbound provider requests.
 	Version string
 }
 
@@ -126,7 +126,7 @@ func Run(parent context.Context, options Options) (err error) {
 		}
 	}
 
-	targets, err := bootstrap.BuildDestinations(catalog, options.Config.Delivery, options.ObserveOnly)
+	targets, err := bootstrap.BuildDestinations(catalog, options.Config.Delivery, options.ObserveOnly, options.Version)
 	if err != nil {
 		return err
 	}

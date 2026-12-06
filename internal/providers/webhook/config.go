@@ -123,7 +123,7 @@ func validateHeaderName(name string) error {
 func (target Config) Build(deps destinations.Dependencies) (destinations.Bound, error) {
 	switch target.Metadata().Role {
 	case destinations.Enforcement:
-		provider, err := buildWebhook(target, deps.Client, deps.Resolver, decisionSamples()...)
+		provider, err := buildWebhook(target, deps.Client, deps.Resolver, deps.UserAgent, decisionSamples()...)
 		if err != nil {
 			return destinations.Bound{}, err
 		}
@@ -136,7 +136,7 @@ func (target Config) Build(deps destinations.Dependencies) (destinations.Bound, 
 		if target.SendResolved {
 			samples = append(samples, expirySamples()...)
 		}
-		provider, err := buildWebhook(target, deps.Client, deps.Resolver, samples...)
+		provider, err := buildWebhook(target, deps.Client, deps.Resolver, deps.UserAgent, samples...)
 		if err != nil {
 			return destinations.Bound{}, err
 		}
@@ -154,6 +154,7 @@ func buildWebhook[T any](
 	target Config,
 	client *http.Client,
 	registry *resolver.Registry,
+	userAgent string,
 	samples ...T,
 ) (Provider[T], error) {
 	endpoint, err := resolveWebhookURL(registry, target.URL)
@@ -187,7 +188,7 @@ func buildWebhook[T any](
 	}
 
 	provider := Provider[T]{
-		Target:       NewTarget(endpoint, headers, client, responseRule),
+		Target:       NewTarget(endpoint, headers, client, responseRule, userAgent),
 		Template:     bodyTemplate,
 		TemplateVars: vars,
 	}

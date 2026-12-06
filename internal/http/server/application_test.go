@@ -451,7 +451,7 @@ func TestNewApplication(t *testing.T) {
 		destinations := map[string]enforcement.Target{
 			"notify": {
 				Provider: webhook.Provider[model.Decision]{
-					Target: webhook.NewTarget(target.URL, map[string]string{"X-Api-Key": "expected"}, target.Client(), nil),
+					Target: webhook.NewTarget(target.URL, map[string]string{"X-Api-Key": "expected"}, target.Client(), nil, "warden/test"),
 				},
 				MaxAttempts: retry.DefaultMaxAttempts,
 			},

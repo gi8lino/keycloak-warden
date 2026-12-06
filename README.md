@@ -8,6 +8,8 @@
 
 Warden evaluates named detection rules against user and administrative events reported by [Keycloak Snitch](https://github.com/gi8lino/keycloak-snitch) and can automatically block offending IP addresses through Cloudflare or HTTP webhooks. Named rule threshold hits are recorded as incidents and can independently notify selected Slack, Teams or webhook destinations.
 
+Outbound Cloudflare and webhook requests always identify the running build with `User-Agent: warden/<version>`. This header cannot be overridden through destination configuration.
+
 It uses SQLite to persist decisions, supports manual bans and protected IPs/CIDRs, and reliably retries failed deliveries. Observe-only mode records hypothetical automatic bans without enforcing them. Exhausted current-revision deliveries can be explicitly retried without discarding their attempt history. An append-only revision journal records new ban, release, and extension events for the authenticated administration API.
 
 ## How it works

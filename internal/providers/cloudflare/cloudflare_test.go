@@ -37,6 +37,7 @@ func TestProviderApply(t *testing.T) {
 		var mu sync.Mutex
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, "Bearer secret", r.Header.Get("Authorization"))
+			assert.Equal(t, "warden/test", r.Header.Get("User-Agent"))
 
 			switch r.Method {
 			case http.MethodGet:
@@ -77,7 +78,7 @@ func TestProviderApply(t *testing.T) {
 		}))
 		defer server.Close()
 
-		p := Provider{
+		p := Provider{UserAgent: "warden/test",
 			RulesURL: server.URL + "/rules",
 			Client:   server.Client(),
 			Token:    "secret",
@@ -102,7 +103,7 @@ func TestProviderApply(t *testing.T) {
 	t.Run("rejects unknown desired state before calling Cloudflare", func(t *testing.T) {
 		t.Parallel()
 
-		p := Provider{}
+		p := Provider{UserAgent: "warden/test"}
 
 		require.ErrorContains(t, p.Deliver(t.Context(), model.Decision{IP: "203.0.113.1"}), "invalid decision state")
 	})
@@ -116,7 +117,7 @@ func TestProviderApply(t *testing.T) {
 		}))
 		defer server.Close()
 
-		p := Provider{RulesURL: server.URL, Client: server.Client()}
+		p := Provider{UserAgent: "warden/test", RulesURL: server.URL, Client: server.Client()}
 
 		require.EqualError(t, p.Deliver(t.Context(), model.Decision{IP: "203.0.113.1", State: model.DecisionBanned}), "Cloudflare HTTP 403 (code 10000)")
 	})
@@ -127,7 +128,7 @@ func TestProviderApply(t *testing.T) {
 		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(429) }))
 		defer s.Close()
 
-		p := Provider{
+		p := Provider{UserAgent: "warden/test",
 			RulesURL: s.URL,
 			Client:   s.Client(),
 			Token:    "secret",
@@ -146,7 +147,7 @@ func callResponse(t *testing.T, body string) error {
 	}))
 	t.Cleanup(server.Close)
 
-	provider := Provider{
+	provider := Provider{UserAgent: "warden/test",
 		RulesURL: server.URL,
 		Client:   server.Client(),
 	}
@@ -252,7 +253,7 @@ func TestFindPagination(t *testing.T) {
 		}))
 		defer server.Close()
 
-		ids, err := (Provider{RulesURL: server.URL, Client: server.Client()}).find(t.Context(), want)
+		ids, err := (Provider{UserAgent: "warden/test", RulesURL: server.URL, Client: server.Client()}).find(t.Context(), want)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"owned-one", "owned-two"}, ids)
 		assert.EqualValues(t, 2, requests.Load())
@@ -268,7 +269,7 @@ func TestFindPagination(t *testing.T) {
 		}))
 		defer server.Close()
 
-		ids, err := (Provider{RulesURL: server.URL, Client: server.Client()}).find(t.Context(), want)
+		ids, err := (Provider{UserAgent: "warden/test", RulesURL: server.URL, Client: server.Client()}).find(t.Context(), want)
 
 		require.ErrorContains(t, err, "pagination exceeds supported bounds")
 		assert.Nil(t, ids)
@@ -283,7 +284,7 @@ func TestFindPagination(t *testing.T) {
 		}))
 		defer server.Close()
 
-		_, err := (Provider{RulesURL: server.URL, Client: server.Client()}).find(t.Context(), want)
+		_, err := (Provider{UserAgent: "warden/test", RulesURL: server.URL, Client: server.Client()}).find(t.Context(), want)
 
 		require.ErrorContains(t, err, "pagination exceeds supported bounds")
 	})
@@ -301,7 +302,7 @@ func TestFindPagination(t *testing.T) {
 		}))
 		defer server.Close()
 
-		_, err := (Provider{RulesURL: server.URL, Client: server.Client()}).find(t.Context(), want)
+		_, err := (Provider{UserAgent: "warden/test", RulesURL: server.URL, Client: server.Client()}).find(t.Context(), want)
 
 		require.ErrorContains(t, err, "Cloudflare HTTP 502")
 	})
@@ -316,7 +317,7 @@ func TestFindPagination(t *testing.T) {
 		}))
 		defer server.Close()
 
-		ids, err := (Provider{RulesURL: server.URL, Client: server.Client()}).find(t.Context(), want)
+		ids, err := (Provider{UserAgent: "warden/test", RulesURL: server.URL, Client: server.Client()}).find(t.Context(), want)
 		require.NoError(t, err)
 		assert.Empty(t, ids)
 		assert.EqualValues(t, 1, requests.Load())
@@ -336,7 +337,7 @@ func TestDeliveryDeadlineCoversPagination(t *testing.T) {
 		_, _ = w.Write([]byte(`{"success":true,"result":[],"result_info":{"total_pages":100}}`))
 	}))
 	defer server.Close()
-	provider := Provider{RulesURL: server.URL, Client: &http.Client{Timeout: 100 * time.Millisecond}}
+	provider := Provider{UserAgent: "warden/test", RulesURL: server.URL, Client: &http.Client{Timeout: 100 * time.Millisecond}}
 	started := time.Now()
 	err := provider.Deliver(t.Context(), model.Decision{ID: "one", IP: "203.0.113.1", State: model.DecisionBanned})
 	require.Error(t, err)

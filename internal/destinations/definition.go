@@ -44,6 +44,8 @@ type Metadata struct {
 
 // Dependencies supplies common transport and value resolution to provider construction.
 type Dependencies struct {
+	// UserAgent identifies the running build in every provider request.
+	UserAgent string
 	// Client owns HTTP timeout and redirect policy.
 	Client *http.Client
 	// Resolver resolves configured endpoint values and credentials.

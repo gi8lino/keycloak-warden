@@ -4,6 +4,7 @@ package bootstrap
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/containeroo/resolver"
@@ -27,11 +28,11 @@ type Targets struct {
 
 // BuildDestinations constructs configured providers and checks exclusive resource ownership.
 // Observe-only mode skips enforcement construction and secret resolution entirely.
-func BuildDestinations(catalog *destinations.Catalog, delivery config.Delivery, observeOnly bool) (Targets, error) {
+func BuildDestinations(catalog *destinations.Catalog, delivery config.Delivery, observeOnly bool, version string) (Targets, error) {
 	if err := delivery.Validate(); err != nil {
 		return Targets{}, err
 	}
-	deps := providerDependencies()
+	deps := providerDependencies(version)
 	targets := Targets{
 		Enforcement:   make(map[string]enforcement.Target),
 		Notifications: make(map[string]notifications.Target),
@@ -90,7 +91,7 @@ func BuildDestinations(catalog *destinations.Catalog, delivery config.Delivery, 
 }
 
 // providerDependencies constructs the common bounded transport and value resolver.
-func providerDependencies() destinations.Dependencies {
+func providerDependencies(version string) destinations.Dependencies {
 	client := &http.Client{
 		Timeout:       defaultClientTimeout,
 		CheckRedirect: noRedirect,
@@ -102,12 +103,22 @@ func providerDependencies() destinations.Dependencies {
 	)
 
 	return destinations.Dependencies{
-		Client:   client,
-		Resolver: registry,
+		Client:    client,
+		UserAgent: providerUserAgent(version),
+		Resolver:  registry,
 	}
 }
 
 // noRedirect prevents credentials from being forwarded to another endpoint.
 func noRedirect(_ *http.Request, _ []*http.Request) error {
 	return http.ErrUseLastResponse
+}
+
+// providerUserAgent formats build metadata once for every outbound provider.
+func providerUserAgent(version string) string {
+	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
+	if version == "" {
+		version = "dev"
+	}
+	return "warden/" + version
 }
