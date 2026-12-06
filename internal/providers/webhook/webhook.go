@@ -26,7 +26,7 @@ const (
 func NewTarget(endpoint string, headers map[string]string, client *http.Client, rule *response.Rule, userAgent string) *notifywebhook.Target {
 	opts := []notifywebhook.Option{
 		notifywebhook.WithURL(endpoint),
-		notifywebhook.WithHeader("User-Agent", userAgent),
+		notifywebhook.WithUserAgent(userAgent),
 		notifywebhook.WithClient(client),
 		notifywebhook.WithValidateJSON(),
 		notifywebhook.WithRequestBodyLimit(maxBodyBytes),
