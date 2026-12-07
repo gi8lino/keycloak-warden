@@ -3,7 +3,7 @@ name: Autorelease
 
 # Only PR metadata is processed. Do not checkout or execute PR code here.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - synchronize
       - labeled
