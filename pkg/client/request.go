@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -35,30 +36,14 @@ func (c *Client) doWithTimeout(
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	var body io.Reader
-
-	if payload != nil {
-		encoded, err := json.Marshal(payload)
-		if err != nil {
-			return err
-		}
-
-		body = bytes.NewReader(encoded)
-	}
-
-	destination := *c.url
-	// Preserve the optional, URL-encoded inspection history page.
-	pathPart, query, hasQuery := strings.Cut(path, "?")
-	decodedPath, err := url.PathUnescape(pathPart)
+	body, err := encodeRequestBody(payload)
 	if err != nil {
-		return fmt.Errorf("invalid administrative request path: %w", err)
+		return err
 	}
 
-	destination.Path = c.url.Path + decodedPath
-	destination.RawPath = c.url.EscapedPath() + pathPart
-
-	if hasQuery {
-		destination.RawQuery = query
+	destination, err := c.requestURL(path)
+	if err != nil {
+		return err
 	}
 
 	req, err := http.NewRequestWithContext(ctx, method, destination.String(), body)
@@ -79,31 +64,77 @@ func (c *Client) doWithTimeout(
 	defer res.Body.Close() // nolint:errcheck
 
 	if !httpkitresponse.IsSuccessfulStatus(res.StatusCode) {
-		message, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
-		var problem struct {
-			// Error contains the safe error message returned by the API.
-			Error string `json:"error"`
-		}
-		text := strings.TrimSpace(string(message))
-
-		if json.Unmarshal(message, &problem) == nil && problem.Error != "" {
-			text = problem.Error
-		}
-
-		if len(text) > 256 {
-			text = text[:256]
-		}
-
-		return &Error{Code: res.StatusCode, Message: text}
+		return responseError(res)
 	}
 
+	return c.decodeResponse(res.Body, target)
+}
+
+// encodeRequestBody marshals an optional JSON request body.
+func encodeRequestBody(payload any) (io.Reader, error) {
+	if payload == nil {
+		return nil, nil
+	}
+
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+
+	return bytes.NewReader(encoded), nil
+}
+
+// requestURL joins an escaped API path and its query to the configured base URL.
+func (c *Client) requestURL(path string) (url.URL, error) {
+	destination := *c.url
+	pathPart, query, hasQuery := strings.Cut(path, "?")
+	decodedPath, err := url.PathUnescape(pathPart)
+	if err != nil {
+		return url.URL{}, fmt.Errorf("invalid administrative request path: %w", err)
+	}
+
+	destination.Path = c.url.Path + decodedPath
+	destination.RawPath = c.url.EscapedPath() + pathPart
+	if hasQuery {
+		destination.RawQuery = query
+	}
+
+	return destination, nil
+}
+
+// responseError extracts a bounded diagnostic while preserving the HTTP status.
+func responseError(res *http.Response) error {
+	message, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
+	var problem struct {
+		// Error contains the safe error message returned by the API.
+		Error string `json:"error"`
+	}
+
+	text := strings.TrimSpace(string(message))
+	if json.Unmarshal(message, &problem) == nil && problem.Error != "" {
+		text = problem.Error
+	}
+	if len(text) > 256 {
+		text = text[:256]
+	}
+
+	return &Error{Code: res.StatusCode, Message: text}
+}
+
+// decodeResponse reads and validates the bounded administrative JSON response.
+func (c *Client) decodeResponse(body io.Reader, target any) error {
 	// Read one byte beyond the limit so an oversized response is never accepted.
-	data, err := io.ReadAll(io.LimitReader(res.Body, int64(c.options.maxAdminResponseBytes)+1))
+	data, err := io.ReadAll(io.LimitReader(body, int64(c.options.maxAdminResponseBytes)+1))
 	if err != nil {
 		return fmt.Errorf("read application response: %w", err)
 	}
 	if len(data) > c.options.maxAdminResponseBytes {
 		return fmt.Errorf("application response exceeds %d bytes", c.options.maxAdminResponseBytes)
+	}
+
+	// A null response silently leaves a struct at its zero value.
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return errors.New("decode application response: expected a JSON value, got null")
 	}
 
 	// Unmarshal rejects trailing JSON documents and any non-whitespace suffix.

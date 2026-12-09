@@ -85,6 +85,15 @@ func TestAdminResponseValidation(t *testing.T) {
 		assert.Empty(t, list)
 	})
 
+	t.Run("rejects null success response", func(t *testing.T) {
+		t.Parallel()
+
+		client := responseClient(t, http.StatusOK, " \nnull\t")
+		_, err := client.List(t.Context())
+
+		require.ErrorContains(t, err, "got null")
+	})
+
 	t.Run("rejects empty success response", func(t *testing.T) {
 		t.Parallel()
 
