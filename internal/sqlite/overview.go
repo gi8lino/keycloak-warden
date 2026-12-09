@@ -10,6 +10,7 @@ import (
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
+// Verify that Store implements the application overview persistence contract.
 var _ overview.Store = (*Store)(nil)
 
 // ListRevisions pages over immutable decision changes, newest first.

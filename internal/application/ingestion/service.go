@@ -4,7 +4,6 @@ package ingestion
 import (
 	"context"
 	"errors"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -175,14 +174,44 @@ func (s *Service) processMatches(
 		return result, nil
 	}
 
-	var longest time.Duration
-	requested := make(map[string]time.Duration)
-	notificationDestinations := make(map[string][]string)
-	for _, rule := range rules {
-		evaluation, err := rule.Evaluate(ctx, tx, event, now)
+	requested, notificationDestinations, err := s.evaluateRules(ctx, tx, event, rules, now, &result)
+	if err != nil {
+		return Result{}, err
+	}
+
+	var effective *model.Decision
+	if len(requested) > 0 {
+		effective, err = s.applyBan(ctx, tx, &result, now, requested)
 		if err != nil {
 			return Result{}, err
 		}
+	}
+
+	if err := persistIncidents(ctx, tx, &result, now, requested, notificationDestinations, effective); err != nil {
+		return Result{}, err
+	}
+
+	return result, nil
+}
+
+// evaluateRules collects diagnostics, threshold crossings and the longest request per destination.
+func (s *Service) evaluateRules(
+	ctx context.Context,
+	tx Transaction,
+	event events.Envelope,
+	rules []detection.Rule,
+	now time.Time,
+	result *Result,
+) (map[string]time.Duration, map[string][]string, error) {
+	requested := make(map[string]time.Duration)
+	notificationDestinations := make(map[string][]string)
+
+	for _, rule := range rules {
+		evaluation, err := rule.Evaluate(ctx, tx, event, now)
+		if err != nil {
+			return nil, nil, err
+		}
+
 		result.Evaluations = append(result.Evaluations, evaluation.Counts)
 		if !evaluation.Triggered {
 			continue
@@ -190,109 +219,101 @@ func (s *Service) processMatches(
 
 		for _, destination := range evaluation.Destinations {
 			requested[destination] = max(requested[destination], rule.Actions.Ban.Duration)
-			longest = max(longest, rule.Actions.Ban.Duration)
 		}
 		if result.Outcome == OutcomeBelowThreshold {
 			result.Outcome = OutcomeThresholdMet
 		}
-		if evaluation.Crossed {
-			result.Outcome = OutcomeIncident
-
-			incident := newIncident(rule, event, now, evaluation.CrossingCount, s.policy.ObserveOnly)
-			incident.BanDestinations = evaluation.Destinations
-
-			result.Incidents = append(result.Incidents, incident)
-
-			if len(rule.Actions.Notify) > 0 {
-				notificationDestinations[rule.Name] = rule.Actions.Notify
-			}
+		if !evaluation.Crossed {
+			continue
 		}
 
-	}
-
-	var effective *model.Decision
-	if longest > 0 {
-		result, effective, err = s.applyBan(ctx, tx, result, now, requested)
-		if err != nil {
-			return Result{}, err
+		result.Outcome = OutcomeIncident
+		incident := newIncident(rule, event, now, evaluation.CrossingCount, s.policy.ObserveOnly)
+		incident.BanDestinations = evaluation.Destinations
+		result.Incidents = append(result.Incidents, incident)
+		if len(rule.Actions.Notify) > 0 {
+			notificationDestinations[rule.Name] = rule.Actions.Notify
 		}
 	}
 
-	for i := range result.Incidents {
-		incident := &result.Incidents[i]
-		// Only ban incidents carry the longest requested expiry and resulting decision reference.
-		if incident.BanUntil != nil && longest > 0 {
-			var duration time.Duration
-			for _, destination := range incident.BanDestinations {
-				duration = max(duration, requested[destination])
-			}
-			expiry := now.Add(duration).UTC()
-			incident.EffectiveBanUntil = &expiry
-
-			if effective != nil {
-				incident.DecisionID = effective.ID
-				incident.DecisionRevision = effective.Revision
-			}
-		}
-
-		id, err := tx.RecordIncident(ctx, *incident, notificationDestinations[incident.Rule])
-		if err != nil {
-			return Result{}, err
-		}
-
-		incident.ID = id
-		if effective != nil && incident.BanUntil != nil {
-			if err := tx.RememberExpiryRecipients(ctx, result.IP, incident.BanDestinations, notificationDestinations[incident.Rule]); err != nil {
-				return Result{}, err
-			}
-		}
-	}
-
-	return result, nil
+	return requested, notificationDestinations, nil
 }
 
-// applyBan records or reconciles the longest qualifying automatic ban.
+// persistIncidents records each crossing and subscribes its recipients to effective timed releases.
+func persistIncidents(
+	ctx context.Context,
+	tx Transaction,
+	result *Result,
+	now time.Time,
+	requested map[string]time.Duration,
+	notificationDestinations map[string][]string,
+	effective *model.Decision,
+) error {
+	for i := range result.Incidents {
+		incident := &result.Incidents[i]
+		attachBanOutcome(incident, now, requested, effective)
+		recipients := notificationDestinations[incident.Rule]
+
+		id, err := tx.RecordIncident(ctx, *incident, recipients)
+		if err != nil {
+			return err
+		}
+		incident.ID = id
+
+		if effective != nil && incident.BanUntil != nil {
+			if err := tx.RememberExpiryRecipients(ctx, result.IP, incident.BanDestinations, recipients); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// attachBanOutcome associates a ban incident with its combined request and resulting decision.
+func attachBanOutcome(incident *model.Incident, now time.Time, requested map[string]time.Duration, effective *model.Decision) {
+	if incident.BanUntil == nil || len(requested) == 0 {
+		return
+	}
+
+	var duration time.Duration
+	for _, destination := range incident.BanDestinations {
+		duration = max(duration, requested[destination])
+	}
+	incident.EffectiveBanUntil = new(now.Add(duration).UTC())
+
+	if effective != nil {
+		incident.DecisionID = effective.ID
+		incident.DecisionRevision = effective.Revision
+	}
+}
+
+// applyBan delegates source mutation to the ban application layer and records the ingestion outcome.
 func (s *Service) applyBan(
 	ctx context.Context,
 	tx Transaction,
-	result Result,
+	result *Result,
 	now time.Time,
 	requested map[string]time.Duration,
-) (Result, *model.Decision, error) {
+) (*model.Decision, error) {
 	if s.policy.ObserveOnly {
 		result.Outcome = OutcomeObserved
-		return result, nil, nil
+		return nil, nil
 	}
 
-	if len(requested) == 0 {
-		return Result{}, nil, bans.ErrNoDestinations
-	}
-	if err := bans.ReconcileElapsed(ctx, tx, result.IP, now); err != nil {
-		return Result{}, nil, err
-	}
-	for _, destination := range slices.Sorted(maps.Keys(requested)) {
-		if err := bans.ExtendSource(ctx, tx, result.IP, model.Source{
-			Kind:        model.SourceAutomatic,
-			Destination: destination,
-			ExpiresAt:   now.Add(requested[destination]),
-		}); err != nil {
-			return Result{}, nil, err
-		}
-	}
-
-	decision, changed, err := bans.ReconcileDecisionWithCause(ctx, tx, result.IP, now, model.ChangeAutomatic)
+	decision, changed, err := bans.ApplyAutomaticBan(ctx, tx, result.IP, now, requested)
 	if err != nil {
-		return Result{}, nil, err
+		return nil, err
 	}
 	if !changed {
 		result.Outcome = OutcomeUnchanged
-		return result, &decision, nil
+		return &decision, nil
 	}
 
 	result.Outcome = OutcomeUpdated
 	result.Decision = &decision
 
-	return result, &decision, nil
+	return &decision, nil
 }
 
 // newIncident snapshots a named rule hit without storing arbitrary event details.

@@ -20,7 +20,9 @@ type transaction struct {
 }
 
 var (
-	_ ingestion.Transaction    = (*transaction)(nil)
+	// Verify that transaction supports atomic observation ingestion.
+	_ ingestion.Transaction = (*transaction)(nil)
+	// Verify that transaction supports atomic ban mutations.
 	_ bans.MutationTransaction = (*transaction)(nil)
 )
 

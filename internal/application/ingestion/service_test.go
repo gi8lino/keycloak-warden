@@ -450,6 +450,63 @@ func TestServicePassesTargetsToStorage(t *testing.T) {
 	})
 }
 
+func TestDestinationSpecificBanDurations(t *testing.T) {
+	t.Parallel()
+
+	t.Run("merges overlapping rules without extending unrelated destinations", func(t *testing.T) {
+		t.Parallel()
+
+		now := time.Now().UTC().Truncate(time.Millisecond)
+		tx := &fakeTx{inserted: true, count: 1}
+		repo := &fakeRepository{tx: tx}
+		selector := detection.Selector{
+			Kind:   events.KindUser,
+			Events: []string{events.TypeLoginError},
+		}
+		aggregation := detection.Aggregation{
+			GroupBy:   detection.GroupIP,
+			Threshold: 1,
+			Window:    time.Minute,
+		}
+		service, err := ingestion.New(repo, []detection.Rule{
+			{
+				Name:        "short",
+				Selector:    selector,
+				Aggregation: aggregation,
+				Actions: detection.Actions{Ban: detection.BanAction{
+					Duration:     time.Minute,
+					Destinations: []string{"backup", "edge"},
+				}},
+			},
+			{
+				Name:        "long",
+				Selector:    selector,
+				Aggregation: aggregation,
+				Actions: detection.Actions{Ban: detection.BanAction{
+					Duration:     time.Hour,
+					Destinations: []string{"edge"},
+				}},
+			},
+		}, bans.Policy{})
+		require.NoError(t, err)
+
+		result, err := service.Process(t.Context(), validEvent(), func() time.Time { return now })
+
+		require.NoError(t, err)
+		require.NotNil(t, result.Decision)
+		assert.Equal(t, now.Add(time.Hour), result.Decision.ExpiresAt)
+		assert.Equal(t, []model.Source{
+			{Kind: model.SourceAutomatic, Destination: "backup", ExpiresAt: now.Add(time.Minute)},
+			{Kind: model.SourceAutomatic, Destination: "edge", ExpiresAt: now.Add(time.Hour)},
+		}, tx.sources)
+		require.Len(t, result.Incidents, 2)
+		assert.Equal(t, "long", result.Incidents[0].Rule)
+		assert.Equal(t, "short", result.Incidents[1].Rule)
+		require.NotNil(t, result.Incidents[1].EffectiveBanUntil)
+		assert.Equal(t, now.Add(time.Hour), *result.Incidents[1].EffectiveBanUntil)
+	})
+}
+
 func TestServiceProcessCommitFailure(t *testing.T) {
 	t.Parallel()
 

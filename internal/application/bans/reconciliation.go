@@ -108,31 +108,7 @@ func ReconcileDecisionWithCause(
 		return model.Decision{}, false, err
 	}
 
-	byDestination := make(map[string][]model.Source)
-	for _, source := range sources {
-		byDestination[source.Destination] = append(byDestination[source.Destination], source)
-	}
-	for name := range current {
-		if _, exists := byDestination[name]; !exists {
-			byDestination[name] = nil
-		}
-	}
-
-	updates := make(map[string]model.Decision)
-	for _, name := range slices.Sorted(maps.Keys(byDestination)) {
-		prior, exists := current[name]
-		if !exists {
-			prior = model.Decision{
-				ID:    previous.ID,
-				IP:    ip,
-				State: model.DecisionUnbanned,
-			}
-		}
-		desired, modified := Reconcile(prior, byDestination[name], now)
-		if modified {
-			updates[name] = desired
-		}
-	}
+	updates := reconcileDestinations(previous, current, sources, now)
 
 	if !changed && len(updates) == 0 {
 		return next, false, nil
@@ -149,14 +125,54 @@ func ReconcileDecisionWithCause(
 		return model.Decision{}, false, err
 	}
 
+	if err := notifyExpiredDestinations(ctx, tx, next, current, updates, now, cause); err != nil {
+		return model.Decision{}, false, err
+	}
+
+	return next, true, nil
+}
+
+// reconcileDestinations derives only changed destination states from active sources.
+func reconcileDestinations(previous model.Decision, current map[string]model.Decision, sources []model.Source, now time.Time) map[string]model.Decision {
+	byDestination := make(map[string][]model.Source)
+	for _, source := range sources {
+		byDestination[source.Destination] = append(byDestination[source.Destination], source)
+	}
+	for name := range current {
+		if _, exists := byDestination[name]; !exists {
+			byDestination[name] = nil
+		}
+	}
+
+	updates := make(map[string]model.Decision)
+	for _, name := range slices.Sorted(maps.Keys(byDestination)) {
+		prior, exists := current[name]
+		if !exists {
+			prior = model.Decision{
+				ID:    previous.ID,
+				IP:    previous.IP,
+				State: model.DecisionUnbanned,
+			}
+		}
+		desired, modified := Reconcile(prior, byDestination[name], now)
+		if modified {
+			updates[name] = desired
+		}
+	}
+
+	return updates
+}
+
+// notifyExpiredDestinations consumes release subscriptions and queues automatic expiry notifications.
+func notifyExpiredDestinations(ctx context.Context, tx Transaction, next model.Decision, current, updates map[string]model.Decision, now time.Time, cause model.ChangeCause) error {
 	for _, name := range slices.Sorted(maps.Keys(updates)) {
 		if updates[name].State != model.DecisionUnbanned || current[name].State != model.DecisionBanned {
 			continue
 		}
 
-		recipients, err := tx.TakeExpiryRecipients(ctx, ip, name)
+		recipients, err := tx.TakeExpiryRecipients(ctx, next.IP, name)
 		if err != nil {
-			return model.Decision{}, false, err
+			return err
 		}
 
 		if !expiredAutomatically(cause, current[name], now) || len(recipients) == 0 {
@@ -171,11 +187,11 @@ func ReconcileDecisionWithCause(
 				Destinations: []string{name},
 			},
 		}, recipients); err != nil {
-			return model.Decision{}, false, err
+			return err
 		}
 	}
 
-	return next, true, nil
+	return nil
 }
 
 // ReconcileElapsed closes a previous effective ban before a new action can renew it.
