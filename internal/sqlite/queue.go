@@ -99,20 +99,7 @@ func (s *Store) Finish(ctx context.Context, job enforcement.Job, deliveryErr err
 		return tx.Commit()
 	}
 
-	if err := finishAttemptStatus(ctx, tx, job, deliveryErr, now); err != nil {
-		return err
-	}
-
-	if deliveryErr == nil {
-		err = acknowledgeDelivery(ctx, tx, job)
-	} else {
-		err = scheduleRetry(ctx, tx, job, now, retryDelay)
-		if err == nil {
-			err = applyAttemptLimit(ctx, tx, job.Destination, limit, job.Decision.IP, job.Decision.Revision)
-		}
-	}
-
-	if err != nil {
+	if err := finishCurrentAttempt(ctx, tx, job, deliveryErr, limit, now, retryDelay); err != nil {
 		return err
 	}
 
@@ -195,4 +182,20 @@ FROM (
 	}
 
 	return time.UnixMilli(due.Int64), nil
+}
+
+// finishCurrentAttempt updates only the current revision after recording its attempt.
+func finishCurrentAttempt(ctx context.Context, tx *sql.Tx, job enforcement.Job, deliveryErr error, limit enforcement.AttemptLimit, now time.Time, retryDelay time.Duration) error {
+	if err := finishAttemptStatus(ctx, tx, job, deliveryErr, now); err != nil {
+		return err
+	}
+	if deliveryErr == nil {
+		return acknowledgeDelivery(ctx, tx, job)
+	}
+
+	if err := scheduleRetry(ctx, tx, job, now, retryDelay); err != nil {
+		return err
+	}
+
+	return applyAttemptLimit(ctx, tx, job.Destination, limit, job.Decision.IP, job.Decision.Revision)
 }

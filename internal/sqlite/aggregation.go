@@ -41,6 +41,36 @@ func matchQuery(criteria detection.MatchQuery) (string, []any) {
 		where = append(where, "event_error = ''")
 	}
 
+	where, args = appendGroupFilter(where, args, criteria)
+
+	// Do not turn observations collected from protected addresses into future bans.
+	if criteria.EligibleOnly {
+		where = append(where, "ban_eligible = 1")
+	}
+
+	where, args = appendGenerationFilter(where, args, criteria)
+
+	if criteria.ExcludeEventID != "" {
+		where = append(where, "event_id <> ?")
+		args = append(args, criteria.ExcludeEventID)
+	}
+
+	projection, where := distinctProjection(where, criteria)
+
+	query := `
+SELECT COUNT(*)
+FROM (
+    SELECT ` + projection + `
+    FROM event_observations
+    WHERE ` + strings.Join(where, "\n        AND ") + `
+)
+`
+
+	return query, args
+}
+
+// appendGroupFilter scopes the count to the rule's selected grouping key.
+func appendGroupFilter(where []string, args []any, criteria detection.MatchQuery) ([]string, []any) {
 	key, realm := criteria.Key, criteria.IdentityRealm
 	switch criteria.GroupBy {
 	case detection.GroupUser:
@@ -54,11 +84,11 @@ func matchQuery(criteria detection.MatchQuery) (string, []any) {
 		args = append(args, key)
 	}
 
-	// Do not turn observations collected from protected addresses into future bans.
-	if criteria.EligibleOnly {
-		where = append(where, "ban_eligible = 1")
-	}
+	return where, args
+}
 
+// appendGenerationFilter excludes observations from before manual releases.
+func appendGenerationFilter(where []string, args []any, criteria detection.MatchQuery) ([]string, []any) {
 	// Manual release resets ban counting without deleting replay-protection observations.
 	if criteria.CurrentGeneration {
 		where = append(where, `generation >= COALESCE((
@@ -73,11 +103,11 @@ func matchQuery(criteria detection.MatchQuery) (string, []any) {
 		}
 	}
 
-	if criteria.ExcludeEventID != "" {
-		where = append(where, "event_id <> ?")
-		args = append(args, criteria.ExcludeEventID)
-	}
+	return where, args
+}
 
+// distinctProjection selects the counted columns and excludes missing identities.
+func distinctProjection(where []string, criteria detection.MatchQuery) (string, []string) {
 	projection := "1"
 	switch criteria.Distinct {
 	case detection.GroupIP:
@@ -89,14 +119,5 @@ func matchQuery(criteria detection.MatchQuery) (string, []any) {
 		where = append(where, "identity_realm <> ''", "user_id <> ''")
 	}
 
-	query := `
-SELECT COUNT(*)
-FROM (
-    SELECT ` + projection + `
-    FROM event_observations
-    WHERE ` + strings.Join(where, "\n        AND ") + `
-)
-`
-
-	return query, args
+	return projection, where
 }

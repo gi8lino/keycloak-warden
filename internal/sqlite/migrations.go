@@ -117,16 +117,8 @@ func planMigrations(files fs.FS) ([]migration, error) {
 
 	slices.SortFunc(planned, func(a, b migration) int { return cmp.Compare(a.version, b.version) })
 
-	for index := 1; index < len(planned); index++ {
-		if planned[index-1].version == planned[index].version {
-			return nil, fmt.Errorf("duplicate migration version %d", planned[index].version)
-		}
-	}
-
-	for index, item := range planned {
-		if item.replacesThrough > 0 && index != 0 {
-			return nil, fmt.Errorf("baseline must be the earliest migration: %q", item.name)
-		}
+	if err := validateMigrationOrder(planned); err != nil {
+		return nil, err
 	}
 
 	return planned, nil
@@ -280,4 +272,21 @@ func parseMigrationVersion(value string) (int, error) {
 		return 0, fmt.Errorf("invalid migration version %q", value)
 	}
 	return version, nil
+}
+
+// validateMigrationOrder rejects duplicate versions and misplaced baselines in a sorted plan.
+func validateMigrationOrder(planned []migration) error {
+	for index := 1; index < len(planned); index++ {
+		if planned[index-1].version == planned[index].version {
+			return fmt.Errorf("duplicate migration version %d", planned[index].version)
+		}
+	}
+
+	for index, item := range planned {
+		if item.replacesThrough > 0 && index != 0 {
+			return fmt.Errorf("baseline must be the earliest migration: %q", item.name)
+		}
+	}
+
+	return nil
 }

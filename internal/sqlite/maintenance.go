@@ -21,42 +21,13 @@ func (s *Store) Prune(ctx context.Context, observationCutoff, incidentCutoff tim
 		return nil, err
 	}
 
-	if err := pruneAuditHistory(ctx, tx, incidentCutoff); err != nil {
+	if err := pruneIncidentsAndNotifications(ctx, tx, incidentCutoff); err != nil {
 		return nil, err
 	}
-
-	if _, err := tx.ExecContext(ctx, `DELETE FROM incidents WHERE observed_at <= ?`, incidentCutoff.UnixMilli()); err != nil {
+	if err := pruneObservations(ctx, tx, observationCutoff); err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, `
-DELETE FROM notification_deliveries
-WHERE state <> 'pending' AND completed_at <= ?
-`, incidentCutoff.UnixMilli()); err != nil {
-		return nil, err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM event_observations WHERE received <= ?`, observationCutoff.UnixMilli()); err != nil {
-		return nil, err
-	}
-
-	// A scoped cutoff is redundant once no retained observation predates it.
-	if _, err := tx.ExecContext(ctx, `
-DELETE FROM ban_generations AS g
-WHERE NOT EXISTS (
-    SELECT 1 FROM event_observations o WHERE o.ip = g.ip AND o.generation < g.generation
-)
-`); err != nil {
-		return nil, err
-	}
-
-	if err := pruneResolvedDecisions(ctx, tx, incidentCutoff); err != nil {
-		return nil, err
-	}
-
-	// Backoff is needed only while a destination owns an unacknowledged revision.
-	if _, err := tx.ExecContext(ctx, `
-DELETE FROM destination_backoff AS b
-WHERE NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.destination = b.destination AND d.acknowledged < d.revision)
-`); err != nil {
+	if err := pruneEnforcement(ctx, tx, incidentCutoff); err != nil {
 		return nil, err
 	}
 
@@ -218,4 +189,57 @@ DELETE FROM source_changes
 WHERE changed_at <= ?
 `, cutoff.UnixMilli())
 	return err
+}
+
+// pruneIncidentsAndNotifications removes expired audit and completed notification records.
+func pruneIncidentsAndNotifications(ctx context.Context, tx *sql.Tx, incidentCutoff time.Time) error {
+	if err := pruneAuditHistory(ctx, tx, incidentCutoff); err != nil {
+		return err
+	}
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM incidents WHERE observed_at <= ?`, incidentCutoff.UnixMilli()); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+DELETE FROM notification_deliveries
+WHERE state <> 'pending' AND completed_at <= ?
+`, incidentCutoff.UnixMilli()); err != nil {
+		return err
+	}
+	return nil
+}
+
+// pruneObservations removes expired observations and obsolete generation fences.
+func pruneObservations(ctx context.Context, tx *sql.Tx, observationCutoff time.Time) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM event_observations WHERE received <= ?`, observationCutoff.UnixMilli()); err != nil {
+		return err
+	}
+
+	// A scoped cutoff is redundant once no retained observation predates it.
+	if _, err := tx.ExecContext(ctx, `
+DELETE FROM ban_generations AS g
+WHERE NOT EXISTS (
+    SELECT 1 FROM event_observations o WHERE o.ip = g.ip AND o.generation < g.generation
+)
+`); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// pruneEnforcement removes resolved decisions and unused destination backoff.
+func pruneEnforcement(ctx context.Context, tx *sql.Tx, incidentCutoff time.Time) error {
+	if err := pruneResolvedDecisions(ctx, tx, incidentCutoff); err != nil {
+		return err
+	}
+
+	// Backoff is needed only while a destination owns an unacknowledged revision.
+	if _, err := tx.ExecContext(ctx, `
+DELETE FROM destination_backoff AS b
+WHERE NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.destination = b.destination AND d.acknowledged < d.revision)
+`); err != nil {
+		return err
+	}
+	return nil
 }

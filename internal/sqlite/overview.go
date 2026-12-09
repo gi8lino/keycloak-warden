@@ -61,48 +61,7 @@ LIMIT ? OFFSET ?
 		return result, err
 	}
 
-	for rows.Next() {
-		var item model.Revision
-		var expires, changed int64
-		var sources string
-		if err := rows.Scan(
-			&item.DecisionID,
-			&item.IPAddress,
-			&item.Revision,
-			&item.State,
-			&expires,
-			&changed,
-			&sources,
-			&item.Cause,
-		); err != nil {
-			_ = rows.Close()
-			return result, err
-		}
-		if len(result.Items) == bounds.Limit {
-			result.NextPage = bounds.Page + 1
-			break
-		}
-
-		item.ExpiresAt = time.UnixMilli(expires).UTC()
-		item.ChangedAt = time.UnixMilli(changed).UTC()
-
-		if err := json.Unmarshal([]byte(sources), &item.Sources); err != nil {
-			_ = rows.Close()
-			return result, err
-		}
-
-		if item.Sources == nil {
-			item.Sources = []model.Source{}
-		}
-
-		result.Items = append(result.Items, item)
-	}
-
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return result, err
-	}
-	if err := rows.Close(); err != nil {
+	if err := readRevisionPage(rows, bounds, &result); err != nil {
 		return result, err
 	}
 
@@ -180,6 +139,65 @@ LIMIT ? OFFSET ?
 		return result, err
 	}
 
+	if err := readDeliveryOverviewPage(rows, bounds, &result); err != nil {
+		return result, err
+	}
+
+	return result, tx.Commit()
+}
+
+// readRevisionPage scans the bounded result and closes its rows before the transaction commits.
+func readRevisionPage(rows *sql.Rows, bounds overview.Query, result *model.RevisionPage) error {
+	for rows.Next() {
+		var item model.Revision
+		var expires, changed int64
+		var sources string
+		if err := rows.Scan(
+			&item.DecisionID,
+			&item.IPAddress,
+			&item.Revision,
+			&item.State,
+			&expires,
+			&changed,
+			&sources,
+			&item.Cause,
+		); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if len(result.Items) == bounds.Limit {
+			result.NextPage = bounds.Page + 1
+			break
+		}
+
+		item.ExpiresAt = time.UnixMilli(expires).UTC()
+		item.ChangedAt = time.UnixMilli(changed).UTC()
+
+		if err := json.Unmarshal([]byte(sources), &item.Sources); err != nil {
+			_ = rows.Close()
+			return err
+		}
+
+		if item.Sources == nil {
+			item.Sources = []model.Source{}
+		}
+
+		result.Items = append(result.Items, item)
+	}
+
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return err
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// readDeliveryOverviewPage scans the bounded result and closes its rows before the transaction commits.
+func readDeliveryOverviewPage(rows *sql.Rows, bounds overview.Query, result *model.DeliveryOverviewPage) error {
 	for rows.Next() {
 		var item model.DeliveryOverview
 		var changed, last, next sql.NullInt64
@@ -201,7 +219,7 @@ LIMIT ? OFFSET ?
 			&diagnostic,
 		); err != nil {
 			_ = rows.Close()
-			return result, err
+			return err
 		}
 		if len(result.Items) == bounds.Limit {
 			result.NextPage = bounds.Page + 1
@@ -225,11 +243,11 @@ LIMIT ? OFFSET ?
 
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
-		return result, err
+		return err
 	}
 	if err := rows.Close(); err != nil {
-		return result, err
+		return err
 	}
 
-	return result, tx.Commit()
+	return nil
 }

@@ -243,23 +243,7 @@ ORDER BY h.revision DESC, h.destination, a.number
 		}
 
 		if number.Valid {
-			attempt := model.DeliveryAttempt{
-				Number:  number.Int64,
-				At:      time.UnixMilli(completed.Int64).UTC(),
-				Outcome: model.AttemptSucceeded,
-			}
-
-			if message.Valid {
-				attempt.Outcome = model.AttemptFailed
-				attempt.Error = message.String
-			}
-
-			last := &history[len(history)-1]
-			if len(last.Attempts) == 0 && number.Int64 > 1 {
-				last.AttemptsTruncated = true
-			}
-
-			last.Attempts = append(last.Attempts, attempt)
+			appendDeliveryAttempt(&history[len(history)-1], number.Int64, completed.Int64, message)
 		}
 	}
 
@@ -284,4 +268,24 @@ func optionalTime(value sql.NullInt64) *time.Time {
 	}
 
 	return new(time.UnixMilli(value.Int64).UTC())
+}
+
+// appendDeliveryAttempt records an attempt and marks omitted earlier attempts.
+func appendDeliveryAttempt(last *model.Delivery, number, completed int64, message sql.NullString) {
+	attempt := model.DeliveryAttempt{
+		Number:  number,
+		At:      time.UnixMilli(completed).UTC(),
+		Outcome: model.AttemptSucceeded,
+	}
+
+	if message.Valid {
+		attempt.Outcome = model.AttemptFailed
+		attempt.Error = message.String
+	}
+
+	if len(last.Attempts) == 0 && number > 1 {
+		last.AttemptsTruncated = true
+	}
+
+	last.Attempts = append(last.Attempts, attempt)
 }
