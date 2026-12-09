@@ -91,8 +91,32 @@ func TestOpen(t *testing.T) {
 		require.NoError(t, os.Link(path, alias))
 
 		second, err := Open(t.Context(), alias)
-		require.ErrorContains(t, err, "another instance owns database")
+		require.ErrorContains(t, err, "multiple hard links")
 		assert.Nil(t, second)
+		require.NoError(t, store.Ping(t.Context()))
+	})
+
+	t.Run("rejects hard-linked databases even without an active owner", func(t *testing.T) {
+		t.Parallel()
+
+		root := t.TempDir()
+		path := filepath.Join(root, "state.db")
+		alias := filepath.Join(root, "alias.db")
+		require.NoError(t, os.WriteFile(path, nil, 0o600))
+		require.NoError(t, os.Link(path, alias))
+
+		store, err := Open(t.Context(), path)
+		require.ErrorContains(t, err, "multiple hard links")
+		assert.Nil(t, store)
+
+		store, err = Open(t.Context(), alias)
+		require.ErrorContains(t, err, "multiple hard links")
+		assert.Nil(t, store)
+
+		require.NoError(t, os.Remove(alias))
+		store, err = Open(t.Context(), path)
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, store.Close()) })
 	})
 
 	t.Run("allows independent database files", func(t *testing.T) {
