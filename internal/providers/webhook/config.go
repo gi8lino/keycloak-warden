@@ -70,12 +70,8 @@ func (target Config) Validate() error {
 		return errors.New("url: value must not be blank")
 	}
 
-	if target.BodyTemplate != "" && strings.TrimSpace(target.BodyTemplate) == "" {
-		return errors.New("body-template: value must not be blank")
-	}
-
-	if len(target.TemplateVars) > 0 && target.BodyTemplate == "" {
-		return errors.New("template-vars requires body-template")
+	if err := target.validateTemplate(); err != nil {
+		return err
 	}
 
 	if target.Response != nil {
@@ -84,26 +80,7 @@ func (target Config) Validate() error {
 		}
 	}
 
-	seen := make(map[string]struct{}, len(target.Headers))
-	for _, header := range slices.Sorted(maps.Keys(target.Headers)) {
-		if err := validateHeaderName(header); err != nil {
-			return fmt.Errorf("headers %q: %w", header, err)
-		}
-
-		canonical := http.CanonicalHeaderKey(header)
-
-		if _, exists := seen[canonical]; exists {
-			return fmt.Errorf("headers %q: duplicate header name", header)
-		}
-
-		seen[canonical] = struct{}{}
-
-		if strings.TrimSpace(target.Headers[header]) == "" {
-			return fmt.Errorf("headers %s: value must not be blank", header)
-		}
-	}
-
-	return nil
+	return validateHeaders(target.Headers)
 }
 
 // validateHeaderName accepts HTTP token names except Warden's JSON Content-Type.
@@ -308,4 +285,41 @@ func webhookIdentity[T any](provider Provider[T]) string {
 	encoded, _ := json.Marshal(provider.TemplateVars)
 
 	return destinations.Fingerprint(provider.Target.URL + "\x00" + string(encoded))
+}
+
+// validateHeaders rejects invalid, duplicate and blank unresolved header values.
+func validateHeaders(headers map[string]string) error {
+	seen := make(map[string]struct{}, len(headers))
+	for _, header := range slices.Sorted(maps.Keys(headers)) {
+		if err := validateHeaderName(header); err != nil {
+			return fmt.Errorf("headers %q: %w", header, err)
+		}
+
+		canonical := http.CanonicalHeaderKey(header)
+
+		if _, exists := seen[canonical]; exists {
+			return fmt.Errorf("headers %q: duplicate header name", header)
+		}
+
+		seen[canonical] = struct{}{}
+
+		if strings.TrimSpace(headers[header]) == "" {
+			return fmt.Errorf("headers %s: value must not be blank", header)
+		}
+	}
+
+	return nil
+}
+
+// validateTemplate checks the unresolved body template and its variable configuration.
+func (target Config) validateTemplate() error {
+	if target.BodyTemplate != "" && strings.TrimSpace(target.BodyTemplate) == "" {
+		return errors.New("body-template: value must not be blank")
+	}
+
+	if len(target.TemplateVars) > 0 && target.BodyTemplate == "" {
+		return errors.New("template-vars requires body-template")
+	}
+
+	return nil
 }

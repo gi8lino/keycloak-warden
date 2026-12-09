@@ -219,6 +219,22 @@ func (p Provider) call(ctx context.Context, method, endpoint string, body any) (
 	}
 	defer resp.Body.Close() // nolint:errcheck
 
+	return decodeCloudflareResponse(resp)
+}
+
+// rejection reports the HTTP status and first available Cloudflare code.
+func (r response) rejection(status int) error {
+	for _, detail := range r.Errors {
+		if detail.Code != 0 {
+			return fmt.Errorf("Cloudflare HTTP %d (code %d)", status, detail.Code) // nolint:staticcheck
+		}
+	}
+
+	return fmt.Errorf("Cloudflare HTTP %d", status) // nolint:staticcheck
+}
+
+// decodeCloudflareResponse validates bounded provider responses without exposing remote error bodies.
+func decodeCloudflareResponse(resp *http.Response) (out response, err error) {
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
 		return out, errors.New("Cloudflare response read failed") // nolint:staticcheck
@@ -241,15 +257,4 @@ func (p Provider) call(ctx context.Context, method, endpoint string, body any) (
 	}
 
 	return out, nil
-}
-
-// rejection reports the HTTP status and first available Cloudflare code.
-func (r response) rejection(status int) error {
-	for _, detail := range r.Errors {
-		if detail.Code != 0 {
-			return fmt.Errorf("Cloudflare HTTP %d (code %d)", status, detail.Code) // nolint:staticcheck
-		}
-	}
-
-	return fmt.Errorf("Cloudflare HTTP %d", status) // nolint:staticcheck
 }
