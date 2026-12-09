@@ -78,6 +78,23 @@ func decodeBanPayload(w http.ResponseWriter, r *http.Request) (model.CreateBanRe
 // ListBans returns current blocks and their independent sources.
 func ListBans(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		query, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil || !validActiveQuery(query) {
+			httpresponse.Problem(w, http.StatusBadRequest, "Invalid active-ban cursor.")
+			return
+		}
+		list, err := service.ListActivePage(r.Context(), time.Now(), query.Get("after-ip"))
+		if writeBanError(w, logger, err) {
+			return
+		}
+
+		httpresponse.Respond(w, http.StatusOK, list)
+	}
+}
+
+// GetBan returns one persisted decision together with its sources and deliveries.
+func GetBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		page, throughRevision, err := parseBanHistoryQuery(r.URL.RawQuery)
 		if err != nil {
 			httpresponse.Problem(w, http.StatusBadRequest, err.Error())
