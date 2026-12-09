@@ -148,11 +148,11 @@ func run(
 			)
 
 			// Avoid a hot retry loop during storage outages.
-			waitUntil(ctx, nil, time.Now().Add(storageRetry))
+			retry.WaitUntil(ctx, nil, time.Now().Add(storageRetry))
 			continue
 		}
 
-		waitUntil(ctx, q.EnforcementWakeup(), deadline)
+		retry.WaitUntil(ctx, q.EnforcementWakeup(), deadline)
 	}
 
 	return nil
@@ -217,28 +217,6 @@ func drainReady(
 	}
 
 	return ctx.Err()
-}
-
-// waitUntil sleeps until the deadline, a queued notification, or shutdown.
-func waitUntil(ctx context.Context, wakeup <-chan struct{}, deadline time.Time) {
-	if deadline.IsZero() {
-		// No scheduled jobs: wait for an explicit change or shutdown.
-		select {
-		case <-ctx.Done():
-		case <-wakeup:
-		}
-
-		return
-	}
-
-	timer := time.NewTimer(time.Until(deadline))
-	defer timer.Stop()
-
-	select {
-	case <-ctx.Done():
-	case <-wakeup:
-	case <-timer.C:
-	}
 }
 
 // dispatch records the outcome only for the revision that was attempted.

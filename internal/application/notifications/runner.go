@@ -145,32 +145,11 @@ func run(
 				"event", "notification_queue_error",
 				"error", err,
 			)
-			waitUntil(ctx, nil, time.Now().Add(storageRetry))
+			retry.WaitUntil(ctx, nil, time.Now().Add(storageRetry))
 			continue
 		}
 
-		waitUntil(ctx, queue.NotificationWakeup(), deadline)
-	}
-}
-
-// waitUntil waits for new work, a scheduled retry or cancellation.
-func waitUntil(ctx context.Context, wakeup <-chan struct{}, deadline time.Time) {
-	if deadline.IsZero() {
-		select {
-		case <-ctx.Done():
-		case <-wakeup:
-		}
-
-		return
-	}
-
-	timer := time.NewTimer(time.Until(deadline))
-	defer timer.Stop()
-
-	select {
-	case <-ctx.Done():
-	case <-wakeup:
-	case <-timer.C:
+		retry.WaitUntil(ctx, queue.NotificationWakeup(), deadline)
 	}
 }
 

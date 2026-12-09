@@ -294,7 +294,7 @@ func TestWaitUntilNoDeadline(t *testing.T) {
 		wakeup := make(chan struct{}, 1)
 		done := make(chan struct{})
 		go func() {
-			waitUntil(ctx, wakeup, time.Time{})
+			retry.WaitUntil(ctx, wakeup, time.Time{})
 			close(done)
 		}()
 		synctest.Wait()
