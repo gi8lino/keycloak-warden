@@ -3,9 +3,7 @@ package serve
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 
 	"github.com/containeroo/httpkit/grace"
@@ -97,35 +95,15 @@ func Run(parent context.Context, options Options) (err error) {
 		return err
 	}
 
-	managed, err := store.ManagedTargets(ctx)
-	if err != nil {
-		return err
-	}
-
-	pending, err := store.ManagedNotificationTargets(ctx)
-	if err != nil {
-		return err
-	}
-
 	catalog, err := options.Config.Destinations.Catalog()
 	if err != nil {
 		return err
 	}
+	if err := bootstrap.ValidateDestinationRoles(ctx, store, catalog); err != nil {
+		return err
+	}
 
 	enforcementNames := catalog.NamesFor(destinations.Enforcement)
-	notificationNames := catalog.NamesFor(destinations.Notification)
-
-	for _, name := range managed {
-		if !slices.Contains(enforcementNames, name) {
-			return fmt.Errorf("enforcement destination %q has outstanding work; reconcile it before removing or changing its role", name)
-		}
-	}
-	for _, name := range pending {
-		if !slices.Contains(notificationNames, name) {
-			return fmt.Errorf("notification destination %q has outstanding work; release subscribed bans and drain deliveries before removing or changing its role", name)
-		}
-	}
-
 	targets, err := bootstrap.BuildDestinations(catalog, options.Config.Delivery, options.ObserveOnly, options.Version)
 	if err != nil {
 		return err

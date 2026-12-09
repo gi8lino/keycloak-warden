@@ -49,45 +49,64 @@ func BuildDestinations(catalog *destinations.Catalog, delivery config.Delivery, 
 		if err != nil {
 			return Targets{}, fmt.Errorf("target %q: %w", metadata.Provider+"."+name, err)
 		}
-		if bound.Identity == "" {
-			return Targets{}, fmt.Errorf("destination %q: missing routing identity", name)
+		if err := registerExclusiveResource(owners, name, metadata, bound); err != nil {
+			return Targets{}, err
 		}
-		if bound.ExclusiveResource != "" {
-			key := [2]string{metadata.Provider, bound.ExclusiveResource}
-			if prior, exists := owners[key]; exists {
-				return Targets{}, fmt.Errorf("destinations %q and %q reference the same exclusive %s resource", prior, name, metadata.Provider)
-			}
-			owners[key] = name
-		}
-		limit := delivery.AttemptLimit()
-		if metadata.MaxAttempts != nil {
-			limit = *metadata.MaxAttempts
-		}
-		switch metadata.Role {
-		case destinations.Enforcement:
-			if bound.Enforcement == nil || bound.Notification != nil {
-				return Targets{}, fmt.Errorf("destination %q: invalid enforcement provider", name)
-			}
-			targets.Enforcement[name] = enforcement.Target{
-				Provider:    bound.Enforcement,
-				Identity:    bound.Identity,
-				MaxAttempts: limit,
-			}
-		case destinations.Notification:
-			if bound.Notification == nil || bound.Enforcement != nil {
-				return Targets{}, fmt.Errorf("destination %q: invalid notification provider", name)
-			}
-			targets.Notifications[name] = notifications.Target{
-				Provider:     bound.Notification,
-				Identity:     bound.Identity,
-				MaxAttempts:  limit,
-				SendResolved: metadata.SendResolved,
-			}
-		default:
-			return Targets{}, fmt.Errorf("destination %q: invalid role %q", name, metadata.Role)
+		if err := targets.add(name, metadata, bound, delivery.AttemptLimit()); err != nil {
+			return Targets{}, err
 		}
 	}
 	return targets, nil
+}
+
+// registerExclusiveResource prevents two destinations from managing the same provider resource.
+func registerExclusiveResource(owners map[[2]string]string, name string, metadata destinations.Metadata, bound destinations.Bound) error {
+	if bound.Identity == "" {
+		return fmt.Errorf("destination %q: missing routing identity", name)
+	}
+	if bound.ExclusiveResource == "" {
+		return nil
+	}
+
+	key := [2]string{metadata.Provider, bound.ExclusiveResource}
+	if prior, exists := owners[key]; exists {
+		return fmt.Errorf("destinations %q and %q reference the same exclusive %s resource", prior, name, metadata.Provider)
+	}
+	owners[key] = name
+
+	return nil
+}
+
+// add binds the constructed provider to its role and effective delivery budget.
+func (targets *Targets) add(name string, metadata destinations.Metadata, bound destinations.Bound, limit int) error {
+	if metadata.MaxAttempts != nil {
+		limit = *metadata.MaxAttempts
+	}
+	switch metadata.Role {
+	case destinations.Enforcement:
+		if bound.Enforcement == nil || bound.Notification != nil {
+			return fmt.Errorf("destination %q: invalid enforcement provider", name)
+		}
+		targets.Enforcement[name] = enforcement.Target{
+			Provider:    bound.Enforcement,
+			Identity:    bound.Identity,
+			MaxAttempts: limit,
+		}
+	case destinations.Notification:
+		if bound.Notification == nil || bound.Enforcement != nil {
+			return fmt.Errorf("destination %q: invalid notification provider", name)
+		}
+		targets.Notifications[name] = notifications.Target{
+			Provider:     bound.Notification,
+			Identity:     bound.Identity,
+			MaxAttempts:  limit,
+			SendResolved: metadata.SendResolved,
+		}
+	default:
+		return fmt.Errorf("destination %q: invalid role %q", name, metadata.Role)
+	}
+
+	return nil
 }
 
 // providerDependencies constructs the common bounded transport and value resolver.
