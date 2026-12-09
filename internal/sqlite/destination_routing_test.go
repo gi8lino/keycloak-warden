@@ -186,10 +186,10 @@ func TestScopedRelease(t *testing.T) {
 		admin, err := bans.NewAdminService(store, catalog, bans.Policy{})
 		require.NoError(t, err)
 		record, err := admin.BanManual(ctx, bans.ManualBanRequest{
-			IP:            netip.MustParseAddr("203.0.113.45"),
-			Duration:      time.Hour,
-			Reason:        "investigation",
-			ManualRouting: model.ManualRouting{Destinations: []string{"firewall"}, Notify: []string{}},
+			IP:           netip.MustParseAddr("203.0.113.45"),
+			Duration:     time.Hour,
+			Reason:       "investigation",
+			Destinations: []string{"firewall"}, Notify: []string{},
 		}, now)
 		require.NoError(t, err)
 		require.Len(t, record.Sources, 1)

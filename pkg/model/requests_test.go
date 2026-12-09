@@ -33,13 +33,11 @@ func TestRequestJSON(t *testing.T) {
 		t.Parallel()
 
 		request := CreateBanRequest{
-			ManualRouting: ManualRouting{
-				Destinations: []string{"edge", "firewall"},
-				Notify:       []string{},
-			},
-			IP:       "203.0.113.42",
-			Duration: "15m0s",
-			Reason:   "Investigation",
+			Destinations: []string{"edge", "firewall"},
+			Notify:       []string{},
+			IP:           "203.0.113.42",
+			Duration:     "15m0s",
+			Reason:       "Investigation",
 		}
 
 		encoded, err := json.Marshal(request)

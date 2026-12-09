@@ -14,7 +14,7 @@ func TestActiveBanPagination(t *testing.T) {
 	t.Parallel()
 	store := testStore(t)
 	now := time.Now().UTC()
-	for i := 0; i < 25; i++ {
+	for i := range 25 {
 		until := now.Add(time.Hour)
 		if i == 0 {
 			until = now.Add(time.Second)

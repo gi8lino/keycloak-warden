@@ -88,9 +88,9 @@ func TestBanWorkflows(t *testing.T) {
 		t.Parallel()
 
 		now := time.Now().UTC()
-		tx := &workflowTx{policyTx: policyTx{prior: model.Decision{
+		tx := &workflowTx{prior: model.Decision{
 			ID: "id", IP: "203.0.113.10", State: model.DecisionUnbanned,
-		}}}
+		}}
 		record, err := ApplyManualBan(t.Context(), workflowWriter{tx: tx}, "203.0.113.10", now.Add(time.Hour), "investigation", now, []string{"edge"}, nil)
 
 		require.NoError(t, err)
@@ -109,7 +109,13 @@ func TestBanWorkflows(t *testing.T) {
 			State: model.DecisionBanned, ExpiresAt: now.Add(time.Hour),
 		}
 		tx := &workflowTx{
-			policyTx: policyTx{prior: previous, currentSources: []model.Source{{Destination: "edge", Kind: model.SourceManual, ExpiresAt: previous.ExpiresAt}}}}
+			prior: previous,
+			currentSources: []model.Source{{
+				Destination: "edge",
+				Kind:        model.SourceManual,
+				ExpiresAt:   previous.ExpiresAt,
+			}},
+		}
 		record, err := ReleaseSources(t.Context(), workflowWriter{tx: tx}, previous.ID, now, nil, nil)
 
 		require.NoError(t, err)
@@ -124,9 +130,9 @@ func TestBanWorkflows(t *testing.T) {
 		t.Parallel()
 
 		now := time.Now().UTC()
-		tx := &workflowTx{policyTx: policyTx{prior: model.Decision{
+		tx := &workflowTx{prior: model.Decision{
 			ID: "id", IP: "203.0.113.12", State: model.DecisionUnbanned,
-		}}}
+		}}
 		_, err := ReleaseSources(t.Context(), workflowWriter{tx: tx}, "id", now, nil, nil)
 
 		require.ErrorIs(t, err, ErrNotFound)
@@ -143,9 +149,9 @@ func TestBanWorkflows(t *testing.T) {
 			State: model.DecisionBanned, ExpiresAt: now.Add(-time.Second),
 		}
 		tx := &workflowTx{
-			policyTx: policyTx{prior: previous, currentSources: []model.Source{{
+			prior: previous, currentSources: []model.Source{{
 				Destination: "edge", Kind: model.SourceManual, ExpiresAt: previous.ExpiresAt,
-			}}},
+			}},
 			expiredIPs: []string{previous.IP},
 		}
 		released, err := ExpireSources(t.Context(), workflowWriter{tx: tx}, now)
@@ -167,9 +173,9 @@ func TestWorkflowCommitFailure(t *testing.T) {
 		t.Parallel()
 
 		now := time.Now().UTC()
-		tx := &workflowTx{policyTx: policyTx{prior: model.Decision{
+		tx := &workflowTx{prior: model.Decision{
 			ID: "decision", IP: "203.0.113.10", State: model.DecisionUnbanned,
-		}}}
+		}}
 		writer := workflowWriter{tx: tx, commitErr: errors.New("commit failed")}
 
 		record, err := ApplyManualBan(t.Context(), writer, "203.0.113.10", now.Add(time.Hour), "incident", now, []string{"edge"}, nil)
@@ -187,7 +193,12 @@ func TestWorkflowCommitFailure(t *testing.T) {
 			ExpiresAt: now.Add(time.Hour),
 		}
 		tx := &workflowTx{
-			policyTx: policyTx{prior: prior, currentSources: []model.Source{{Destination: "edge", Kind: model.SourceManual, ExpiresAt: prior.ExpiresAt}}}}
+			prior: prior, currentSources: []model.Source{{
+				Destination: "edge",
+				Kind:        model.SourceManual,
+				ExpiresAt:   prior.ExpiresAt,
+			}},
+		}
 		writer := workflowWriter{tx: tx, commitErr: errors.New("commit failed")}
 
 		record, err := ReleaseSources(t.Context(), writer, prior.ID, now, nil, nil)
@@ -205,9 +216,9 @@ func TestWorkflowCommitFailure(t *testing.T) {
 			ExpiresAt: now.Add(-time.Second),
 		}
 		tx := &workflowTx{
-			policyTx: policyTx{prior: prior, currentSources: []model.Source{{
+			prior: prior, currentSources: []model.Source{{
 				Destination: "edge", Kind: model.SourceManual, ExpiresAt: prior.ExpiresAt,
-			}}},
+			}},
 			expiredIPs: []string{prior.IP},
 		}
 		writer := workflowWriter{tx: tx, commitErr: errors.New("commit failed")}
