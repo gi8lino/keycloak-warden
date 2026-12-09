@@ -78,6 +78,23 @@ func TestOpen(t *testing.T) {
 		assert.Nil(t, second)
 	})
 
+	t.Run("rejects a hard-link alias of the owned database", func(t *testing.T) {
+		t.Parallel()
+
+		root := t.TempDir()
+		path := filepath.Join(root, "state.db")
+		store, err := Open(t.Context(), path)
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, store.Close()) })
+
+		alias := filepath.Join(root, "alias.db")
+		require.NoError(t, os.Link(path, alias))
+
+		second, err := Open(t.Context(), alias)
+		require.ErrorContains(t, err, "another instance owns database")
+		assert.Nil(t, second)
+	})
+
 	t.Run("allows independent database files", func(t *testing.T) {
 		t.Parallel()
 
