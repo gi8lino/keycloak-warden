@@ -126,36 +126,20 @@ func releaseSources(
 	targets []string,
 	notify []string,
 ) (model.Record, error) {
-	current, err := tx.DecisionByID(ctx, id)
-	if errors.Is(err, ErrNotFound) {
-		return model.Record{}, ErrNotFound
-	}
+	current, err := activeReleaseDecision(ctx, tx, id, now)
 	if err != nil {
 		return model.Record{}, err
-	}
-
-	if current.State != model.DecisionBanned || !current.ExpiresAt.After(now) {
-		return model.Record{}, ErrNotFound
 	}
 
 	if err := ReconcileElapsed(ctx, tx, current.IP, now); err != nil {
 		return model.Record{}, err
 	}
 
-	destinations, err := tx.DestinationDecisions(ctx, current.IP)
+	released, err := releaseDestinations(ctx, tx, current.IP, targets)
 	if err != nil {
 		return model.Record{}, err
 	}
-	var released []string
-	for _, name := range slices.Sorted(maps.Keys(destinations)) {
-		if destinations[name].State == model.DecisionBanned && (targets == nil || slices.Contains(targets, name)) {
-			released = append(released, name)
-		}
-	}
 
-	if len(released) == 0 || (targets != nil && len(released) != len(targets)) {
-		return model.Record{}, ErrNotFound
-	}
 	if err := tx.DeleteSources(ctx, current.IP, targets); err != nil {
 		return model.Record{}, err
 	}
@@ -284,4 +268,40 @@ func ApplyAutomaticBan(
 	}
 
 	return ReconcileDecisionWithCause(ctx, tx, ip, now, model.ChangeAutomatic)
+}
+
+// releaseDestinations validates the requested scope and returns the effective destinations in stable order.
+func releaseDestinations(ctx context.Context, tx MutationTransaction, ip string, targets []string) ([]string, error) {
+	destinations, err := tx.DestinationDecisions(ctx, ip)
+	if err != nil {
+		return nil, err
+	}
+	var released []string
+	for _, name := range slices.Sorted(maps.Keys(destinations)) {
+		if destinations[name].State == model.DecisionBanned && (targets == nil || slices.Contains(targets, name)) {
+			released = append(released, name)
+		}
+	}
+
+	if len(released) == 0 || (targets != nil && len(released) != len(targets)) {
+		return nil, ErrNotFound
+	}
+	return released, nil
+}
+
+// activeReleaseDecision loads the decision and rejects releases without an active ban.
+func activeReleaseDecision(ctx context.Context, tx MutationTransaction, id string, now time.Time) (model.Decision, error) {
+	current, err := tx.DecisionByID(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return model.Decision{}, ErrNotFound
+	}
+	if err != nil {
+		return model.Decision{}, err
+	}
+
+	if current.State != model.DecisionBanned || !current.ExpiresAt.After(now) {
+		return model.Decision{}, ErrNotFound
+	}
+
+	return current, nil
 }

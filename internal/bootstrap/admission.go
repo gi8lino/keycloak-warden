@@ -24,13 +24,8 @@ type AdmissionState interface {
 // ValidateAdmission refuses a mode or protection change that would abandon existing enforcement.
 func ValidateAdmission(ctx context.Context, state AdmissionState, policy bans.Policy, now time.Time) error {
 	if policy.ObserveOnly {
-		managed, err := state.ManagedTargets(ctx)
-		if err != nil {
+		if err := validateObserveOnly(ctx, state); err != nil {
 			return err
-		}
-
-		if len(managed) > 0 {
-			return errors.New("observe-only requires all existing bans and releases to be reconciled first")
 		}
 	}
 
@@ -88,6 +83,19 @@ func ValidateDestinationRoles(ctx context.Context, state DestinationObligations,
 		if !slices.Contains(notificationNames, name) {
 			return fmt.Errorf("notification destination %q has outstanding work; release subscribed bans and drain deliveries before removing or changing its role", name)
 		}
+	}
+
+	return nil
+}
+
+// validateObserveOnly refuses observation mode while enforcement obligations remain.
+func validateObserveOnly(ctx context.Context, state AdmissionState) error {
+	managed, err := state.ManagedTargets(ctx)
+	if err != nil {
+		return err
+	}
+	if len(managed) > 0 {
+		return errors.New("observe-only requires all existing bans and releases to be reconciled first")
 	}
 
 	return nil

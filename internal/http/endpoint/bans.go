@@ -78,65 +78,9 @@ func decodeBanPayload(w http.ResponseWriter, r *http.Request) (model.CreateBanRe
 // ListBans returns current blocks and their independent sources.
 func ListBans(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		query, err := url.ParseQuery(r.URL.RawQuery)
-		if err != nil || !validActiveQuery(query) {
-			httpresponse.Problem(w, http.StatusBadRequest, "Invalid active-ban cursor.")
-			return
-		}
-		list, err := service.ListActivePage(r.Context(), time.Now(), query.Get("after-ip"))
-		if writeBanError(w, logger, err) {
-			return
-		}
-
-		httpresponse.Respond(w, http.StatusOK, list)
-	}
-}
-
-// GetBan returns one persisted decision together with its sources and deliveries.
-func GetBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		query, err := url.ParseQuery(r.URL.RawQuery)
+		page, throughRevision, err := parseBanHistoryQuery(r.URL.RawQuery)
 		if err != nil {
-			httpresponse.Problem(w, http.StatusBadRequest, "Invalid history query.")
-			return
-		}
-
-		page := 1
-		knownParameters := 0
-
-		if values, ok := query["history-page"]; ok {
-			knownParameters++
-
-			if len(values) != 1 {
-				httpresponse.Problem(w, http.StatusBadRequest, "Invalid history page.")
-				return
-			}
-
-			page, err = strconv.Atoi(values[0])
-			if err != nil {
-				httpresponse.Problem(w, http.StatusBadRequest, "Invalid history page.")
-				return
-			}
-		}
-
-		var throughRevision int64
-		if values, ok := query["history-through-revision"]; ok {
-			knownParameters++
-
-			if len(values) != 1 {
-				httpresponse.Problem(w, http.StatusBadRequest, "Invalid history revision.")
-				return
-			}
-
-			throughRevision, err = strconv.ParseInt(values[0], 10, 64)
-			if err != nil || throughRevision < 1 {
-				httpresponse.Problem(w, http.StatusBadRequest, "Invalid history revision.")
-				return
-			}
-		}
-
-		if len(query) != knownParameters {
-			httpresponse.Problem(w, http.StatusBadRequest, "Invalid history query.")
+			httpresponse.Problem(w, http.StatusBadRequest, err.Error())
 			return
 		}
 
@@ -224,4 +168,65 @@ func validActiveQuery(query url.Values) bool {
 		}
 	}
 	return true
+}
+
+// parseBanHistoryQuery parses the optional history page and revision fence.
+func parseBanHistoryQuery(raw string) (int, int64, error) {
+	query, err := url.ParseQuery(raw)
+	if err != nil {
+		return 0, 0, errors.New("Invalid history query.") // nolint:staticcheck
+	}
+
+	page, err := parseBanHistoryPage(query)
+	if err != nil {
+		return 0, 0, err
+	}
+	through, err := parseBanHistoryRevision(query)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	for key := range query {
+		if key != "history-page" && key != "history-through-revision" {
+			return 0, 0, errors.New("Invalid history query.") // nolint:staticcheck
+		}
+	}
+
+	return page, through, nil
+}
+
+// parseBanHistoryPage defaults to the first page; the application validates its bounds.
+func parseBanHistoryPage(query url.Values) (int, error) {
+	values, ok := query["history-page"]
+	if !ok {
+		return 1, nil
+	}
+	if len(values) != 1 {
+		return 0, errors.New("Invalid history page.") // nolint:staticcheck
+	}
+
+	page, err := strconv.Atoi(values[0])
+	if err != nil {
+		return 0, errors.New("Invalid history page.") // nolint:staticcheck
+	}
+
+	return page, nil
+}
+
+// parseBanHistoryRevision accepts an omitted fence or one positive revision.
+func parseBanHistoryRevision(query url.Values) (int64, error) {
+	values, ok := query["history-through-revision"]
+	if !ok {
+		return 0, nil
+	}
+	if len(values) != 1 {
+		return 0, errors.New("Invalid history revision.") // nolint:staticcheck
+	}
+
+	through, err := strconv.ParseInt(values[0], 10, 64)
+	if err != nil || through < 1 {
+		return 0, errors.New("Invalid history revision.") // nolint:staticcheck
+	}
+
+	return through, nil
 }

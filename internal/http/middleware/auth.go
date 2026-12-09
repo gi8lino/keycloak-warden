@@ -40,14 +40,8 @@ func AuthenticateSnitch(secret string) func(http.Handler) http.Handler {
 				defer func() { _ = controller.SetReadDeadline(time.Time{}) }()
 			}
 
-			body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxEventBodyBytes))
-			if err != nil {
-				if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-					httpresponse.Problem(w, http.StatusRequestEntityTooLarge, "Event body is too large.")
-					return
-				}
-
-				httpresponse.Problem(w, http.StatusBadRequest, "Invalid request body.")
+			body, ok := readSignedBody(w, r)
+			if !ok {
 				return
 			}
 
@@ -63,4 +57,19 @@ func AuthenticateSnitch(secret string) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// readSignedBody reads the bounded event payload and reports malformed or oversized bodies.
+func readSignedBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxEventBodyBytes))
+	if err == nil {
+		return body, true
+	}
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		httpresponse.Problem(w, http.StatusRequestEntityTooLarge, "Event body is too large.")
+		return nil, false
+	}
+
+	httpresponse.Problem(w, http.StatusBadRequest, "Invalid request body.")
+	return nil, false
 }
