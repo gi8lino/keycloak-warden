@@ -57,7 +57,10 @@ ORDER BY 6 DESC, 5 DESC, 4 DESC, 3 DESC, h.destination
 
 // Timeline combines audit tables in a consistent read transaction and orders by recorded time.
 func (s *Store) Timeline(ctx context.Context, id string, bounds overview.Query) (model.TimelinePage, error) {
-	result := model.TimelinePage{Items: []model.TimelineEvent{}, Page: bounds.Page}
+	result := model.TimelinePage{
+		Items: []model.TimelineEvent{},
+		Page:  bounds.Page,
+	}
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return result, err

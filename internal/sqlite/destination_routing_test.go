@@ -174,9 +174,18 @@ func TestScopedRelease(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		catalog := model.DestinationCatalog{
 			Items: []model.Destination{
-				{Name: "edge", Role: "enforcement"},
-				{Name: "firewall", Role: "enforcement"},
-				{Name: "ops", Role: "notification"},
+				{
+					Name: "edge",
+					Role: "enforcement",
+				},
+				{
+					Name: "firewall",
+					Role: "enforcement",
+				},
+				{
+					Name: "ops",
+					Role: "notification",
+				},
 			},
 			Defaults: model.ManualRouting{
 				Destinations: []string{"edge"},

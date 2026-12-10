@@ -64,7 +64,11 @@ func (r *fakeStore) PutSource(_ context.Context, ip string, source model.Source)
 
 // Decision returns a stable current decision for the requested IP.
 func (r *fakeStore) Decision(_ context.Context, ip string) (model.Decision, error) {
-	return model.Decision{ID: "decision-one", IP: ip, State: model.DecisionUnbanned}, nil
+	return model.Decision{
+		ID:    "decision-one",
+		IP:    ip,
+		State: model.DecisionUnbanned,
+	}, nil
 }
 
 // Sources returns the previously recorded manual source unless it was cleared.

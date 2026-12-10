@@ -35,14 +35,20 @@ type overviewStub struct {
 func (s *overviewStub) RevisionsThrough(_ context.Context, page int, ip string, state model.DecisionState, through int64) (model.RevisionPage, error) {
 	s.page, s.ip, s.state, s.through = page, ip, state, through
 
-	return model.RevisionPage{Items: []model.Revision{}, Page: page}, nil
+	return model.RevisionPage{
+		Items: []model.Revision{},
+		Page:  page,
+	}, nil
 }
 
 // Deliveries captures the requested delivery filters.
 func (s *overviewStub) Deliveries(_ context.Context, page int, status model.DeliveryStatus, destination string) (model.DeliveryOverviewPage, error) {
 	s.page, s.status, s.destination = page, status, destination
 
-	return model.DeliveryOverviewPage{Items: []model.DeliveryOverview{}, Page: page}, nil
+	return model.DeliveryOverviewPage{
+		Items: []model.DeliveryOverview{},
+		Page:  page,
+	}, nil
 }
 
 func TestOverviewEndpoints(t *testing.T) {

@@ -17,7 +17,10 @@ func TestRunnerSnapshot(t *testing.T) {
 		t.Parallel()
 
 		started := time.Now().UTC()
-		runner := &Runner{startedAt: started, done: make(chan struct{})}
+		runner := &Runner{
+			startedAt: started,
+			done:      make(chan struct{}),
+		}
 		status := runner.Snapshot()
 
 		assert.Equal(t, model.WorkerIdle, status.State)

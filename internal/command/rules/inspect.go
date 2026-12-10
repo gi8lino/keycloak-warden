@@ -66,7 +66,10 @@ func Inspect(name string, write output.Writer) error {
 
 	var ban *banAction
 	if rule.Actions.Ban.Duration > 0 {
-		ban = &banAction{Duration: rule.Actions.Ban.Duration.String(), Destinations: rule.Actions.Ban.Destinations}
+		ban = &banAction{
+			Duration:     rule.Actions.Ban.Duration.String(),
+			Destinations: rule.Actions.Ban.Destinations,
+		}
 	}
 
 	return write(definition{

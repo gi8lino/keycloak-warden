@@ -22,8 +22,14 @@ func TestBatchResultYAML(t *testing.T) {
 		batch := BatchResult{
 			Operation: OperationBan,
 			Results: []Result{
-				{IPAddress: "203.0.113.10", Success: true},
-				{IPAddress: "203.0.113.20", Error: "rejected"},
+				{
+					IPAddress: "203.0.113.10",
+					Success:   true,
+				},
+				{
+					IPAddress: "203.0.113.20",
+					Error:     "rejected",
+				},
 			},
 			Succeeded: 1,
 			Failed:    1,
@@ -53,7 +59,10 @@ func TestBatchResultYAML(t *testing.T) {
 						IP:       "203.0.113.10",
 						Revision: 4,
 					},
-					Deliveries: []model.Acknowledgement{{Destination: "webhook.receiver", Revision: 4}},
+					Deliveries: []model.Acknowledgement{{
+						Destination: "webhook.receiver",
+						Revision:    4,
+					}},
 				},
 			}},
 			Succeeded: 1,
@@ -76,7 +85,10 @@ func TestBatchResultYAML(t *testing.T) {
 
 		batch := BatchResult{
 			Operation: OperationUnban,
-			Results:   []Result{{IPAddress: "203.0.113.10", Success: true}},
+			Results: []Result{{
+				IPAddress: "203.0.113.10",
+				Success:   true,
+			}},
 			Succeeded: 1,
 		}
 		var output bytes.Buffer
@@ -132,9 +144,18 @@ func TestWriteBatchConfirmation(t *testing.T) {
 		batch := BatchResult{
 			Operation: OperationUnban,
 			Results: []Result{
-				{IPAddress: "203.0.113.1", Success: true},
-				{IPAddress: "203.0.113.2", Error: "rejected"},
-				{IPAddress: "203.0.113.3", Success: true},
+				{
+					IPAddress: "203.0.113.1",
+					Success:   true,
+				},
+				{
+					IPAddress: "203.0.113.2",
+					Error:     "rejected",
+				},
+				{
+					IPAddress: "203.0.113.3",
+					Success:   true,
+				},
 			},
 		}
 

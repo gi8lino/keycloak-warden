@@ -110,7 +110,11 @@ func (tx *fakeTx) Decision(_ context.Context, ip string) (model.Decision, error)
 		}, nil
 	}
 
-	return model.Decision{ID: "decision", IP: ip, State: model.DecisionUnbanned}, nil
+	return model.Decision{
+		ID:    "decision",
+		IP:    ip,
+		State: model.DecisionUnbanned,
+	}, nil
 }
 
 // Sources exposes the new automatic source to application reconciliation.
@@ -193,7 +197,10 @@ func validEvent() events.Envelope {
 func processEvent(t *testing.T, event events.Envelope, count int, inserted bool) (*model.Decision, *fakeRepository, *fakeTx, error) {
 	t.Helper()
 
-	tx := &fakeTx{inserted: inserted, count: count}
+	tx := &fakeTx{
+		inserted: inserted,
+		count:    count,
+	}
 	repo := &fakeRepository{tx: tx}
 	service, err := ingestion.New(repo, withTestDestinations([]detection.Rule{{
 		Name: "brute-force",
@@ -422,7 +429,10 @@ func TestServicePassesTargetsToStorage(t *testing.T) {
 	t.Run("uses an immutable copy of destination names", func(t *testing.T) {
 		t.Parallel()
 
-		tx := &fakeTx{inserted: true, count: 1}
+		tx := &fakeTx{
+			inserted: true,
+			count:    1,
+		}
 		repo := &fakeRepository{tx: tx}
 		targets := []string{"cloudflare.edge", "webhook.slack"}
 		service, err := ingestion.New(repo, withTestDestinations([]detection.Rule{{
@@ -457,7 +467,10 @@ func TestDestinationSpecificBanDurations(t *testing.T) {
 		t.Parallel()
 
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		tx := &fakeTx{inserted: true, count: 1}
+		tx := &fakeTx{
+			inserted: true,
+			count:    1,
+		}
 		repo := &fakeRepository{tx: tx}
 		selector := detection.Selector{
 			Kind:   events.KindUser,
@@ -496,8 +509,16 @@ func TestDestinationSpecificBanDurations(t *testing.T) {
 		require.NotNil(t, result.Decision)
 		assert.Equal(t, now.Add(time.Hour), result.Decision.ExpiresAt)
 		assert.Equal(t, []model.Source{
-			{Kind: model.SourceAutomatic, Destination: "backup", ExpiresAt: now.Add(time.Minute)},
-			{Kind: model.SourceAutomatic, Destination: "edge", ExpiresAt: now.Add(time.Hour)},
+			{
+				Kind:        model.SourceAutomatic,
+				Destination: "backup",
+				ExpiresAt:   now.Add(time.Minute),
+			},
+			{
+				Kind:        model.SourceAutomatic,
+				Destination: "edge",
+				ExpiresAt:   now.Add(time.Hour),
+			},
 		}, tx.sources)
 		require.Len(t, result.Incidents, 2)
 		assert.Equal(t, "long", result.Incidents[0].Rule)
@@ -513,8 +534,14 @@ func TestServiceProcessCommitFailure(t *testing.T) {
 	t.Run("does not publish a revised decision before commit", func(t *testing.T) {
 		t.Parallel()
 
-		tx := &fakeTx{inserted: true, count: 5}
-		repository := &fakeRepository{tx: tx, commitErr: errors.New("commit failed")}
+		tx := &fakeTx{
+			inserted: true,
+			count:    5,
+		}
+		repository := &fakeRepository{
+			tx:        tx,
+			commitErr: errors.New("commit failed"),
+		}
 		service, err := ingestion.New(repository, withTestDestinations([]detection.Rule{{
 			Name: "brute-force",
 			Selector: detection.Selector{
@@ -551,7 +578,10 @@ func TestProtectedEvents(t *testing.T) {
 		protection, err := bans.NewProtection([]string{"203.0.113.5"})
 		require.NoError(t, err)
 
-		repo := &fakeRepository{tx: &fakeTx{inserted: true, count: 1}}
+		repo := &fakeRepository{tx: &fakeTx{
+			inserted: true,
+			count:    1,
+		}}
 		service, err := ingestion.New(repo, withTestDestinations([]detection.Rule{{
 			Name: "brute-force",
 			Selector: detection.Selector{
@@ -585,7 +615,10 @@ func TestProtectedEvents(t *testing.T) {
 		protection, err := bans.NewProtection([]string{"203.0.113.0/24"})
 		require.NoError(t, err)
 
-		repo := &fakeRepository{tx: &fakeTx{inserted: true, count: 5}}
+		repo := &fakeRepository{tx: &fakeTx{
+			inserted: true,
+			count:    5,
+		}}
 		service, err := ingestion.New(repo, withTestDestinations([]detection.Rule{{
 			Name: "brute-force",
 			Selector: detection.Selector{
@@ -624,7 +657,10 @@ func TestProtectedEvents(t *testing.T) {
 		protection, err := bans.NewProtection([]string{"198.51.100.0/24"})
 		require.NoError(t, err)
 
-		repo := &fakeRepository{tx: &fakeTx{inserted: true, count: 4}}
+		repo := &fakeRepository{tx: &fakeTx{
+			inserted: true,
+			count:    4,
+		}}
 		service, err := ingestion.New(repo, withTestDestinations([]detection.Rule{{
 			Name: "brute-force",
 			Selector: detection.Selector{
@@ -646,9 +682,13 @@ func TestProtectedEvents(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, ingestion.Result{
-			Outcome:     ingestion.OutcomeBelowThreshold,
-			IP:          "203.0.113.5",
-			Evaluations: []detection.Evaluation{{Rule: "brute-force", Count: 4, Threshold: 5}},
+			Outcome: ingestion.OutcomeBelowThreshold,
+			IP:      "203.0.113.5",
+			Evaluations: []detection.Evaluation{{
+				Rule:      "brute-force",
+				Count:     4,
+				Threshold: 5,
+			}},
 		}, result)
 		assert.Equal(t, 1, repo.calls)
 	})

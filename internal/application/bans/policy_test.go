@@ -35,8 +35,14 @@ func TestReconcile(t *testing.T) {
 		t.Parallel()
 
 		next, changed := bans.Reconcile(prior, []model.Source{
-			{Kind: model.SourceManual, ExpiresAt: now.Add(time.Hour)},
-			{Kind: model.SourceAutomatic, ExpiresAt: now.Add(10 * time.Minute)},
+			{
+				Kind:      model.SourceManual,
+				ExpiresAt: now.Add(time.Hour),
+			},
+			{
+				Kind:      model.SourceAutomatic,
+				ExpiresAt: now.Add(10 * time.Minute),
+			},
 		}, now)
 
 		assert.False(t, changed)
@@ -47,8 +53,14 @@ func TestReconcile(t *testing.T) {
 		t.Parallel()
 
 		next, changed := bans.Reconcile(prior, []model.Source{
-			{Kind: model.SourceManual, ExpiresAt: now.Add(time.Hour)},
-			{Kind: model.SourceAutomatic, ExpiresAt: now.Add(-time.Minute)},
+			{
+				Kind:      model.SourceManual,
+				ExpiresAt: now.Add(time.Hour),
+			},
+			{
+				Kind:      model.SourceAutomatic,
+				ExpiresAt: now.Add(-time.Minute),
+			},
 		}, now)
 
 		assert.False(t, changed)

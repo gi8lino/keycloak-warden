@@ -71,7 +71,10 @@ func TestBan(t *testing.T) {
 			}
 
 			assert.JSONEq(t, `{"ipAddress":"203.0.113.42","duration":"15m0s","reason":"Investigation","destinations":null,"notify":null}`, string(body))
-			assert.NoError(t, json.NewEncoder(w).Encode(model.Record{Decision: model.Decision{ID: "018f1234-5678-7000-8000-000000000001", State: model.DecisionBanned}}))
+			assert.NoError(t, json.NewEncoder(w).Encode(model.Record{Decision: model.Decision{
+				ID:    "018f1234-5678-7000-8000-000000000001",
+				State: model.DecisionBanned,
+			}}))
 		}))
 		t.Cleanup(server.Close)
 

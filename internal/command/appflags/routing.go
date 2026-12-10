@@ -10,7 +10,10 @@ func RegisterManualRouting(command *tinyflags.Command) func() model.ManualRoutin
 	destinations := command.StringSlice("destinations", nil, "Comma-separated enforcement destinations").AllowEmpty().Value()
 	notify := command.StringSlice("notify", nil, "Comma-separated notification destinations; empty suppresses notifications").AllowEmpty().Value()
 	return func() model.ManualRouting {
-		return model.ManualRouting{Destinations: normalizeSelection(*destinations), Notify: normalizeSelection(*notify)}
+		return model.ManualRouting{
+			Destinations: normalizeSelection(*destinations),
+			Notify:       normalizeSelection(*notify),
+		}
 	}
 }
 

@@ -16,7 +16,10 @@ func TestListActivePages(t *testing.T) {
 	t.Run("traverses pages smaller than the response limit", func(t *testing.T) {
 		t.Parallel()
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			page := model.ActiveBanPage{Items: []model.Record{{Decision: model.Decision{IP: "203.0.113.1"}}}, NextAfterIP: "203.0.113.1"}
+			page := model.ActiveBanPage{
+				Items:       []model.Record{{Decision: model.Decision{IP: "203.0.113.1"}}},
+				NextAfterIP: "203.0.113.1",
+			}
 			if r.URL.Query().Get("after-ip") != "" {
 				assert.Equal(t, "203.0.113.1", r.URL.Query().Get("after-ip"))
 				page.Items[0].Decision.IP = "203.0.113.2"

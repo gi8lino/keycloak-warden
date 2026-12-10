@@ -855,7 +855,10 @@ func TestWebhookTemplateVars(t *testing.T) {
 		require.NoError(t, err)
 
 		t.Setenv("WARDEN_TEST_CHANNEL", "changed")
-		require.NoError(t, providers["slack"].Provider.Deliver(t.Context(), model.Decision{State: model.DecisionBanned, IP: "192.0.2.1"}))
+		require.NoError(t, providers["slack"].Provider.Deliver(t.Context(), model.Decision{
+			State: model.DecisionBanned,
+			IP:    "192.0.2.1",
+		}))
 		assert.Equal(t, channel, <-received)
 	})
 

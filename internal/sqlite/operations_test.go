@@ -192,7 +192,12 @@ func TestExplicitDeliveryRetry(t *testing.T) {
 		retry, err := enforcement.NewRetryService(store, []string{"edge"})
 		require.NoError(t, err)
 
-		request := model.RetryRequest{DecisionID: released.Decision.ID, Revision: released.Decision.Revision, Destination: "edge", Actor: "operator"}
+		request := model.RetryRequest{
+			DecisionID:  released.Decision.ID,
+			Revision:    released.Decision.Revision,
+			Destination: "edge",
+			Actor:       "operator",
+		}
 		stale := request
 		stale.Revision = record.Decision.Revision
 		require.ErrorIs(t, retry.Retry(ctx, stale, now), enforcement.ErrRetryConflict)
@@ -234,7 +239,14 @@ func TestExplicitDeliveryRetry(t *testing.T) {
 		timeline, err := operations.Timeline(ctx, released.Decision.ID, 1)
 		require.NoError(t, err)
 		assert.Equal(t, "203.0.113.1", timeline.IP)
-		assert.Contains(t, timeline.Items, model.TimelineEvent{Kind: "retry", Action: "requested", Revision: released.Decision.Revision, Destination: "edge", Actor: "operator", At: now.Add(time.Second)})
+		assert.Contains(t, timeline.Items, model.TimelineEvent{
+			Kind:        "retry",
+			Action:      "requested",
+			Revision:    released.Decision.Revision,
+			Destination: "edge",
+			Actor:       "operator",
+			At:          now.Add(time.Second),
+		})
 
 		health, err = operations.Health(ctx)
 		require.NoError(t, err)
@@ -260,6 +272,11 @@ func TestExplicitDeliveryRetry(t *testing.T) {
 
 		service, err := enforcement.NewRetryService(store, []string{"edge"})
 		require.NoError(t, err)
-		require.ErrorIs(t, service.Retry(ctx, model.RetryRequest{DecisionID: record.Decision.ID, Revision: record.Decision.Revision, Destination: "edge", Actor: "operator"}, now.Add(2*time.Second)), enforcement.ErrRetryConflict)
+		require.ErrorIs(t, service.Retry(ctx, model.RetryRequest{
+			DecisionID:  record.Decision.ID,
+			Revision:    record.Decision.Revision,
+			Destination: "edge",
+			Actor:       "operator",
+		}, now.Add(2*time.Second)), enforcement.ErrRetryConflict)
 	})
 }

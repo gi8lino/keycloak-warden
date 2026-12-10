@@ -265,7 +265,19 @@ func TestStoreWork(t *testing.T) {
 		assert.Equal(t, *extended, view.Decision)
 		assert.Equal(
 			t,
-			[]model.Acknowledgement{{Destination: "a", Revision: 0, DesiredRevision: extended.Revision, State: model.DecisionBanned, ExpiresAt: extended.ExpiresAt}, {Destination: "b", Revision: 1, DesiredRevision: extended.Revision, State: model.DecisionBanned, ExpiresAt: extended.ExpiresAt}},
+			[]model.Acknowledgement{{
+				Destination:     "a",
+				Revision:        0,
+				DesiredRevision: extended.Revision,
+				State:           model.DecisionBanned,
+				ExpiresAt:       extended.ExpiresAt,
+			}, {
+				Destination:     "b",
+				Revision:        1,
+				DesiredRevision: extended.Revision,
+				State:           model.DecisionBanned,
+				ExpiresAt:       extended.ExpiresAt,
+			}},
 			view.Deliveries,
 		)
 
@@ -300,8 +312,20 @@ func TestStoreWork(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, []model.Acknowledgement{
-			{Destination: "a", Revision: 3, DesiredRevision: 3, State: model.DecisionUnbanned, ExpiresAt: extended.ExpiresAt},
-			{Destination: "b", Revision: 3, DesiredRevision: 3, State: model.DecisionUnbanned, ExpiresAt: extended.ExpiresAt},
+			{
+				Destination:     "a",
+				Revision:        3,
+				DesiredRevision: 3,
+				State:           model.DecisionUnbanned,
+				ExpiresAt:       extended.ExpiresAt,
+			},
+			{
+				Destination:     "b",
+				Revision:        3,
+				DesiredRevision: 3,
+				State:           model.DecisionUnbanned,
+				ExpiresAt:       extended.ExpiresAt,
+			},
 		}, releasedRecord.Deliveries)
 
 		active, err = store.ListActive(ctx, now)

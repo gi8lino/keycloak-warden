@@ -118,7 +118,10 @@ func responseError(res *http.Response) error {
 		text = text[:256]
 	}
 
-	return &Error{Code: res.StatusCode, Message: text}
+	return &Error{
+		Code:    res.StatusCode,
+		Message: text,
+	}
 }
 
 // decodeResponse reads and validates the bounded administrative JSON response.

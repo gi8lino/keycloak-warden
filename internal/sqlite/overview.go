@@ -15,7 +15,10 @@ var _ overview.Store = (*Store)(nil)
 
 // ListRevisions pages over immutable decision changes, newest first.
 func (s *Store) ListRevisions(ctx context.Context, bounds overview.Query, ip string, state model.DecisionState) (model.RevisionPage, error) {
-	result := model.RevisionPage{Items: []model.Revision{}, Page: bounds.Page}
+	result := model.RevisionPage{
+		Items: []model.Revision{},
+		Page:  bounds.Page,
+	}
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return result, err
@@ -71,7 +74,10 @@ LIMIT ? OFFSET ?
 // ListDeliveries pages over the latest revision for each decision/destination.
 // History survives after a release even when a destination was fully acknowledged.
 func (s *Store) ListDeliveries(ctx context.Context, bounds overview.Query, status model.DeliveryStatus, destination string) (model.DeliveryOverviewPage, error) {
-	result := model.DeliveryOverviewPage{Items: []model.DeliveryOverview{}, Page: bounds.Page}
+	result := model.DeliveryOverviewPage{
+		Items: []model.DeliveryOverview{},
+		Page:  bounds.Page,
+	}
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return result, err

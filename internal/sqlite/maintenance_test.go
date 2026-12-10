@@ -30,8 +30,14 @@ func TestPrune(t *testing.T) {
 			// at places the observation relative to the pruning cutoff.
 			at time.Time
 		}{
-			{id: "stale", at: now.Add(-25 * time.Hour)},
-			{id: "recent", at: now.Add(-23 * time.Hour)},
+			{
+				id: "stale",
+				at: now.Add(-25 * time.Hour),
+			},
+			{
+				id: "recent",
+				at: now.Add(-23 * time.Hour),
+			},
 		} {
 			_, err := processor.Process(t.Context(), failed(observation.id), func() time.Time { return observation.at })
 			require.NoError(t, err)
@@ -104,8 +110,14 @@ func TestPrune(t *testing.T) {
 			// at places the observation relative to the pruning cutoff.
 			at time.Time
 		}{
-			{id: "stale", at: now.Add(-49 * time.Hour)},
-			{id: "within-window", at: now.Add(-30 * time.Hour)},
+			{
+				id: "stale",
+				at: now.Add(-49 * time.Hour),
+			},
+			{
+				id: "within-window",
+				at: now.Add(-30 * time.Hour),
+			},
 		} {
 			_, err := processor.Process(t.Context(), failed(observation.id), func() time.Time { return observation.at })
 			require.NoError(t, err)

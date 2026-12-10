@@ -139,7 +139,10 @@ func validateDatabaseFile(path string) error {
 
 // openDatabase initializes SQLite after the caller has acquired exclusive ownership.
 func openDatabase(ctx context.Context, path string) (*sql.DB, error) {
-	location := url.URL{Scheme: "file", Path: path}
+	location := url.URL{
+		Scheme: "file",
+		Path:   path,
+	}
 	// Configure every connection, including replacements opened by database/sql.
 	location.RawQuery = url.Values{
 		"_pragma": {"busy_timeout(5000)", "foreign_keys(1)"},

@@ -61,7 +61,11 @@ func TestEvaluate(t *testing.T) {
 	t.Parallel()
 	t.Run("scoped counts distinguish crossings from renewals", func(t *testing.T) {
 		t.Parallel()
-		rule := Rule{Name: "scoped", Aggregation: Aggregation{Threshold: 3}, Actions: Actions{Ban: BanAction{Destinations: []string{"crossing", "renewal", "below"}}}}
+		rule := Rule{
+			Name:        "scoped",
+			Aggregation: Aggregation{Threshold: 3},
+			Actions:     Actions{Ban: BanAction{Destinations: []string{"crossing", "renewal", "below"}}},
+		}
 		counter := countFunc(func(_ context.Context, q MatchQuery) (int, error) {
 			switch q.Destination {
 			case "crossing":
@@ -82,7 +86,11 @@ func TestEvaluate(t *testing.T) {
 
 		result, err := rule.Evaluate(t.Context(), counter, events.Envelope{ID: "event"}, time.Now())
 		require.NoError(t, err)
-		assert.Equal(t, Evaluation{Rule: "scoped", Count: 8, Threshold: 3}, result.Counts)
+		assert.Equal(t, Evaluation{
+			Rule:      "scoped",
+			Count:     8,
+			Threshold: 3,
+		}, result.Counts)
 		assert.True(t, result.Triggered)
 		assert.True(t, result.Crossed)
 		assert.Equal(t, 3, result.CrossingCount)
@@ -90,7 +98,10 @@ func TestEvaluate(t *testing.T) {
 	})
 	t.Run("monitoring rules never select enforcement destinations", func(t *testing.T) {
 		t.Parallel()
-		rule := Rule{Name: "audit", Aggregation: Aggregation{Threshold: 1}}
+		rule := Rule{
+			Name:        "audit",
+			Aggregation: Aggregation{Threshold: 1},
+		}
 		calls := 0
 		counter := countFunc(func(_ context.Context, q MatchQuery) (int, error) {
 			calls++

@@ -32,7 +32,10 @@ func TestConfigValidate(t *testing.T) {
 					Window:    time.Minute,
 				},
 				Actions: detection.Actions{
-					Ban: detection.BanAction{Duration: 15 * time.Minute, Destinations: []string{"ops"}},
+					Ban: detection.BanAction{
+						Duration:     15 * time.Minute,
+						Destinations: []string{"ops"},
+					},
 				},
 			}},
 			Destinations: Destinations{
@@ -55,7 +58,10 @@ func TestConfigValidate(t *testing.T) {
 				Window:  time.Minute,
 			},
 			Actions: detection.Actions{
-				Ban: detection.BanAction{Duration: 15 * time.Minute, Destinations: []string{"ops"}},
+				Ban: detection.BanAction{
+					Duration:     15 * time.Minute,
+					Destinations: []string{"ops"},
+				},
 			},
 		}}}
 
@@ -77,7 +83,10 @@ func TestConfigValidate(t *testing.T) {
 					Window:    time.Minute,
 				},
 				Actions: detection.Actions{
-					Ban: detection.BanAction{Duration: 15 * time.Minute, Destinations: []string{"ops"}},
+					Ban: detection.BanAction{
+						Duration:     15 * time.Minute,
+						Destinations: []string{"ops"},
+					},
 				},
 			}},
 			Destinations: Destinations{

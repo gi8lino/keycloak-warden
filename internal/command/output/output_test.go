@@ -19,7 +19,13 @@ func TestNew(t *testing.T) {
 		format, quiet := "", false
 		err := New(&format, &quiet, &stdout)(BatchResult{
 			Operation: OperationBan,
-			Results:   []Result{{IPAddress: "203.0.113.1", Success: true}, {IPAddress: "203.0.113.2", Error: "failed"}},
+			Results: []Result{{
+				IPAddress: "203.0.113.1",
+				Success:   true,
+			}, {
+				IPAddress: "203.0.113.2",
+				Error:     "failed",
+			}},
 		})
 		require.NoError(t, err)
 		assert.Equal(t, "Banned 203.0.113.1\n", stdout.String())
@@ -31,7 +37,10 @@ func TestNew(t *testing.T) {
 		format, quiet := "", false
 		err := New(&format, &quiet, failingWriter{})(BatchResult{
 			Operation: OperationBan,
-			Results:   []Result{{IPAddress: "203.0.113.1", Success: true}},
+			Results: []Result{{
+				IPAddress: "203.0.113.1",
+				Success:   true,
+			}},
 		})
 
 		require.ErrorContains(t, err, "write failed")
@@ -55,7 +64,10 @@ func TestNew(t *testing.T) {
 		format = FormatJSON
 		batch := BatchResult{
 			Operation: OperationBan,
-			Results:   []Result{{IPAddress: "203.0.113.1", Success: true}},
+			Results: []Result{{
+				IPAddress: "203.0.113.1",
+				Success:   true,
+			}},
 			Succeeded: 1,
 		}
 

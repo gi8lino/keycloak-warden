@@ -318,10 +318,13 @@ func TestProviderTransportErrors(t *testing.T) {
 		t.Parallel()
 
 		p := failingWebhookProvider(&net.OpError{
-			Op:   "dial",
-			Net:  "tcp",
-			Addr: &net.TCPAddr{IP: net.ParseIP("10.0.0.45"), Port: 9000},
-			Err:  syscall.ECONNREFUSED,
+			Op:  "dial",
+			Net: "tcp",
+			Addr: &net.TCPAddr{
+				IP:   net.ParseIP("10.0.0.45"),
+				Port: 9000,
+			},
+			Err: syscall.ECONNREFUSED,
 		})
 		err := p.Deliver(t.Context(), decision)
 

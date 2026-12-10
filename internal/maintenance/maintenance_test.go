@@ -158,7 +158,13 @@ func TestRecurringMaintenance(t *testing.T) {
 
 	synctest.Test(t, func(t *testing.T) {
 		store := &fakeStore{}
-		runner := Start(t.Context(), store, Schedule{PruneInterval: time.Minute, OptimizeInterval: 2 * time.Minute}, Retention{Observations: 24 * time.Hour, Incidents: 30 * 24 * time.Hour}, discardLogger())
+		runner := Start(t.Context(), store, Schedule{
+			PruneInterval:    time.Minute,
+			OptimizeInterval: 2 * time.Minute,
+		}, Retention{
+			Observations: 24 * time.Hour,
+			Incidents:    30 * 24 * time.Hour,
+		}, discardLogger())
 		defer runner.Close()
 
 		synctest.Wait()
@@ -192,7 +198,10 @@ func TestMaintenanceRetry(t *testing.T) {
 			PruneInterval:    time.Hour,
 			OptimizeInterval: time.Second,
 		}
-		runner := Start(t.Context(), store, sched, Retention{Observations: 24 * time.Hour, Incidents: 30 * 24 * time.Hour}, discardLogger())
+		runner := Start(t.Context(), store, sched, Retention{
+			Observations: 24 * time.Hour,
+			Incidents:    30 * 24 * time.Hour,
+		}, discardLogger())
 		defer runner.Close()
 
 		synctest.Wait()
@@ -222,8 +231,14 @@ func TestMaintenanceClose(t *testing.T) {
 
 	synctest.Test(t, func(t *testing.T) {
 		store := &fakeStore{}
-		sched := Schedule{PruneInterval: time.Hour, OptimizeInterval: time.Hour}
-		runner := Start(t.Context(), store, sched, Retention{Observations: 24 * time.Hour, Incidents: 30 * 24 * time.Hour}, discardLogger())
+		sched := Schedule{
+			PruneInterval:    time.Hour,
+			OptimizeInterval: time.Hour,
+		}
+		runner := Start(t.Context(), store, sched, Retention{
+			Observations: 24 * time.Hour,
+			Incidents:    30 * 24 * time.Hour,
+		}, discardLogger())
 		synctest.Wait()
 		runner.Close()
 		runner.Close()
@@ -241,9 +256,12 @@ func TestPruneRetention(t *testing.T) {
 
 		store := &fakeStore{}
 		runner := &Runner{
-			logger:    discardLogger(),
-			store:     store,
-			retention: Retention{Observations: 48 * time.Hour, Incidents: 30 * time.Hour},
+			logger: discardLogger(),
+			store:  store,
+			retention: Retention{
+				Observations: 48 * time.Hour,
+				Incidents:    30 * time.Hour,
+			},
 			schedule: Schedule{
 				PruneInterval:    time.Hour,
 				OptimizeInterval: time.Hour,
@@ -368,7 +386,10 @@ func TestManualMaintenance(t *testing.T) {
 		runner := Start(t.Context(), store, Schedule{
 			PruneInterval:    time.Hour,
 			OptimizeInterval: time.Hour,
-		}, Retention{Observations: 24 * time.Hour, Incidents: 30 * 24 * time.Hour}, discardLogger())
+		}, Retention{
+			Observations: 24 * time.Hour,
+			Incidents:    30 * 24 * time.Hour,
+		}, discardLogger())
 		defer func() {
 			close(store.release)
 			runner.Close()
@@ -392,7 +413,10 @@ func TestMaintenanceOutcomeLogs(t *testing.T) {
 		t.Parallel()
 
 		var output bytes.Buffer
-		runner := &Runner{store: &fakeStore{}, logger: slog.New(slog.NewJSONHandler(&output, nil))}
+		runner := &Runner{
+			store:  &fakeStore{},
+			logger: slog.New(slog.NewJSONHandler(&output, nil)),
+		}
 		require.NoError(t, runner.Trigger(t.Context(), OperationOptimize))
 		assert.Contains(t, output.String(), `"event":"database_maintenance_completed"`)
 		assert.Contains(t, output.String(), `"trigger":"manual"`)
@@ -405,7 +429,14 @@ func TestMaintenanceOutcomeLogs(t *testing.T) {
 		t.Parallel()
 
 		var output bytes.Buffer
-		runner := &Runner{store: &fakeStore{}, retention: Retention{Observations: time.Hour, Incidents: 30 * 24 * time.Hour}, logger: slog.New(slog.NewJSONHandler(&output, nil))}
+		runner := &Runner{
+			store: &fakeStore{},
+			retention: Retention{
+				Observations: time.Hour,
+				Incidents:    30 * 24 * time.Hour,
+			},
+			logger: slog.New(slog.NewJSONHandler(&output, nil)),
+		}
 		require.NoError(t, runner.execute(t.Context(), OperationPrune, "scheduled"))
 		assert.Contains(t, output.String(), `"event":"database_maintenance_completed"`)
 		assert.Contains(t, output.String(), `"trigger":"scheduled"`)
@@ -416,7 +447,10 @@ func TestMaintenanceOutcomeLogs(t *testing.T) {
 		t.Parallel()
 
 		var output bytes.Buffer
-		runner := &Runner{store: &fakeStore{optimizeFailure: true}, logger: slog.New(slog.NewJSONHandler(&output, nil))}
+		runner := &Runner{
+			store:  &fakeStore{optimizeFailure: true},
+			logger: slog.New(slog.NewJSONHandler(&output, nil)),
+		}
 
 		require.Error(t, runner.Trigger(t.Context(), OperationOptimize))
 		assert.Contains(t, output.String(), `"event":"database_maintenance_failed"`)

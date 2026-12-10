@@ -139,7 +139,10 @@ func testOptions(t *testing.T) Options {
 					Window:    time.Minute,
 				},
 				Actions: detection.Actions{
-					Ban: detection.BanAction{Duration: time.Minute, Destinations: []string{"edge"}},
+					Ban: detection.BanAction{
+						Duration:     time.Minute,
+						Destinations: []string{"edge"},
+					},
 				},
 			}},
 		},

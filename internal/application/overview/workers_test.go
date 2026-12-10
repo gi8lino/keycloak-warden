@@ -97,7 +97,10 @@ func TestWorkerSnapshot(t *testing.T) {
 		maintenanceRunner := maintenance.Start(ctx, fakeMaintenanceStore{}, maintenance.Schedule{
 			PruneInterval:    time.Hour,
 			OptimizeInterval: 24 * time.Hour,
-		}, maintenance.Retention{Observations: maintenance.MinObservationRetention, Incidents: 30 * 24 * time.Hour}, logger)
+		}, maintenance.Retention{
+			Observations: maintenance.MinObservationRetention,
+			Incidents:    30 * 24 * time.Hour,
+		}, logger)
 		defer maintenanceRunner.Close()
 
 		service := NewWorkerService(enforcementRunner, nil, maintenanceRunner, queue)
@@ -164,7 +167,10 @@ func TestWorkerSnapshot(t *testing.T) {
 		maintenanceRunner := maintenance.Start(ctx, fakeMaintenanceStore{}, maintenance.Schedule{
 			PruneInterval:    time.Hour,
 			OptimizeInterval: 24 * time.Hour,
-		}, maintenance.Retention{Observations: maintenance.MinObservationRetention, Incidents: 30 * 24 * time.Hour}, logger)
+		}, maintenance.Retention{
+			Observations: maintenance.MinObservationRetention,
+			Incidents:    30 * 24 * time.Hour,
+		}, logger)
 		defer maintenanceRunner.Close()
 
 		status, err := NewWorkerService(enforcementRunner, nil, maintenanceRunner, queue).Snapshot(t.Context())
@@ -204,7 +210,10 @@ func TestWorkerSnapshotInterfaces(t *testing.T) {
 		State:     model.WorkerProcessing,
 		StartedAt: started,
 	}
-	maintenance := model.Maintenance{State: model.WorkerProcessing, StartedAt: started}
+	maintenance := model.Maintenance{
+		State:     model.WorkerProcessing,
+		StartedAt: started,
+	}
 	service := NewWorkerService(runtimeSnapshotStub{status: enforcement}, runtimeSnapshotStub{status: notification}, maintenanceSnapshotStub{status: maintenance}, fakeQueue{notificationStats: model.NotificationWorker{PendingDeliveries: 3}})
 	result, err := service.Snapshot(t.Context())
 	require.NoError(t, err)

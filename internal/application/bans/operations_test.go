@@ -176,7 +176,10 @@ func TestWorkflowCommitFailure(t *testing.T) {
 		tx := &workflowTx{prior: model.Decision{
 			ID: "decision", IP: "203.0.113.10", State: model.DecisionUnbanned,
 		}}
-		writer := workflowWriter{tx: tx, commitErr: errors.New("commit failed")}
+		writer := workflowWriter{
+			tx:        tx,
+			commitErr: errors.New("commit failed"),
+		}
 
 		record, err := ApplyManualBan(t.Context(), writer, "203.0.113.10", now.Add(time.Hour), "incident", now, []string{"edge"}, nil)
 
@@ -199,7 +202,10 @@ func TestWorkflowCommitFailure(t *testing.T) {
 				ExpiresAt:   prior.ExpiresAt,
 			}},
 		}
-		writer := workflowWriter{tx: tx, commitErr: errors.New("commit failed")}
+		writer := workflowWriter{
+			tx:        tx,
+			commitErr: errors.New("commit failed"),
+		}
 
 		record, err := ReleaseSources(t.Context(), writer, prior.ID, now, nil, nil)
 
@@ -221,7 +227,10 @@ func TestWorkflowCommitFailure(t *testing.T) {
 			}},
 			expiredIPs: []string{prior.IP},
 		}
-		writer := workflowWriter{tx: tx, commitErr: errors.New("commit failed")}
+		writer := workflowWriter{
+			tx:        tx,
+			commitErr: errors.New("commit failed"),
+		}
 
 		released, err := ExpireSources(t.Context(), writer, now)
 

@@ -54,7 +54,10 @@ type Result struct {
 // Evaluate counts a matching event independently for each enforcement destination.
 // Monitoring rules use a single unscoped count and never select enforcement destinations.
 func (r Rule) Evaluate(ctx context.Context, counter Counter, event events.Envelope, now time.Time) (Result, error) {
-	result := Result{Counts: Evaluation{Rule: r.Name, Threshold: r.Aggregation.Threshold}}
+	result := Result{Counts: Evaluation{
+		Rule:      r.Name,
+		Threshold: r.Aggregation.Threshold,
+	}}
 	query := r.Query(event, now)
 	destinations := r.Actions.Ban.Destinations
 	if len(destinations) == 0 {

@@ -45,7 +45,10 @@ func (c *capture) Process(_ context.Context, e events.Envelope, _ func() time.Ti
 		return ingestion.Result{}, c.err
 	}
 	if c.decision != nil {
-		return ingestion.Result{Outcome: ingestion.OutcomeUpdated, Decision: c.decision}, nil
+		return ingestion.Result{
+			Outcome:  ingestion.OutcomeUpdated,
+			Decision: c.decision,
+		}, nil
 	}
 
 	return c.result, nil
@@ -260,13 +263,19 @@ func TestEventDiagnosticLogging(t *testing.T) {
 		t.Run("info is silent", func(t *testing.T) {
 			t.Parallel()
 
-			assertEventDiagnosticLog(t, ingestion.Result{Outcome: ingestion.OutcomeIgnored, Reason: "unsupported_event_type"}, "security_event_ignored", slog.LevelInfo)
+			assertEventDiagnosticLog(t, ingestion.Result{
+				Outcome: ingestion.OutcomeIgnored,
+				Reason:  "unsupported_event_type",
+			}, "security_event_ignored", slog.LevelInfo)
 		})
 
 		t.Run("debug records outcome", func(t *testing.T) {
 			t.Parallel()
 
-			assertEventDiagnosticLog(t, ingestion.Result{Outcome: ingestion.OutcomeIgnored, Reason: "unsupported_event_type"}, "security_event_ignored", slog.LevelDebug)
+			assertEventDiagnosticLog(t, ingestion.Result{
+				Outcome: ingestion.OutcomeIgnored,
+				Reason:  "unsupported_event_type",
+			}, "security_event_ignored", slog.LevelDebug)
 		})
 	})
 
@@ -276,13 +285,19 @@ func TestEventDiagnosticLogging(t *testing.T) {
 		t.Run("info is silent", func(t *testing.T) {
 			t.Parallel()
 
-			assertEventDiagnosticLog(t, ingestion.Result{Outcome: ingestion.OutcomeDuplicate, IP: "203.0.113.5"}, "security_event_duplicate", slog.LevelInfo)
+			assertEventDiagnosticLog(t, ingestion.Result{
+				Outcome: ingestion.OutcomeDuplicate,
+				IP:      "203.0.113.5",
+			}, "security_event_duplicate", slog.LevelInfo)
 		})
 
 		t.Run("debug records outcome", func(t *testing.T) {
 			t.Parallel()
 
-			assertEventDiagnosticLog(t, ingestion.Result{Outcome: ingestion.OutcomeDuplicate, IP: "203.0.113.5"}, "security_event_duplicate", slog.LevelDebug)
+			assertEventDiagnosticLog(t, ingestion.Result{
+				Outcome: ingestion.OutcomeDuplicate,
+				IP:      "203.0.113.5",
+			}, "security_event_duplicate", slog.LevelDebug)
 		})
 	})
 
@@ -292,13 +307,19 @@ func TestEventDiagnosticLogging(t *testing.T) {
 		t.Run("info is silent", func(t *testing.T) {
 			t.Parallel()
 
-			assertEventDiagnosticLog(t, ingestion.Result{Outcome: ingestion.OutcomeBelowThreshold, IP: "203.0.113.5"}, "detection_threshold_not_reached", slog.LevelInfo)
+			assertEventDiagnosticLog(t, ingestion.Result{
+				Outcome: ingestion.OutcomeBelowThreshold,
+				IP:      "203.0.113.5",
+			}, "detection_threshold_not_reached", slog.LevelInfo)
 		})
 
 		t.Run("debug records outcome", func(t *testing.T) {
 			t.Parallel()
 
-			assertEventDiagnosticLog(t, ingestion.Result{Outcome: ingestion.OutcomeBelowThreshold, IP: "203.0.113.5"}, "detection_threshold_not_reached", slog.LevelDebug)
+			assertEventDiagnosticLog(t, ingestion.Result{
+				Outcome: ingestion.OutcomeBelowThreshold,
+				IP:      "203.0.113.5",
+			}, "detection_threshold_not_reached", slog.LevelDebug)
 		})
 	})
 
@@ -308,13 +329,19 @@ func TestEventDiagnosticLogging(t *testing.T) {
 		t.Run("info is silent", func(t *testing.T) {
 			t.Parallel()
 
-			assertEventDiagnosticLog(t, ingestion.Result{Outcome: ingestion.OutcomeUnchanged, IP: "203.0.113.5"}, "decision_unchanged", slog.LevelInfo)
+			assertEventDiagnosticLog(t, ingestion.Result{
+				Outcome: ingestion.OutcomeUnchanged,
+				IP:      "203.0.113.5",
+			}, "decision_unchanged", slog.LevelInfo)
 		})
 
 		t.Run("debug records outcome", func(t *testing.T) {
 			t.Parallel()
 
-			assertEventDiagnosticLog(t, ingestion.Result{Outcome: ingestion.OutcomeUnchanged, IP: "203.0.113.5"}, "decision_unchanged", slog.LevelDebug)
+			assertEventDiagnosticLog(t, ingestion.Result{
+				Outcome: ingestion.OutcomeUnchanged,
+				IP:      "203.0.113.5",
+			}, "decision_unchanged", slog.LevelDebug)
 		})
 	})
 

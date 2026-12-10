@@ -11,7 +11,10 @@ import (
 
 // Source reads a ban source, including expired sources.
 func (t *transaction) Source(ctx context.Context, ip string, kind model.SourceKind, destination string) (model.Source, bool, error) {
-	source := model.Source{Kind: kind, Destination: destination}
+	source := model.Source{
+		Kind:        kind,
+		Destination: destination,
+	}
 	var expires int64
 	err := t.tx.QueryRowContext(
 		ctx,

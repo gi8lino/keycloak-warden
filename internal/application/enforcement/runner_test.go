@@ -42,7 +42,10 @@ func TestStart(t *testing.T) {
 	t.Run("starts worker and can close concurrently", func(t *testing.T) {
 		t.Parallel()
 
-		expirer := &blockingExpirer{started: make(chan struct{}), stopped: make(chan struct{})}
+		expirer := &blockingExpirer{
+			started: make(chan struct{}),
+			stopped: make(chan struct{}),
+		}
 		q := &scriptedQueue{}
 		runner := Start(t.Context(), q, expirer, nil, retry.DefaultRetryPolicy(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 		defer func() { require.NoError(t, runner.Close()) }()
@@ -88,7 +91,10 @@ func TestRunnerWait(t *testing.T) {
 	t.Run("wait blocks until completion", func(t *testing.T) {
 		t.Parallel()
 
-		expirer := &blockingExpirer{started: make(chan struct{}), stopped: make(chan struct{})}
+		expirer := &blockingExpirer{
+			started: make(chan struct{}),
+			stopped: make(chan struct{}),
+		}
 		q := &scriptedQueue{}
 		runner := Start(t.Context(), q, expirer, nil, retry.DefaultRetryPolicy(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 		defer func() { require.NoError(t, runner.Close()) }()
@@ -212,8 +218,14 @@ func TestDrainReady(t *testing.T) {
 		t.Parallel()
 
 		q := &scriptedQueue{jobs: []*Job{
-			{Decision: model.Decision{ID: "one", State: model.DecisionBanned}, Destination: "target"},
-			{Decision: model.Decision{ID: "two", State: model.DecisionBanned}, Destination: "target"},
+			{Decision: model.Decision{
+				ID:    "one",
+				State: model.DecisionBanned,
+			}, Destination: "target"},
+			{Decision: model.Decision{
+				ID:    "two",
+				State: model.DecisionBanned,
+			}, Destination: "target"},
 		}}
 		provider := &acceptProvider{}
 		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -228,8 +240,14 @@ func TestDrainReady(t *testing.T) {
 
 		q := &scriptedQueue{
 			jobs: []*Job{
-				{Decision: model.Decision{ID: "one", State: model.DecisionBanned}, Destination: "webhook.receiver"},
-				{Decision: model.Decision{ID: "two", State: model.DecisionBanned}, Destination: "cloudflare.edge"},
+				{Decision: model.Decision{
+					ID:    "one",
+					State: model.DecisionBanned,
+				}, Destination: "webhook.receiver"},
+				{Decision: model.Decision{
+					ID:    "two",
+					State: model.DecisionBanned,
+				}, Destination: "cloudflare.edge"},
 			},
 		}
 		destinations := map[string]Target{
@@ -246,7 +264,10 @@ func TestDrainReady(t *testing.T) {
 	t.Run("respects expired deadline", func(t *testing.T) {
 		t.Parallel()
 
-		q := &scriptedQueue{jobs: []*Job{{Decision: model.Decision{ID: "one", State: model.DecisionBanned}, Destination: "target"}}}
+		q := &scriptedQueue{jobs: []*Job{{Decision: model.Decision{
+			ID:    "one",
+			State: model.DecisionBanned,
+		}, Destination: "target"}}}
 		provider := &acceptProvider{}
 		require.NoError(t, drainReady(t.Context(), q, map[string]Target{"target": {Provider: provider, MaxAttempts: retry.DefaultMaxAttempts}}, retry.DefaultRetryPolicy(), slog.Default(), time.Now().Add(-time.Second)))
 
@@ -259,7 +280,10 @@ func TestWorkerWakeups(t *testing.T) {
 	t.Parallel()
 
 	synctest.Test(t, func(t *testing.T) {
-		q := &scriptedQueue{wakeup: make(chan struct{}, 1), deadlines: []time.Time{{}, time.Now().Add(11 * time.Minute)}}
+		q := &scriptedQueue{
+			wakeup:    make(chan struct{}, 1),
+			deadlines: []time.Time{{}, time.Now().Add(11 * time.Minute)},
+		}
 		r := Start(t.Context(), q, &scriptedExpirer{}, nil, retry.DefaultRetryPolicy(), slog.Default())
 		defer func() { require.NoError(t, r.Close()) }()
 
@@ -328,7 +352,12 @@ func TestDispatchLogging(t *testing.T) {
 	t.Parallel()
 
 	job := Job{
-		Decision:    model.Decision{ID: "decision", IP: "203.0.113.5", Revision: 14, State: model.DecisionBanned},
+		Decision: model.Decision{
+			ID:       "decision",
+			IP:       "203.0.113.5",
+			Revision: 14,
+			State:    model.DecisionBanned,
+		},
 		Destination: "webhook.receiver",
 	}
 
@@ -449,16 +478,25 @@ func TestStartUsesRetryPolicy(t *testing.T) {
 		queue := &scriptedQueue{
 			jobs: []*Job{
 				{
-					Decision:    model.Decision{ID: "one", State: model.DecisionBanned},
+					Decision: model.Decision{
+						ID:    "one",
+						State: model.DecisionBanned,
+					},
 					Destination: "target",
 				},
 				{
-					Decision:      model.Decision{ID: "two", State: model.DecisionBanned},
+					Decision: model.Decision{
+						ID:    "two",
+						State: model.DecisionBanned,
+					},
 					Destination:   "target",
 					PreviousDelay: 3 * time.Second,
 				},
 				{
-					Decision:      model.Decision{ID: "three", State: model.DecisionBanned},
+					Decision: model.Decision{
+						ID:    "three",
+						State: model.DecisionBanned,
+					},
 					Destination:   "target",
 					PreviousDelay: 6 * time.Second,
 				},

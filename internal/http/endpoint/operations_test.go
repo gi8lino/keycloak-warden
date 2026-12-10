@@ -46,7 +46,12 @@ func TestRetryEndpoint(t *testing.T) {
 
 		assert.Equal(t, http.StatusAccepted, response.Code)
 		assert.JSONEq(t, `{"queued":true}`, response.Body.String())
-		assert.Equal(t, model.RetryRequest{DecisionID: "018f1234-5678-7000-8000-000000000001", Revision: 4, Destination: "edge", Actor: "operator"}, service.request)
+		assert.Equal(t, model.RetryRequest{
+			DecisionID:  "018f1234-5678-7000-8000-000000000001",
+			Revision:    4,
+			Destination: "edge",
+			Actor:       "operator",
+		}, service.request)
 	})
 
 	t.Run("stale revision is a conflict", func(t *testing.T) {
@@ -95,7 +100,11 @@ func TestParseIncidentQuery(t *testing.T) {
 
 		query, err := parseIncidentQuery("before-id=018f1234-5678-7000-8000-000000000042&rule=admin-audit&kind=admin")
 		require.NoError(t, err)
-		assert.Equal(t, overview.IncidentQuery{BeforeID: "018f1234-5678-7000-8000-000000000042", Rule: "admin-audit", Kind: "admin"}, query)
+		assert.Equal(t, overview.IncidentQuery{
+			BeforeID: "018f1234-5678-7000-8000-000000000042",
+			Rule:     "admin-audit",
+			Kind:     "admin",
+		}, query)
 	})
 
 	t.Run("allows the newest unfiltered page", func(t *testing.T) {

@@ -28,14 +28,20 @@ type queryStore struct {
 func (s *queryStore) ListRevisions(_ context.Context, q Query, ip string, state model.DecisionState) (model.RevisionPage, error) {
 	s.bounds, s.ip, s.state = q, ip, state
 
-	return model.RevisionPage{Items: []model.Revision{}, Page: q.Page}, nil
+	return model.RevisionPage{
+		Items: []model.Revision{},
+		Page:  q.Page,
+	}, nil
 }
 
 // ListDeliveries captures the delivery query and returns an empty page.
 func (s *queryStore) ListDeliveries(_ context.Context, q Query, status model.DeliveryStatus, destination string) (model.DeliveryOverviewPage, error) {
 	s.bounds, s.status, s.destination = q, status, destination
 
-	return model.DeliveryOverviewPage{Items: []model.DeliveryOverview{}, Page: q.Page}, nil
+	return model.DeliveryOverviewPage{
+		Items: []model.DeliveryOverview{},
+		Page:  q.Page,
+	}, nil
 }
 
 func TestValidation(t *testing.T) {

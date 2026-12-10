@@ -138,14 +138,20 @@ func TestBanRecordsYAML(t *testing.T) {
 				ExpiresAt: deadline,
 			},
 			Sources: []model.Source{
-				{Kind: model.SourceAutomatic, ExpiresAt: deadline},
+				{
+					Kind:      model.SourceAutomatic,
+					ExpiresAt: deadline,
+				},
 				{
 					Kind:      model.SourceManual,
 					ExpiresAt: deadline,
 					Reason:    "Incident",
 				},
 			},
-			Deliveries: []model.Acknowledgement{{Destination: "webhook.receiver", Revision: 4}},
+			Deliveries: []model.Acknowledgement{{
+				Destination: "webhook.receiver",
+				Revision:    4,
+			}},
 		}}
 
 		var output bytes.Buffer
@@ -166,7 +172,10 @@ func TestBanRecordsYAML(t *testing.T) {
 	t.Run("includes released historical decisions", func(t *testing.T) {
 		t.Parallel()
 
-		records := []model.Record{{Decision: model.Decision{ID: "released", State: model.DecisionUnbanned}}}
+		records := []model.Record{{Decision: model.Decision{
+			ID:    "released",
+			State: model.DecisionUnbanned,
+		}}}
 		var output bytes.Buffer
 		require.NoError(t, NewStructured(new(FormatYAML), &output)(records))
 
@@ -205,7 +214,10 @@ func TestBanRecordsYAML(t *testing.T) {
 func TestSingleBanRecordYAML(t *testing.T) {
 	t.Parallel()
 
-	record := model.Record{Decision: model.Decision{ID: "one", IP: "203.0.113.10"}}
+	record := model.Record{Decision: model.Decision{
+		ID: "one",
+		IP: "203.0.113.10",
+	}}
 	var output bytes.Buffer
 	require.NoError(t, NewStructured(new(FormatYAML), &output)(record))
 

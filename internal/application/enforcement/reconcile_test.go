@@ -27,7 +27,10 @@ type reconcileCall struct {
 
 // ReconcileAttemptLimit records the request and optionally returns a failure.
 func (r *recordingReconciler) ReconcileAttemptLimit(_ context.Context, name string, limit AttemptLimit) error {
-	r.calls = append(r.calls, reconcileCall{name: name, limit: int(limit)})
+	r.calls = append(r.calls, reconcileCall{
+		name:  name,
+		limit: int(limit),
+	})
 	if name == r.failOn {
 		return errors.New("database unavailable")
 	}
@@ -51,8 +54,14 @@ func TestReconcileTargets(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, []reconcileCall{
-			{name: "cloudflare.edge", limit: 2},
-			{name: "webhook.slack", limit: 5},
+			{
+				name:  "cloudflare.edge",
+				limit: 2,
+			},
+			{
+				name:  "webhook.slack",
+				limit: 5,
+			},
 		}, store.calls)
 	})
 
@@ -81,8 +90,14 @@ func TestReconcileTargets(t *testing.T) {
 
 		require.ErrorContains(t, err, `target "webhook.slack": database unavailable`)
 		assert.Equal(t, []reconcileCall{
-			{name: "cloudflare.edge", limit: 2},
-			{name: "webhook.slack", limit: 5},
+			{
+				name:  "cloudflare.edge",
+				limit: 2,
+			},
+			{
+				name:  "webhook.slack",
+				limit: 5,
+			},
 		}, store.calls)
 	})
 }

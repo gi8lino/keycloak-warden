@@ -95,7 +95,11 @@ func TestExtendSource(t *testing.T) {
 
 		now := time.Now()
 		tx := &policyTx{
-			oldSource:       model.Source{Destination: "edge", Kind: model.SourceManual, ExpiresAt: now.Add(time.Hour)},
+			oldSource: model.Source{
+				Destination: "edge",
+				Kind:        model.SourceManual,
+				ExpiresAt:   now.Add(time.Hour),
+			},
 			oldSourceExists: true,
 		}
 		err := ExtendSource(t.Context(), tx, "203.0.113.1", model.Source{
@@ -130,10 +134,19 @@ func TestReconcileDecisionTransaction(t *testing.T) {
 		t.Parallel()
 
 		now := time.Now()
-		previous := model.Decision{ID: "id", IP: "203.0.113.3", State: model.DecisionUnbanned, Revision: 1}
+		previous := model.Decision{
+			ID:       "id",
+			IP:       "203.0.113.3",
+			State:    model.DecisionUnbanned,
+			Revision: 1,
+		}
 		tx := &policyTx{
-			prior:          previous,
-			currentSources: []model.Source{{Destination: "edge", Kind: model.SourceManual, ExpiresAt: now.Add(time.Hour)}},
+			prior: previous,
+			currentSources: []model.Source{{
+				Destination: "edge",
+				Kind:        model.SourceManual,
+				ExpiresAt:   now.Add(time.Hour),
+			}},
 		}
 		next, changed, err := ReconcileDecision(t.Context(), tx, previous.IP, now)
 
@@ -154,8 +167,12 @@ func TestReconcileDecisionTransaction(t *testing.T) {
 			Revision: 4, ExpiresAt: now.Add(time.Hour),
 		}
 		tx := &policyTx{
-			prior:          previous,
-			currentSources: []model.Source{{Destination: "edge", Kind: model.SourceManual, ExpiresAt: previous.ExpiresAt}},
+			prior: previous,
+			currentSources: []model.Source{{
+				Destination: "edge",
+				Kind:        model.SourceManual,
+				ExpiresAt:   previous.ExpiresAt,
+			}},
 		}
 		next, changed, err := ReconcileDecision(t.Context(), tx, previous.IP, now)
 

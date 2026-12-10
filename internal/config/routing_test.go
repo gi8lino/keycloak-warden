@@ -39,7 +39,10 @@ func TestRouting(t *testing.T) {
 		t.Parallel()
 
 		cfg := Config{
-			Manual:       Manual{Destinations: []string{"ops"}, Notify: []string{"ops"}},
+			Manual: Manual{
+				Destinations: []string{"ops"},
+				Notify:       []string{"ops"},
+			},
 			Destinations: Destinations{Webhook: map[string]webhook.Config{"ops": {URL: "https://example.org"}}},
 		}
 		catalog, err := cfg.Destinations.Catalog()

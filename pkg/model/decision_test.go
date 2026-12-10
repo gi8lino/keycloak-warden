@@ -13,7 +13,10 @@ import (
 func assertDecisionJSONState(t *testing.T, state DecisionState) {
 	t.Helper()
 
-	encoded, err := json.Marshal(Decision{ID: "stable", State: state})
+	encoded, err := json.Marshal(Decision{
+		ID:    "stable",
+		State: state,
+	})
 	require.NoError(t, err)
 	assert.Contains(t, string(encoded), `"state":"`+string(state)+`"`)
 	assert.NotContains(t, string(encoded), `"active"`)
