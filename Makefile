@@ -236,7 +236,7 @@ test-race: ## Run Go tests with the race detector.
 
 .PHONY: cover
 cover: ## Generate and view Go test coverage.
-	go test -coverprofile=coverage.out -covermode=set -count=1 -timeout=3m ./...
+	go test -coverpkg=./... -coverprofile=coverage.out -covermode=atomic -count=1 -timeout=3m ./...
 	go tool cover -html=coverage.out
 
 ##@ Formatting
