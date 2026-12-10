@@ -66,7 +66,7 @@ func RegisterAdmin(cmd *tinyflags.Command, server *ServerFlags) AdminFlags {
 			Section(sectionAdminAPI).
 			Placeholder("URL").
 			Value(),
-		AdminToken: cmd.String("admin-token", "", "Application API administrator bearer token").
+		AdminToken: cmd.String("admin-token", "", "Bearer token matching the running Warden server (nonblank; use its configured token)").
 			Section(sectionAdminAPI).
 			Placeholder("SECRET").
 			OverriddenValueMaskFn(tinyflags.MaskFirstLastLimit(5)).

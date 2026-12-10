@@ -146,6 +146,26 @@ For webhook targets, **HTTPS is required** except when explicitly addressing loo
 
 Inbound requests from Snitch are separately protected by the `--snitch-secret` HMAC key. **Never expose this secret in the public documentation or commit it to the repository.**
 
+## Credential lengths and generation
+
+Warden uses two independent deployment credentials:
+
+| Flag              | Environment variable    | Required length and format                                                     | Recommended generation |
+| ----------------- | ----------------------- | ------------------------------------------------------------------------------ | ---------------------- |
+| `--snitch-secret` | `WARDEN__SNITCH_SECRET` | Required, nonblank; no enforced minimum length                                 | `openssl rand -hex 32` |
+| `--admin-token`   | `WARDEN__ADMIN_TOKEN`   | Empty disables the administrative API; no enforced minimum length when enabled | `openssl rand -hex 32` |
+
+Generate each credential independently, once per deployment:
+
+```sh
+openssl rand -hex 32 # Snitch signing secret
+openssl rand -hex 32 # Warden administrator token
+```
+
+Each command produces 32 cryptographically random bytes encoded as 64 hexadecimal ASCII characters. This is the recommended strength, not a length enforced by Warden. Use the generated text verbatim, without decoding it, surrounding whitespace, or a trailing newline. Use a distinct value for each credential. The Snitch secret must match `KC_SPI_EVENTS_LISTENER__SNITCH__WEBHOOK_SECRET` in Keycloak; the administrator token must match the value used by the administrative CLI, API clients, and Warden Web UI (`WARDEN_WEBUI__WARDEN_ADMIN_TOKEN`). Do not generate a new token separately for each consumer. Store the values in your secret manager and use secret-backed environment variables instead of passing credentials on the command line in production.
+
+Cloudflare API tokens, Slack bot tokens and webhook URLs are issued by their respective providers; their credential formats and lengths are not defined by Warden. A Cloudflare zone ID is a 32-character hexadecimal identifier, not an API token.
+
 ## Runtime flags
 
 Run Warden with:
@@ -166,23 +186,23 @@ warden serve \
 
 {code highlight="4-7,9-11" note="4-5:Separate listeners for ingestion and management endpoints." note="6:Required shared HMAC secret for incoming Snitch events." note="7:Optional bearer token enabling the manual-ban HTTP API." note="9-10:Independent pruning and optimization schedules." note="11:Incident and terminal notification retention." reference-position="right" reference-color="blue" line-numbers="true"}
 
-| Flag                          | Default          | Purpose                                           |
-| ----------------------------- | ---------------- | ------------------------------------------------- |
-| `--config`                    | `warden.yaml`    | YAML rules and destinations                       |
-| `--database`                  | `warden.db`      | SQLite database path                              |
-| `--snitch-secret`             | Required         | Shared Snitch HMAC key                            |
-| `--admin-token`               | Empty            | Enables authenticated administrative API when set |
-| `--listen-address`            | `127.0.0.1:8080` | Application listener                              |
-| `--management-listen-address` | `127.0.0.1:8081` | Health and metrics listener                       |
-| `--route-prefix`              | Empty            | Prefix for application routes                     |
-| `--observe-only`              | Off              | Record hypothetical bans without enforcement      |
-| `--metrics`                   | Off              | Prometheus exposition and instrumentation         |
-| `--access-log`                | Off              | HTTP access logs                                  |
-| `--debug`                     | Off              | Diagnostic logging                                |
-| `--log-format`                | `json`           | `json` or `text`                                  |
-| `--prune-interval`            | `24h`            | Database pruning frequency                        |
-| `--optimize-interval`         | `24h`            | SQLite query-planner optimization frequency       |
-| `--incident-retention`        | `720h`           | Incident and terminal notification retention      |
+| Flag                          | Default          | Purpose                                                                            |
+| ----------------------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| `--config`                    | `warden.yaml`    | YAML rules and destinations                                                        |
+| `--database`                  | `warden.db`      | SQLite database path                                                               |
+| `--snitch-secret`             | Required         | Nonblank shared Snitch HMAC key; see credential generation above                   |
+| `--admin-token`               | Empty            | Enables authenticated administrative API when set; see credential generation above |
+| `--listen-address`            | `127.0.0.1:8080` | Application listener                                                               |
+| `--management-listen-address` | `127.0.0.1:8081` | Health and metrics listener                                                        |
+| `--route-prefix`              | Empty            | Prefix for application routes                                                      |
+| `--observe-only`              | Off              | Record hypothetical bans without enforcement                                       |
+| `--metrics`                   | Off              | Prometheus exposition and instrumentation                                          |
+| `--access-log`                | Off              | HTTP access logs                                                                   |
+| `--debug`                     | Off              | Diagnostic logging                                                                 |
+| `--log-format`                | `json`           | `json` or `text`                                                                   |
+| `--prune-interval`            | `24h`            | Database pruning frequency                                                         |
+| `--optimize-interval`         | `24h`            | SQLite query-planner optimization frequency                                        |
+| `--incident-retention`        | `720h`           | Incident and terminal notification retention                                       |
 
 Flags can also be configured through `WARDEN__<FLAG_NAME>` environment variables, replacing hyphens with underscores. For example, `WARDEN__SNITCH_SECRET` and `WARDEN__OPTIMIZE_INTERVAL`.
 

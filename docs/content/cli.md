@@ -27,13 +27,13 @@ Use `warden serve --observe-only` (or `WARDEN__OBSERVE_ONLY=true`) to record hyp
 
 Configure `retry-initial-delay: 10s` and `retry-max-delay: 5m` under `delivery` in YAML (defaults shown). See [Configuration](configuration.md) for validation and restart behavior.
 
-A shared Snitch secret is required; set `WARDEN__SNITCH_SECRET` securely or pass `--snitch-secret`.
+A nonblank shared Snitch secret is required; set `WARDEN__SNITCH_SECRET` securely or pass `--snitch-secret`. Warden does not enforce a minimum length; generate a production value with `openssl rand -hex 32` (64 hexadecimal characters) and configure that same value in Snitch. See [credential lengths and generation](configuration.md#credential-lengths-and-generation).
 
 Once flags are parsed, `serve` reports startup and runtime failures through the configured logger (`--log-format=json` by default, or `text`), without repeating the error on stderr. The CLI dispatcher handles only parsing errors, help and version output. Each subcommand reports its own execution failures; administrative and rule discovery commands use stderr, including when `--quiet` is set. Failures retain a nonzero exit status.
 
 ## Ban or unban an address
 
-The administrative API is enabled only when the running server has an admin token. All administrative commands (`ban`, `unban`, `list-active`, `inspect`, and `maintenance`) use that bearer token to call the application listener. No administrative CLI command opens SQLite directly.
+The administrative API is enabled only when the running server has a nonempty admin token. Warden does not enforce a minimum token length; generate a separate value with `openssl rand -hex 32` when configuring the server. Clients must reuse the server's exact token, not generate their own. All administrative commands (`ban`, `unban`, `list-active`, `inspect`, and `maintenance`) use that bearer token to call the application listener. No administrative CLI command opens SQLite directly.
 
 ```sh
 warden ban 203.0.113.10 \

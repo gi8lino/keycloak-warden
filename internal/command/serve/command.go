@@ -61,7 +61,7 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 		Section(appkitconfig.SectionDatabase).
 		NotBlank().
 		Value()
-	secret := command.String("snitch-secret", "", "Shared key for inbound Snitch signatures").
+	secret := command.String("snitch-secret", "", "Shared Snitch HMAC key (nonblank; no minimum length; recommend 64 hex characters: openssl rand -hex 32)").
 		Section(appkitconfig.SectionAuthentication).
 		Placeholder("SECRET").
 		Required().
@@ -71,7 +71,7 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 	adminToken := command.String(
 		"admin-token",
 		"",
-		"Bearer token enabling administrative API routes on the application listener",
+		"Admin API bearer token (empty disables routes; no minimum length; recommend 64 hex characters: openssl rand -hex 32)",
 	).
 		Placeholder("SECRET").
 		Section(appkitconfig.SectionAuthentication).

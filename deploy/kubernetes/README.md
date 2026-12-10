@@ -16,6 +16,15 @@ kubectl apply -f /tmp/keycloak-warden-secrets.yaml
 
 The template includes the Cloudflare token, Slack incoming webhook URL, administrator token, and shared Snitch signing key. If Keycloak already manages the `keycloak-snitch` Secret, remove that Secret from your copy instead of overwriting it.
 
+### Signing secret and administrator token
+
+Generate two separate values using `openssl rand -hex 32`, once for each credential. Each output is 64 hexadecimal ASCII characters representing 32 random bytes. This is the recommended length; Warden requires a nonblank Snitch signing secret but enforces no minimum length for either credential.
+
+- Put the signing secret in `KC_SPI_EVENTS_LISTENER__SNITCH__WEBHOOK_SECRET` in the `keycloak-snitch` Secret; Warden reads the same value as `WARDEN__SNITCH_SECRET`.
+- Put the independent administrator token in `WARDEN__ADMIN_TOKEN` in the `keycloak-warden` Secret. Reuse it in administrative CLI clients and Web UI. An empty admin token disables the administrative API.
+
+Use the literal hex text in `stringData`, not decoded bytes or a second generated copy. If Snitch is already configured, reuse its existing signing secret rather than replacing it independently of Keycloak.
+
 ### Cloudflare
 
 Give the [Cloudflare API token](https://dash.cloudflare.com/profile/api-tokens) **Zone → Firewall Services → Edit** permissions, scoped to the specific zone you want to protect.

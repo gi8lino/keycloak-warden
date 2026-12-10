@@ -18,6 +18,10 @@ kubectl -n keycloak rollout status deployment/keycloak-warden
 
 The example uses an application Service on port `8080`, a management listener on port `8081`, and a persistent SQLite volume. The Deployment uses a `Recreate` strategy to avoid two instances sharing a database.
 
+## Generate deployment credentials
+
+Generate two independent values with `openssl rand -hex 32`, one for the Snitch signing secret and one for the administrator token. Each result is 64 hexadecimal characters representing 32 random bytes. Warden recommends this length but does not enforce a minimum. Store the literal generated values in Kubernetes Secrets; do not decode the hex text. Reuse the Snitch secret in Keycloak and Warden, and reuse the admin token in Warden and any administrative clients. Leave the admin token empty only if the administrative API is not needed. See [Configuration](configuration.md#credential-lengths-and-generation) for the exact requirements.
+
 ## Configure Snitch
 
 Enable the Snitch event listener in Keycloak and set the destination and signing secret to match Warden:

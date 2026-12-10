@@ -29,7 +29,7 @@ The Web UI maintains its own database for administrators, sessions and preferenc
 
 ## Deployment
 
-Enable Warden's administrative API by configuring `--admin-token` or `WARDEN__ADMIN_TOKEN`. The Web UI must use the same token and a compatible Warden release.
+Enable Warden's administrative API by configuring `--admin-token` or `WARDEN__ADMIN_TOKEN`. For production, generate the Warden token with `openssl rand -hex 32` (64 hexadecimal characters; Warden enforces no minimum length). The Web UI must use the same literal token as `WARDEN_WEBUI__WARDEN_ADMIN_TOKEN` and a compatible Warden release. Do not generate a separate token for Web UI.
 
 The Web UI supports two deployment models:
 

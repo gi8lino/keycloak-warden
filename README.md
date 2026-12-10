@@ -41,6 +41,8 @@ Stop the demo with:
 make e2e-down
 ```
 
+For production, generate independent Snitch and administrator credentials with `openssl rand -hex 32` (64 hexadecimal characters per credential). See the [configuration guide](https://gi8lino.github.io/keycloak-warden/configuration/#credential-lengths-and-generation) for required values and how to share them between services.
+
 ## Documentation
 
 Full documentation is available at **[gi8lino.github.io/keycloak-warden](https://gi8lino.github.io/keycloak-warden/)**.

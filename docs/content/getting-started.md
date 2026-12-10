@@ -28,7 +28,7 @@ The development stack listens on **127.0.0.1 only**:
 
 Open the Keycloak demo realm account page. Sign in as **`demo`**, intentionally using a wrong password twice within one minute. The demo rule has a threshold of two failures. Watch the logs for a ban decision and a webhook containing `"state":"banned"`.
 
-The demo deliberately uses its own local credentials and sample realm. **Do not reuse its credentials in production.**
+The demo deliberately uses its own local credentials and sample realm. **Do not reuse its credentials in production.** Generate separate Snitch and administrator credentials with `openssl rand -hex 32` (one command per credential, producing 64 hexadecimal characters). See [credential lengths and generation](configuration.md#credential-lengths-and-generation) before deploying.
 
 ## Run the automated integration test
 

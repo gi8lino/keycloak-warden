@@ -71,7 +71,7 @@ When `--admin-token` is set, Warden registers these authenticated routes:
 | `POST` | `/bans/{id}/release` | Clear all or selected active ban sources                          |
 | `GET`  | `/destinations`      | Read safe configured destination names, roles and manual defaults |
 
-Requests require `Authorization: Bearer <admin-token>`. An empty admin token **disables** the routes; it does not make them public.
+Requests require `Authorization: Bearer <admin-token>` with the exact configured token. An empty admin token **disables** the routes; it does not make them public. No minimum token length is enforced; generate the server token with `openssl rand -hex 32` and reuse it in all authorized clients. See [credential lengths and generation](configuration.md#credential-lengths-and-generation).
 
 `POST /bans` accepts JSON request bodies up to **16 KiB**. Larger requests are rejected with HTTP `413 Request Entity Too Large`.
 
