@@ -56,7 +56,7 @@ jobs:
       - name: Set up GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:
-          version: v2.20.5
+          version: v2.20.6
           install-only: true
 
       - name: Build local snapshot without publishing
