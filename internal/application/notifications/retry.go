@@ -3,8 +3,9 @@ package notifications
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
+
+	"github.com/gi8lino/keycloak-warden/internal/retry"
 )
 
 var (
@@ -45,19 +46,12 @@ func NewRetryService(store RetryStore, targets map[string]Target) *RetryService 
 
 // Retry gives one retained exhausted occurrence a fresh attempt budget.
 func (s *RetryService) Retry(ctx context.Context, id string, actor string, now time.Time) error {
-	actor = strings.TrimSpace(actor)
-	if !validActor(actor) {
+	actor, ok := retry.ParseActor(actor)
+	if !ok {
 		return ErrRetryInvalid
 	}
 
 	return s.store.RetryNotification(ctx, id, actor, s.identities, now)
-}
-
-// validActor reports whether the operator identity is valid.
-func validActor(actor string) bool {
-	return actor != "" && // Require an actor after trimming.
-		len(actor) <= 512 && // Limit the actor to 512 bytes.
-		!strings.ContainsAny(actor, "\x00\r\n\t") // Reject NUL, CR, LF and tab characters.
 }
 
 // CanRetry requires an exhausted occurrence and an unchanged, still-configured destination.

@@ -23,11 +23,11 @@ SELECT
     h.acknowledged_at,
     CASE WHEN h.status = 'retrying' THEN MAX(COALESCE(q.retry_at, 0), COALESCE(b.retry_at, 0)) END
 FROM delivery_history AS h
-LEFT JOIN deliveries AS q ON q.ip = h.ip
+JOIN deliveries AS q ON q.ip = h.ip
     AND q.destination = h.destination
+    AND q.revision = h.revision
 LEFT JOIN destination_backoff AS b ON b.destination = h.destination
 WHERE h.ip = ?
-    AND h.revision = q.revision
 ORDER BY h.destination
 `,
 		ip,

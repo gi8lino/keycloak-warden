@@ -3,9 +3,9 @@ package enforcement
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
+	"github.com/gi8lino/keycloak-warden/internal/retry"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
@@ -51,13 +51,12 @@ func NewRetryService(store RetryStore, names []string) (*RetryService, error) {
 
 // Retry schedules an exhausted current revision with a fresh attempt budget.
 func (s *RetryService) Retry(ctx context.Context, request model.RetryRequest, now time.Time) error {
-	request.Actor = strings.TrimSpace(request.Actor)
-
 	if request.Revision < 1 {
 		return ErrRetryInvalid
 	}
 
-	if !validActor(request.Actor) {
+	actor, ok := retry.ParseActor(request.Actor)
+	if !ok {
 		return ErrRetryInvalid
 	}
 
@@ -65,12 +64,6 @@ func (s *RetryService) Retry(ctx context.Context, request model.RetryRequest, no
 		return ErrRetryConflict
 	}
 
+	request.Actor = actor
 	return s.store.RetryDelivery(ctx, request, now)
-}
-
-// validActor reports whether the actor is nonempty, bounded and free of forbidden characters.
-func validActor(actor string) bool {
-	return len(actor) > 0 && // Reject empty actors.
-		len(actor) <= 512 && // Limit the actor to 512 bytes.
-		!strings.ContainsAny(actor, "\x00\r\n\t") // Reject NUL, CR, LF and tab characters.
 }

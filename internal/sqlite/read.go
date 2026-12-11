@@ -57,12 +57,13 @@ ORDER BY destination
 		return nil, err
 	}
 
+	defer rows.Close() // nolint:errcheck
+
 	deliveries := []model.Acknowledgement{}
 	for rows.Next() {
 		var ack model.Acknowledgement
 		var expires int64
 		if err := rows.Scan(&ack.Destination, &ack.Revision, &ack.DesiredRevision, &ack.State, &expires); err != nil {
-			_ = rows.Close()
 			return nil, err
 		}
 
@@ -71,10 +72,6 @@ ORDER BY destination
 	}
 
 	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
 		return nil, err
 	}
 
@@ -99,12 +96,13 @@ ORDER BY kind, destination
 		return nil, err
 	}
 
+	defer rows.Close() // nolint:errcheck
+
 	sources := []model.Source{}
 	for rows.Next() {
 		var source model.Source
 		var until int64
 		if err := rows.Scan(&source.Kind, &source.Destination, &until, &source.Reason); err != nil {
-			_ = rows.Close()
 			return nil, err
 		}
 
@@ -113,10 +111,6 @@ ORDER BY kind, destination
 	}
 
 	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
 		return nil, err
 	}
 
