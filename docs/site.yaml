@@ -15,16 +15,20 @@ favicon: assets/favicon.png
 
 nav:
   - Getting Started: getting-started.md
-  - Configuration: configuration.md
-  - Builtin Rules: builtin-rules.md
-  - Detection Rules: detection-rules.md
-  - Deployment: deployment.md
-  - CLI: cli.md
-  - Operations: operations.md
-  - Architecture: architecture.md
-  - Ban Lifecycle: ban-lifecycle.md
-  - API: api.md
-  - Web UI: webui.md
+  - Setup:
+      - Configuration: configuration.md
+      - Deployment: deployment.md
+  - Detection & Enforcement:
+      - Detection Rules: detection-rules.md
+      - Built-in Rules: builtin-rules.md
+      - Ban Lifecycle: ban-lifecycle.md
+  - Administration:
+      - CLI: cli.md
+      - Operations: operations.md
+      - Web UI: webui.md
+  - Reference:
+      - Architecture: architecture.md
+      - HTTP API: api.md
 
 external_links:
   - label: Repository
