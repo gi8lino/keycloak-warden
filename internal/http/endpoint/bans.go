@@ -83,6 +83,7 @@ func ListBans(service BanAdministration, logger *slog.Logger) http.HandlerFunc {
 			httpresponse.Problem(w, http.StatusBadRequest, "Invalid active-ban cursor.")
 			return
 		}
+
 		list, err := service.ListActivePage(r.Context(), time.Now(), query.Get("after-ip"))
 		if writeBanError(w, logger, err) {
 			return
@@ -198,6 +199,7 @@ func parseBanHistoryQuery(raw string) (int, int64, error) {
 	if err != nil {
 		return 0, 0, err
 	}
+
 	through, err := parseBanHistoryRevision(query)
 	if err != nil {
 		return 0, 0, err

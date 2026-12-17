@@ -14,6 +14,7 @@ func (s *Store) Prune(ctx context.Context, observationCutoff, incidentCutoff tim
 	if err != nil {
 		return nil, err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	before, err := pruneCounts(ctx, tx)
@@ -24,9 +25,11 @@ func (s *Store) Prune(ctx context.Context, observationCutoff, incidentCutoff tim
 	if err := pruneIncidentsAndNotifications(ctx, tx, incidentCutoff); err != nil {
 		return nil, err
 	}
+
 	if err := pruneObservations(ctx, tx, observationCutoff); err != nil {
 		return nil, err
 	}
+
 	if err := pruneEnforcement(ctx, tx, incidentCutoff); err != nil {
 		return nil, err
 	}
@@ -35,6 +38,7 @@ func (s *Store) Prune(ctx context.Context, observationCutoff, incidentCutoff tim
 	if err != nil {
 		return nil, err
 	}
+
 	for table, count := range before {
 		before[table] = count - after[table]
 	}
@@ -60,6 +64,7 @@ func pruneCounts(ctx context.Context, tx *sql.Tx) (map[string]int64, error) {
 		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table).Scan(&count); err != nil {
 			return nil, fmt.Errorf("count %s for pruning: %w", table, err)
 		}
+
 		counts[table] = count
 	}
 
@@ -98,9 +103,11 @@ AND d.id NOT IN (
 	if _, err := tx.ExecContext(ctx, `DELETE FROM deliveries WHERE ip IN (SELECT ip FROM prune_decisions)`); err != nil {
 		return err
 	}
+
 	if _, err := tx.ExecContext(ctx, `DELETE FROM decisions WHERE ip IN (SELECT ip FROM prune_decisions)`); err != nil {
 		return err
 	}
+
 	_, err := tx.ExecContext(ctx, `DROP TABLE prune_decisions`)
 	return err
 }
@@ -117,6 +124,7 @@ func (s *Store) Optimize(ctx context.Context) error {
 // reclaimPages performs incremental vacuum only on databases configured for it.
 func (s *Store) reclaimPages(ctx context.Context) error {
 	var mode int
+
 	if err := s.db.QueryRowContext(ctx, "PRAGMA auto_vacuum").Scan(&mode); err != nil {
 		return err
 	}
@@ -131,12 +139,15 @@ func (s *Store) reclaimPages(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("reclaim sqlite pages: %w", err)
 	}
+
 	defer rows.Close() // nolint:errcheck
 	for rows.Next() {
 	}
+
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("reclaim sqlite pages: %w", err)
 	}
+
 	if err := rows.Close(); err != nil {
 		return err
 	}
@@ -200,12 +211,14 @@ func pruneIncidentsAndNotifications(ctx context.Context, tx *sql.Tx, incidentCut
 	if _, err := tx.ExecContext(ctx, `DELETE FROM incidents WHERE observed_at <= ?`, incidentCutoff.UnixMilli()); err != nil {
 		return err
 	}
+
 	if _, err := tx.ExecContext(ctx, `
 DELETE FROM notification_deliveries
 WHERE state <> 'pending' AND completed_at <= ?
 `, incidentCutoff.UnixMilli()); err != nil {
 		return err
 	}
+
 	return nil
 }
 
@@ -241,5 +254,6 @@ WHERE NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.destination = b.destination
 `); err != nil {
 		return err
 	}
+
 	return nil
 }

@@ -87,6 +87,7 @@ func (p Provider[T]) ValidatePayloads(samples ...T) error {
 		if err != nil {
 			return fmt.Errorf("payload %d: %w", i+1, err)
 		}
+
 		if err := p.Target.ValidateBody(body); err != nil {
 			return fmt.Errorf("payload %d: %w", i+1, err)
 		}

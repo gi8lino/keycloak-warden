@@ -131,6 +131,7 @@ func (tx *fakeTx) DestinationDecisions(ctx context.Context, ip string) (map[stri
 			if err != nil {
 				return nil, err
 			}
+
 			result[source.Destination] = decision
 		}
 	}

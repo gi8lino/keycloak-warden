@@ -53,6 +53,7 @@ func normalizeAdmin(p Envelope) (Envelope, error) {
 
 	if admin.Actor != nil {
 		actor := *admin.Actor
+
 		address, err := canonicalAddress(actor.IP)
 		if err != nil {
 			return Envelope{}, err

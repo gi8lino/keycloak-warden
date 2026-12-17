@@ -25,6 +25,7 @@ func (c *Client) OptimizeDatabase(ctx context.Context) (model.Maintenance, error
 // doMaintenanceRequest executes an operation and decodes the resulting scheduler state.
 func (c *Client) doMaintenanceRequest(ctx context.Context, method, path string) (model.Maintenance, error) {
 	var result model.Maintenance
+
 	if err := c.doWithTimeout(ctx, method, path, nil, &result, c.options.maintenanceClientTimeout); err != nil {
 		return model.Maintenance{}, err
 	}

@@ -79,10 +79,12 @@ func (t *transaction) AdvanceBanGeneration(ctx context.Context, ip string, targe
 	if _, err := t.tx.ExecContext(ctx, "UPDATE decisions SET failure_generation = failure_generation + 1 WHERE ip = ?", ip); err != nil {
 		return err
 	}
+
 	if targets == nil {
 		if _, err := t.tx.ExecContext(ctx, "UPDATE decisions SET release_generation = failure_generation WHERE ip = ?", ip); err != nil {
 			return err
 		}
+
 		if _, err := t.tx.ExecContext(ctx, "DELETE FROM ban_generations WHERE ip = ?", ip); err != nil {
 			return err
 		}

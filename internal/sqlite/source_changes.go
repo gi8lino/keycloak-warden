@@ -35,12 +35,14 @@ LIMIT ?
 	if err != nil {
 		return nil, err
 	}
+
 	defer rows.Close() // nolint:errcheck
 
 	changes := []model.SourceChange{}
 	for rows.Next() {
 		var entry model.SourceChange
 		var expires, changedAt int64
+
 		if err := rows.Scan(
 			&entry.ID,
 			&entry.Kind,

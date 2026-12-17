@@ -379,6 +379,7 @@ func TestExpiryNotificationMigration(t *testing.T) {
 	if err != nil {
 		t.Skip("initial migration has been consolidated")
 	}
+
 	db := baselineDatabase(t)
 	ctx := t.Context()
 	require.NoError(t, migrateFrom(ctx, db, fstest.MapFS{

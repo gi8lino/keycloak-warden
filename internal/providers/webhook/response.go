@@ -101,6 +101,7 @@ func (cfg JSONResponseConfig) toRule() (*response.JSON, error) {
 	}
 
 	var expected any
+
 	if err := cfg.Equals.Decode(&expected); err != nil {
 		return nil, fmt.Errorf("json.equals: invalid expected value: %w", err)
 	}

@@ -182,6 +182,7 @@ func TestTransactionLifecycle(t *testing.T) {
 			if err := tx.EnsureDecision(ctx, ip); err != nil {
 				return err
 			}
+
 			if err := tx.PutSource(ctx, ip, model.Source{
 				Destination: "edge", Kind: model.SourceManual,
 				ExpiresAt: now.Add(time.Hour),

@@ -100,6 +100,7 @@ func (c *Client) List(ctx context.Context) ([]model.Record, error) {
 		if err != nil {
 			return nil, err
 		}
+
 		records = append(records, page.Items...)
 		if page.NextAfterIP == "" {
 			return records, nil
@@ -125,6 +126,7 @@ func (c *Client) ListActivePage(ctx context.Context, after string) (model.Active
 // doBanRequest executes an administrative ban request and decodes its record.
 func (c *Client) doBanRequest(ctx context.Context, method, path string, payload any) (model.Record, error) {
 	var result model.Record
+
 	if err := c.do(ctx, method, path, payload, &result); err != nil {
 		return model.Record{}, err
 	}

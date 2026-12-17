@@ -66,10 +66,12 @@ func (r Rule) Evaluate(ctx context.Context, counter Counter, event events.Envelo
 
 	for _, destination := range destinations {
 		query.Destination = destination
+
 		count, err := counter.CountMatches(ctx, query)
 		if err != nil {
 			return Result{}, err
 		}
+
 		result.Counts.Count = max(result.Counts.Count, count)
 		if !r.Triggered(count) {
 			continue
@@ -79,6 +81,7 @@ func (r Rule) Evaluate(ctx context.Context, counter Counter, event events.Envelo
 		if err != nil {
 			return Result{}, err
 		}
+
 		result.Triggered = true
 		if crossed {
 			result.Crossed = true

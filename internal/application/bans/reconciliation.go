@@ -57,6 +57,7 @@ func ExtendSource(ctx context.Context, tx Transaction, ip string, source model.S
 	if source.Destination == "" {
 		return errors.New("ban source destination is required")
 	}
+
 	if err := tx.EnsureDecision(ctx, ip); err != nil {
 		return err
 	}

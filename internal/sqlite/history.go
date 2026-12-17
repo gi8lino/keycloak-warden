@@ -206,6 +206,7 @@ ORDER BY h.revision DESC, h.destination, a.number
 	if err != nil {
 		return nil, false, err
 	}
+
 	defer rows.Close() // nolint:errcheck
 
 	history := make([]model.Delivery, 0, page.Groups)
@@ -214,6 +215,7 @@ ORDER BY h.revision DESC, h.destination, a.number
 		var acknowledged, retry, number, completed sql.NullInt64
 		var expires int64
 		var message sql.NullString
+
 		if err := rows.Scan(
 			&d.Destination,
 			&d.Revision,

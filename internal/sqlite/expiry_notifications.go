@@ -11,15 +11,18 @@ func configureResolved(ctx context.Context, tx *sql.Tx, names []string) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE notification_identities SET send_resolved = 0 WHERE send_resolved <> 0`); err != nil {
 		return err
 	}
+
 	for _, name := range names {
 		result, err := tx.ExecContext(ctx, `UPDATE notification_identities SET send_resolved = 1 WHERE name = ?`, name)
 		if err != nil {
 			return err
 		}
+
 		count, err := result.RowsAffected()
 		if err != nil {
 			return err
 		}
+
 		if count != 1 {
 			return fmt.Errorf("unknown resolved notification destination %q", name)
 		}
@@ -55,22 +58,28 @@ SELECT recipient FROM expiry_recipients WHERE ip = ? AND destination = ? ORDER B
 	if err != nil {
 		return nil, err
 	}
+
 	var recipients []string
 	for rows.Next() {
 		var recipient string
+
 		if err := rows.Scan(&recipient); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}
+
 		recipients = append(recipients, recipient)
 	}
+
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
 		return nil, err
 	}
+
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
+
 	if len(recipients) > 0 {
 		if _, err := t.tx.ExecContext(ctx, `DELETE FROM expiry_recipients WHERE ip = ? AND destination = ?`, ip, destination); err != nil {
 			return nil, err

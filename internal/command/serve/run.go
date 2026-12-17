@@ -53,9 +53,11 @@ func (o Options) Validate() error {
 	if err := o.Config.Validate(); err != nil {
 		return err
 	}
+
 	if err := o.Maintenance.Validate(); err != nil {
 		return err
 	}
+
 	if err := maintenance.ValidateIncidentRetention(o.IncidentRetention); err != nil {
 		return err
 	}
@@ -86,6 +88,7 @@ func Run(parent context.Context, options Options) (err error) {
 	if err != nil {
 		return err
 	}
+
 	defer func() {
 		err = errors.Join(err, store.Close())
 	}()
@@ -99,11 +102,13 @@ func Run(parent context.Context, options Options) (err error) {
 	if err != nil {
 		return err
 	}
+
 	if err := bootstrap.ValidateDestinationRoles(ctx, store, catalog); err != nil {
 		return err
 	}
 
 	enforcementNames := catalog.NamesFor(destinations.Enforcement)
+
 	targets, err := bootstrap.BuildDestinations(catalog, options.Config.Delivery, options.ObserveOnly, options.Version)
 	if err != nil {
 		return err

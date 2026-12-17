@@ -50,6 +50,7 @@ func (target Config) Build(deps destinations.Dependencies) (destinations.Bound, 
 	if err != nil {
 		return destinations.Bound{}, err
 	}
+
 	identity := destinations.Fingerprint(provider.RulesURL)
 	return destinations.Bound{
 		Enforcement:       provider,

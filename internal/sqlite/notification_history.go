@@ -14,6 +14,7 @@ import (
 func (s *Store) NotificationStats(ctx context.Context) (model.NotificationWorker, error) {
 	var stats model.NotificationWorker
 	var last sql.NullInt64
+
 	err := s.db.QueryRowContext(ctx, `
 SELECT
     COUNT(*) FILTER (WHERE state = 'pending' AND attempts = retry_baseline),
@@ -60,6 +61,7 @@ LIMIT ?
 	if err != nil {
 		return nil, err
 	}
+
 	defer rows.Close() //nolint:errcheck
 
 	items := make([]model.NotificationDelivery, 0)
@@ -67,6 +69,7 @@ LIMIT ?
 		var item model.NotificationDelivery
 		var next int64
 		var completed, last sql.NullInt64
+
 		if err := rows.Scan(&item.ID, &item.OccurrenceID, &item.Kind, &item.Destination, &item.Status, &item.Attempts, &next, &completed, &last, &item.LastError); err != nil {
 			return nil, err
 		}
@@ -96,11 +99,14 @@ func (s *Store) ListNotificationAttempts(ctx context.Context, id string, before 
 	if err != nil {
 		return nil, err
 	}
+
 	defer func() { _ = tx.Rollback() }()
 	var exists bool
+
 	if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM notification_deliveries WHERE id = ?)", id).Scan(&exists); err != nil {
 		return nil, err
 	}
+
 	if !exists {
 		return nil, notifications.ErrNotFound
 	}
@@ -115,12 +121,14 @@ LIMIT ?
 	if err != nil {
 		return nil, err
 	}
+
 	defer rows.Close() //nolint:errcheck
 
 	items := make([]model.NotificationAttempt, 0)
 	for rows.Next() {
 		var item model.NotificationAttempt
 		var completed int64
+
 		if err := rows.Scan(&item.Number, &completed, &item.Error); err != nil {
 			return nil, err
 		}
@@ -138,6 +146,7 @@ func (s *Store) RetryNotification(ctx context.Context, id string, actor string, 
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = tx.Rollback() }()
 
 	var destination, state string
@@ -151,9 +160,11 @@ WHERE id = ?
 	if errors.Is(err, sql.ErrNoRows) {
 		return notifications.ErrNotFound
 	}
+
 	if err != nil {
 		return err
 	}
+
 	if !identity.Valid || !notifications.CanRetry(state, identity.String, identities[destination]) {
 		return notifications.ErrRetryConflict
 	}
@@ -165,12 +176,14 @@ WHERE id = ?
 `, now.UnixMilli(), id); err != nil {
 		return err
 	}
+
 	if _, err := tx.ExecContext(ctx, `
 INSERT INTO notification_retries (delivery_id, previous_attempts, requested_at, actor)
 VALUES (?, ?, ?, ?)
 `, id, attempts, now.UnixMilli(), actor); err != nil {
 		return err
 	}
+
 	if err := tx.Commit(); err != nil {
 		return err
 	}

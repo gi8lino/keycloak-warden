@@ -66,6 +66,7 @@ func ValidateDestinationRoles(ctx context.Context, state DestinationObligations,
 	if err != nil {
 		return err
 	}
+
 	pending, err := state.ManagedNotificationTargets(ctx)
 	if err != nil {
 		return err
@@ -94,6 +95,7 @@ func validateObserveOnly(ctx context.Context, state AdmissionState) error {
 	if err != nil {
 		return err
 	}
+
 	if len(managed) > 0 {
 		return errors.New("observe-only requires all existing bans and releases to be reconciled first")
 	}

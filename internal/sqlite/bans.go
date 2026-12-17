@@ -19,6 +19,7 @@ func (s *Store) ListActive(ctx context.Context, now time.Time) ([]model.Record, 
 	if err != nil {
 		return nil, err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	list, err := listBans(ctx, tx, now)
@@ -39,6 +40,7 @@ func listBans(ctx context.Context, tx *sql.Tx, now time.Time) ([]model.Record, e
 	if err := appendActiveSources(ctx, tx, list, byIP, now); err != nil {
 		return nil, err
 	}
+
 	if err := appendActiveDeliveries(ctx, tx, list, byIP, now); err != nil {
 		return nil, err
 	}
@@ -81,6 +83,7 @@ ORDER BY ip
 			Deliveries: []model.Acknowledgement{},
 		}
 		var expires int64
+
 		if err := rows.Scan(
 			&record.Decision.ID,
 			&record.Decision.Revision,
@@ -101,6 +104,7 @@ ORDER BY ip
 		_ = rows.Close()
 		return nil, nil, err
 	}
+
 	if err := rows.Close(); err != nil {
 		return nil, nil, err
 	}
@@ -144,6 +148,7 @@ ORDER BY s.ip, s.kind, s.destination
 		var ip string
 		var source model.Source
 		var expires int64
+
 		if err := rows.Scan(&ip, &source.Kind, &source.Destination, &expires, &source.Reason); err != nil {
 			_ = rows.Close()
 			return err
@@ -190,6 +195,7 @@ ORDER BY q.ip, q.destination
 		var ip string
 		var ack model.Acknowledgement
 		var expires int64
+
 		if err := rows.Scan(&ip, &ack.Destination, &ack.Revision, &ack.DesiredRevision, &ack.State, &expires); err != nil {
 			_ = rows.Close()
 			return err
@@ -228,6 +234,7 @@ func (s *Store) GetDecisionPage(
 	if err != nil {
 		return model.Record{}, err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	record, err := readBan(ctx, tx, id, now)
@@ -240,6 +247,7 @@ func (s *Store) GetDecisionPage(
 	}
 
 	var hasMore bool
+
 	record.DeliveryHistory, hasMore, err = readDeliveryHistory(ctx, tx, record.Decision.IP, page)
 	if err != nil {
 		return model.Record{}, err
@@ -260,6 +268,7 @@ func readBan(ctx context.Context, tx *sql.Tx, id string, now time.Time) (model.R
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.Record{}, bans.ErrNotFound
 	}
+
 	if err != nil {
 		return model.Record{}, err
 	}

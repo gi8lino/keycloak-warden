@@ -28,9 +28,11 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+
 	defer file.Close() // nolint:errcheck
 
 	var raw fileConfig
+
 	loader, err := yaml.NewLoader(file, yaml.WithKnownFields(), yaml.WithUniqueKeys())
 	if err != nil {
 		return Config{}, errors.New("invalid Warden YAML: cannot initialize loader")

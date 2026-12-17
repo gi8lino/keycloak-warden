@@ -35,6 +35,7 @@ ORDER BY h.destination
 	if err != nil {
 		return nil, err
 	}
+
 	defer rows.Close() // nolint:errcheck
 
 	current := []model.Delivery{}
@@ -42,6 +43,7 @@ ORDER BY h.destination
 		var row model.Delivery
 		var acknowledgedAt, retryAt sql.NullInt64
 		var expires int64
+
 		if err := rows.Scan(
 			&row.Destination,
 			&row.Revision,

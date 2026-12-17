@@ -28,6 +28,7 @@ func ApplyManualBan(
 	notify []string,
 ) (model.Record, error) {
 	var record model.Record
+
 	err := store.TransactDecision(ctx, func(tx MutationTransaction) error {
 		var err error
 		record, err = applyManualBan(ctx, tx, ip, until, reason, now, targets, notify)
@@ -55,9 +56,11 @@ func applyManualBan(
 	if len(targets) == 0 {
 		return model.Record{}, ErrNoDestinations
 	}
+
 	if err := ReconcileElapsed(ctx, tx, ip, now); err != nil {
 		return model.Record{}, err
 	}
+
 	for _, destination := range targets {
 		if err := ExtendSource(ctx, tx, ip, model.Source{
 			Kind:        model.SourceManual,
@@ -104,6 +107,7 @@ func ReleaseSources(
 	notify []string,
 ) (model.Record, error) {
 	var record model.Record
+
 	err := store.TransactDecision(ctx, func(tx MutationTransaction) error {
 		var err error
 		record, err = releaseSources(ctx, tx, id, now, targets, notify)
@@ -175,6 +179,7 @@ func ExpireSources(
 	now time.Time,
 ) ([]model.Decision, error) {
 	var released []model.Decision
+
 	err := store.TransactDecision(ctx, func(tx MutationTransaction) error {
 		var err error
 		released, err = expireSources(ctx, tx, now)
@@ -198,6 +203,7 @@ func expireSources(
 	if err != nil {
 		return nil, err
 	}
+
 	if len(ips) == 0 {
 		return nil, nil
 	}
@@ -253,6 +259,7 @@ func ApplyAutomaticBan(
 	if len(requested) == 0 {
 		return model.Decision{}, false, ErrNoDestinations
 	}
+
 	if err := ReconcileElapsed(ctx, tx, ip, now); err != nil {
 		return model.Decision{}, false, err
 	}
@@ -276,6 +283,7 @@ func releaseDestinations(ctx context.Context, tx MutationTransaction, ip string,
 	if err != nil {
 		return nil, err
 	}
+
 	var released []string
 	for _, name := range slices.Sorted(maps.Keys(destinations)) {
 		if destinations[name].State == model.DecisionBanned && (targets == nil || slices.Contains(targets, name)) {
@@ -295,6 +303,7 @@ func activeReleaseDecision(ctx context.Context, tx MutationTransaction, id strin
 	if errors.Is(err, ErrNotFound) {
 		return model.Decision{}, ErrNotFound
 	}
+
 	if err != nil {
 		return model.Decision{}, err
 	}

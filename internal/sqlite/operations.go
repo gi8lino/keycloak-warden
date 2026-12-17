@@ -32,11 +32,13 @@ ORDER BY 6 DESC, 5 DESC, 4 DESC, 3 DESC, h.destination
 	if err != nil {
 		return nil, err
 	}
+
 	defer rows.Close() // nolint:errcheck
 
 	result := []model.DestinationHealth{}
 	for rows.Next() {
 		var item model.DestinationHealth
+
 		if err := rows.Scan(
 			&item.Destination,
 			&item.Pending,
@@ -61,10 +63,12 @@ func (s *Store) Timeline(ctx context.Context, id string, bounds overview.Query) 
 		Items: []model.TimelineEvent{},
 		Page:  bounds.Page,
 	}
+
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return result, err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	result.DecisionID = id
@@ -176,12 +180,14 @@ LIMIT ? OFFSET ?
 	if err != nil {
 		return result, err
 	}
+
 	defer rows.Close() // nolint:errcheck
 
 	for rows.Next() {
 		var item model.TimelineEvent
 		var at int64
 		var expires sql.NullInt64
+
 		if err := rows.Scan(
 			&at,
 			&item.Kind,
@@ -197,6 +203,7 @@ LIMIT ? OFFSET ?
 		); err != nil {
 			return result, err
 		}
+
 		if len(result.Items) == bounds.Limit {
 			result.NextPage = bounds.Page + 1
 			break
@@ -210,6 +217,7 @@ LIMIT ? OFFSET ?
 	if err := rows.Err(); err != nil {
 		return result, err
 	}
+
 	if err := rows.Close(); err != nil {
 		return result, err
 	}
@@ -220,6 +228,7 @@ LIMIT ? OFFSET ?
 // Incidents pages through named detection rule threshold hits.
 func (s *Store) Incidents(ctx context.Context, query overview.IncidentQuery) (model.IncidentPage, error) {
 	result := model.IncidentPage{Items: []model.Incident{}}
+
 	rows, err := s.db.QueryContext(
 		ctx,
 		`
@@ -272,6 +281,7 @@ LIMIT ?
 	if err != nil {
 		return result, err
 	}
+
 	defer rows.Close() // nolint:errcheck
 
 	for rows.Next() {
@@ -284,6 +294,7 @@ LIMIT ?
 		var eventAt, at int64
 		var until, effectiveUntil sql.NullInt64
 		var banDestinations string
+
 		if err := rows.Scan(
 			&item.ID,
 			&item.Rule,
@@ -321,9 +332,11 @@ LIMIT ?
 
 		item.EventAt = time.UnixMilli(eventAt).UTC()
 		item.At = time.UnixMilli(at).UTC()
+
 		if err := json.Unmarshal([]byte(banDestinations), &item.BanDestinations); err != nil {
 			return result, err
 		}
+
 		item.BanUntil = optionalTime(until)
 		item.EffectiveBanUntil = optionalTime(effectiveUntil)
 		result.Items = append(result.Items, item)

@@ -48,6 +48,7 @@ func (s *Store) transact(ctx context.Context, apply func(*transaction) error) er
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = tx.Rollback() }()
 
 	state := &transaction{tx: tx}
@@ -55,6 +56,7 @@ func (s *Store) transact(ctx context.Context, apply func(*transaction) error) er
 	if err := apply(state); err != nil {
 		return err
 	}
+
 	if err := tx.Commit(); err != nil {
 		return err
 	}

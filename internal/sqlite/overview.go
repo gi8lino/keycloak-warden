@@ -19,10 +19,12 @@ func (s *Store) ListRevisions(ctx context.Context, bounds overview.Query, ip str
 		Items: []model.Revision{},
 		Page:  bounds.Page,
 	}
+
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return result, err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	result.ThroughSequence = bounds.ThroughSequence
@@ -78,10 +80,12 @@ func (s *Store) ListDeliveries(ctx context.Context, bounds overview.Query, statu
 		Items: []model.DeliveryOverview{},
 		Page:  bounds.Page,
 	}
+
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return result, err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	rows, err := tx.QueryContext(
@@ -158,6 +162,7 @@ func readRevisionPage(rows *sql.Rows, bounds overview.Query, result *model.Revis
 		var item model.Revision
 		var expires, changed int64
 		var sources string
+
 		if err := rows.Scan(
 			&item.DecisionID,
 			&item.IPAddress,
@@ -171,6 +176,7 @@ func readRevisionPage(rows *sql.Rows, bounds overview.Query, result *model.Revis
 			_ = rows.Close()
 			return err
 		}
+
 		if len(result.Items) == bounds.Limit {
 			result.NextPage = bounds.Page + 1
 			break
@@ -195,6 +201,7 @@ func readRevisionPage(rows *sql.Rows, bounds overview.Query, result *model.Revis
 		_ = rows.Close()
 		return err
 	}
+
 	if err := rows.Close(); err != nil {
 		return err
 	}
@@ -209,6 +216,7 @@ func readDeliveryOverviewPage(rows *sql.Rows, bounds overview.Query, result *mod
 		var changed, last, next sql.NullInt64
 		var expires int64
 		var diagnostic sql.NullString
+
 		if err := rows.Scan(
 			&item.DecisionID,
 			&item.IPAddress,
@@ -227,6 +235,7 @@ func readDeliveryOverviewPage(rows *sql.Rows, bounds overview.Query, result *mod
 			_ = rows.Close()
 			return err
 		}
+
 		if len(result.Items) == bounds.Limit {
 			result.NextPage = bounds.Page + 1
 			break
@@ -251,6 +260,7 @@ func readDeliveryOverviewPage(rows *sql.Rows, bounds overview.Query, result *mod
 		_ = rows.Close()
 		return err
 	}
+
 	if err := rows.Close(); err != nil {
 		return err
 	}

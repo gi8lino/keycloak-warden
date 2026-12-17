@@ -207,6 +207,7 @@ func drainReady(
 		if err != nil {
 			return err
 		}
+
 		if job == nil {
 			return nil
 		}

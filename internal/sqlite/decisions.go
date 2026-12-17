@@ -85,6 +85,7 @@ WHERE ip = ?
 	if err != nil {
 		return err
 	}
+
 	if _, err := t.tx.ExecContext(
 		ctx,
 		`
@@ -120,6 +121,7 @@ VALUES (
 
 	for _, name := range slices.Sorted(maps.Keys(updates)) {
 		desired := updates[name]
+
 		if _, err := t.tx.ExecContext(ctx, `
 INSERT INTO deliveries (ip, destination, revision, state, expires)
 VALUES (?, ?, ?, ?, ?)
@@ -150,6 +152,7 @@ WHERE q.ip = ?
 	if err != nil {
 		return nil, err
 	}
+
 	defer rows.Close() // nolint:errcheck
 
 	result := make(map[string]model.Decision)
@@ -157,9 +160,11 @@ WHERE q.ip = ?
 		var name string
 		var decision model.Decision
 		var expires int64
+
 		if err := rows.Scan(&decision.ID, &name, &decision.Revision, &decision.State, &expires); err != nil {
 			return nil, err
 		}
+
 		decision.IP = ip
 		decision.ExpiresAt = time.UnixMilli(expires).UTC()
 		result[name] = decision
@@ -172,6 +177,7 @@ WHERE q.ip = ?
 func readDecisionByIP(ctx context.Context, tx *sql.Tx, ip string) (model.Decision, error) {
 	var result model.Decision
 	var expires int64
+
 	err := tx.QueryRowContext(
 		ctx,
 		`

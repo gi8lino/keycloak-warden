@@ -41,9 +41,11 @@ type capture struct {
 // Process records the event after HTTP authentication and application dispatch.
 func (c *capture) Process(_ context.Context, e events.Envelope, _ func() time.Time) (ingestion.Result, error) {
 	c.events = append(c.events, e)
+
 	if c.err != nil {
 		return ingestion.Result{}, c.err
 	}
+
 	if c.decision != nil {
 		return ingestion.Result{
 			Outcome:  ingestion.OutcomeUpdated,

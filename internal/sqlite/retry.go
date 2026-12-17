@@ -16,6 +16,7 @@ func (s *Store) RetryDelivery(ctx context.Context, request model.RetryRequest, n
 	if err != nil {
 		return err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	// Admit only an exhausted, unacknowledged current revision; expired bans cannot be retried.
@@ -52,17 +53,21 @@ WHERE d.id = ?
 	).Scan(&ip, &completed)
 	if errors.Is(err, sql.ErrNoRows) {
 		var exists bool
+
 		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM decisions WHERE id = ?)", request.DecisionID).Scan(&exists); err != nil {
 			return err
 		}
+
 		if !exists {
 			return enforcement.ErrRetryNotFound
 		}
 		return enforcement.ErrRetryConflict
 	}
+
 	if err != nil {
 		return err
 	}
+
 	if _, err := tx.ExecContext(
 		ctx,
 		`
@@ -92,6 +97,7 @@ VALUES (
 	); err != nil {
 		return err
 	}
+
 	if _, err := tx.ExecContext(
 		ctx,
 		`
@@ -107,6 +113,7 @@ WHERE ip = ?
 	); err != nil {
 		return err
 	}
+
 	if _, err := tx.ExecContext(ctx, `UPDATE deliveries SET retry_at = 0 WHERE ip = ? AND destination = ?`, ip, request.Destination); err != nil {
 		return err
 	}

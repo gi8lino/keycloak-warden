@@ -18,22 +18,27 @@ func (s *Store) ConfigureDestinations(ctx context.Context, enforcementIdentities
 	if err != nil {
 		return err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	if err := bindTargetIdentities(ctx, tx, enforcementIdentities); err != nil {
 		return err
 	}
+
 	if err := bindNotificationIdentities(ctx, tx, notificationIdentities); err != nil {
 		return err
 	}
+
 	for _, name := range resolved {
 		if _, ok := notificationIdentities[name]; !ok {
 			return fmt.Errorf("unknown resolved notification destination %q", name)
 		}
 	}
+
 	if err := configureResolved(ctx, tx, resolved); err != nil {
 		return err
 	}
+
 	if err := reconcile(attemptReconciler{tx: tx}); err != nil {
 		return err
 	}
@@ -63,10 +68,12 @@ func pruneDestinationIdentities(ctx context.Context, tx *sql.Tx, enforcement, no
 	if err != nil {
 		return err
 	}
+
 	recipients, err := json.Marshal(slices.Sorted(maps.Keys(notifications)))
 	if err != nil {
 		return err
 	}
+
 	if _, err := tx.ExecContext(ctx, `
 DELETE FROM target_identities AS t
 WHERE NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value = t.name)
@@ -78,6 +85,7 @@ AND NOT EXISTS (SELECT 1 FROM source_changes s WHERE s.destination = t.name)
 `, string(targets)); err != nil {
 		return err
 	}
+
 	if _, err := tx.ExecContext(ctx, `
 DELETE FROM notification_identities AS n
 WHERE NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value = n.name)
@@ -86,5 +94,6 @@ AND NOT EXISTS (SELECT 1 FROM expiry_recipients e WHERE e.recipient = n.name)
 `, string(recipients)); err != nil {
 		return err
 	}
+
 	return nil
 }

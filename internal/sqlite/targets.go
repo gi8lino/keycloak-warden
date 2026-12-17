@@ -31,11 +31,13 @@ ORDER BY q.destination
 	if err != nil {
 		return nil, err
 	}
+
 	defer rows.Close() // nolint:errcheck
 
 	var names []string
 	for rows.Next() {
 		var name string
+
 		if err := rows.Scan(&name); err != nil {
 			return nil, err
 		}
@@ -53,6 +55,7 @@ func (s *Store) BindTargetIdentities(ctx context.Context, identities map[string]
 	if err != nil {
 		return err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	if err := bindTargetIdentities(ctx, tx, identities); err != nil {
@@ -75,9 +78,11 @@ func bindTargetIdentities(ctx context.Context, tx *sql.Tx, identities map[string
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("destination %q has existing obligations without an identity; reconcile with the previous deployment first", name)
 		}
+
 		if err != nil {
 			return err
 		}
+
 		if identities[name] != previous {
 			return fmt.Errorf("destination %q has changed identity; reconcile its obligations first", name)
 		}
@@ -87,6 +92,7 @@ func bindTargetIdentities(ctx context.Context, tx *sql.Tx, identities map[string
 		if identities[name] == "" {
 			return fmt.Errorf("destination %q has no identity", name)
 		}
+
 		if _, err := tx.ExecContext(
 			ctx,
 			`

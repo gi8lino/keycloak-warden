@@ -32,6 +32,7 @@ WHERE ip = ?
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.Source{}, false, nil
 	}
+
 	if err != nil {
 		return model.Source{}, false, err
 	}
@@ -93,6 +94,7 @@ func (t *transaction) DeleteSources(ctx context.Context, ip string, targets []st
 		t.enforcementChanged = true
 		return nil
 	}
+
 	result, err := t.tx.ExecContext(ctx, "DELETE FROM ban_sources WHERE ip = ?", ip)
 	if err != nil {
 		return err
@@ -124,6 +126,7 @@ WHERE expires <= ?
 	var ips []string
 	for rows.Next() {
 		var ip string
+
 		if err := rows.Scan(&ip); err != nil {
 			_ = rows.Close()
 			return nil, err

@@ -34,6 +34,7 @@ type migration struct {
 // migrate applies each unapplied migration and records its version atomically.
 func migrate(ctx context.Context, db *sql.DB) error {
 	var exists bool
+
 	if err := db.QueryRowContext(ctx, `
 SELECT EXISTS (
     SELECT 1 FROM sqlite_master
@@ -42,17 +43,21 @@ SELECT EXISTS (
 `).Scan(&exists); err != nil {
 		return err
 	}
+
 	if exists {
 		var version int
+
 		if err := db.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&version); err != nil {
 			return err
 		}
+
 		if version > 0 {
 			if err := validateSchema(ctx, db); err != nil {
 				return err
 			}
 		}
 	}
+
 	if err := migrateFrom(ctx, db, migrationFiles); err != nil {
 		return err
 	}
@@ -63,6 +68,7 @@ SELECT EXISTS (
 // validateSchema rejects incompatible reset-version databases before migration.
 func validateSchema(ctx context.Context, db *sql.DB) error {
 	var count int
+
 	if err := db.QueryRowContext(ctx, `
 SELECT
     (SELECT COUNT(*) FROM pragma_table_info('notification_deliveries')
@@ -74,6 +80,7 @@ SELECT
 `).Scan(&count); err != nil {
 		return err
 	}
+
 	if count != 3 {
 		return fmt.Errorf("incompatible Warden database schema; initialize a fresh database")
 	}
@@ -167,6 +174,7 @@ func applyMigrations(ctx context.Context, db *sql.DB, files fs.FS, planned []mig
 	if err != nil {
 		return err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	if _, err := tx.ExecContext(ctx, `
@@ -179,15 +187,18 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 	}
 
 	var databaseVersion int64
+
 	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(version), 0) FROM schema_migrations").Scan(&databaseVersion); err != nil {
 		return err
 	}
+
 	if supportedVersion := planned[len(planned)-1].version; databaseVersion > int64(supportedVersion) {
 		return fmt.Errorf("database schema version %d is newer than supported version %d", databaseVersion, supportedVersion)
 	}
 
 	for _, item := range planned {
 		var applied bool
+
 		if err := tx.QueryRowContext(
 			ctx,
 			`
@@ -201,9 +212,11 @@ SELECT EXISTS (
 		).Scan(&applied); err != nil {
 			return err
 		}
+
 		if applied {
 			continue
 		}
+
 		if err := applyMigration(ctx, tx, files, item, databaseVersion); err != nil {
 			return err
 		}
@@ -225,6 +238,7 @@ func applyMigration(ctx context.Context, tx *sql.Tx, files fs.FS, item migration
 		if err != nil {
 			return err
 		}
+
 		if _, err := tx.ExecContext(ctx, string(body)); err != nil {
 			return fmt.Errorf("migration %q: %w", item.name, err)
 		}
@@ -267,10 +281,12 @@ func parseMigrationVersion(value string) (int, error) {
 	if strings.Trim(value, "0123456789") != "" {
 		return 0, fmt.Errorf("invalid migration version %q", value)
 	}
+
 	version, err := strconv.Atoi(value)
 	if err != nil || version < 1 {
 		return 0, fmt.Errorf("invalid migration version %q", value)
 	}
+
 	return version, nil
 }
 

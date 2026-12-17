@@ -32,6 +32,7 @@ func BuildDestinations(catalog *destinations.Catalog, delivery config.Delivery, 
 	if err := delivery.Validate(); err != nil {
 		return Targets{}, err
 	}
+
 	deps := providerDependencies(version)
 	targets := Targets{
 		Enforcement:   make(map[string]enforcement.Target),
@@ -45,13 +46,16 @@ func BuildDestinations(catalog *destinations.Catalog, delivery config.Delivery, 
 		if observeOnly && metadata.Role == destinations.Enforcement {
 			continue
 		}
+
 		bound, err := definition.Build(deps)
 		if err != nil {
 			return Targets{}, fmt.Errorf("target %q: %w", metadata.Provider+"."+name, err)
 		}
+
 		if err := registerExclusiveResource(owners, name, metadata, bound); err != nil {
 			return Targets{}, err
 		}
+
 		if err := targets.add(name, metadata, bound, delivery.AttemptLimit()); err != nil {
 			return Targets{}, err
 		}

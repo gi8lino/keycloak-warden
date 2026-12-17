@@ -169,6 +169,7 @@ func (s *Service) processMatches(
 	if err != nil {
 		return Result{}, err
 	}
+
 	if !inserted {
 		result.Outcome = OutcomeDuplicate
 		return result, nil
@@ -258,6 +259,7 @@ func persistIncidents(
 		if err != nil {
 			return err
 		}
+
 		incident.ID = id
 
 		if effective != nil && incident.BanUntil != nil {
@@ -305,6 +307,7 @@ func (s *Service) applyBan(
 	if err != nil {
 		return nil, err
 	}
+
 	if !changed {
 		result.Outcome = OutcomeUnchanged
 		return &decision, nil

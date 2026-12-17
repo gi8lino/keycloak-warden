@@ -61,6 +61,7 @@ func (c *Client) doWithTimeout(
 	if err != nil {
 		return fmt.Errorf("administrative request failed: %w", err)
 	}
+
 	defer res.Body.Close() // nolint:errcheck
 
 	if !httpkitresponse.IsSuccessfulStatus(res.StatusCode) {
@@ -88,6 +89,7 @@ func encodeRequestBody(payload any) (io.Reader, error) {
 func (c *Client) requestURL(path string) (url.URL, error) {
 	destination := *c.url
 	pathPart, query, hasQuery := strings.Cut(path, "?")
+
 	decodedPath, err := url.PathUnescape(pathPart)
 	if err != nil {
 		return url.URL{}, fmt.Errorf("invalid administrative request path: %w", err)
@@ -131,6 +133,7 @@ func (c *Client) decodeResponse(body io.Reader, target any) error {
 	if err != nil {
 		return fmt.Errorf("read application response: %w", err)
 	}
+
 	if len(data) > c.options.maxAdminResponseBytes {
 		return fmt.Errorf("application response exceeds %d bytes", c.options.maxAdminResponseBytes)
 	}

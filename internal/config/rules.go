@@ -69,6 +69,7 @@ func (c ruleConfig) resolve(name string) (detection.Rule, bool, error) {
 	rule := detection.Rule{Name: name}
 	if builtin {
 		var err error
+
 		rule, err = rules.Load(name)
 		if err != nil {
 			return detection.Rule{}, false, err

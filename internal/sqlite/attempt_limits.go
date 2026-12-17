@@ -29,6 +29,7 @@ func (s *Store) ReconcileAttemptLimit(ctx context.Context, name string, limit en
 	if err != nil {
 		return err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	if err := reconcileAttemptLimit(ctx, tx, name, limit); err != nil {
@@ -81,6 +82,7 @@ GROUP BY h.ip, h.revision
 	for rows.Next() {
 		var ip string
 		var revision, completed int64
+
 		if err := rows.Scan(&ip, &revision, &completed); err != nil {
 			_ = rows.Close()
 			return err
@@ -97,6 +99,7 @@ GROUP BY h.ip, h.revision
 		_ = rows.Close()
 		return err
 	}
+
 	if err := rows.Close(); err != nil {
 		return err
 	}
@@ -126,6 +129,7 @@ WHERE ip = ?
 // applyAttemptLimit atomically persists the retry status chosen by the application policy.
 func applyAttemptLimit(ctx context.Context, tx *sql.Tx, name string, limit enforcement.AttemptLimit, ip string, revision int64) error {
 	var completed int64
+
 	if err := tx.QueryRowContext(
 		ctx,
 		`

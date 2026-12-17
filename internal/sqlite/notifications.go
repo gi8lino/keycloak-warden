@@ -55,14 +55,17 @@ ORDER BY 1
 	if err != nil {
 		return nil, err
 	}
+
 	defer rows.Close() // nolint:errcheck
 
 	var names []string
 	for rows.Next() {
 		var name string
+
 		if err := rows.Scan(&name); err != nil {
 			return nil, err
 		}
+
 		names = append(names, name)
 	}
 
@@ -75,6 +78,7 @@ func (s *Store) BindNotificationIdentities(ctx context.Context, identities map[s
 	if err != nil {
 		return err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	if err := bindNotificationIdentities(ctx, tx, identities); err != nil {
@@ -99,10 +103,12 @@ ORDER BY n.name
 
 	for rows.Next() {
 		var name, identity string
+
 		if err := rows.Scan(&name, &identity); err != nil {
 			_ = rows.Close()
 			return err
 		}
+
 		if identities[name] != identity {
 			_ = rows.Close()
 			return fmt.Errorf("notification destination %q has pending deliveries or expiry subscriptions; drain or release them before removal or reassignment", name)
@@ -113,6 +119,7 @@ ORDER BY n.name
 		_ = rows.Close()
 		return err
 	}
+
 	if err := rows.Close(); err != nil {
 		return err
 	}
@@ -121,6 +128,7 @@ ORDER BY n.name
 		if identities[name] == "" {
 			return fmt.Errorf("notification destination %q has no identity", name)
 		}
+
 		if _, err := tx.ExecContext(ctx, `
 INSERT INTO notification_identities (name, identity)
 VALUES (?, ?)
@@ -156,9 +164,11 @@ LIMIT 1
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
+
 	if err != nil {
 		return nil, err
 	}
+
 	if err := json.Unmarshal([]byte(payload), &job.Notification); err != nil {
 		return nil, fmt.Errorf("decode persisted notification %s: %w", job.ID, err)
 	}
@@ -171,6 +181,7 @@ LIMIT 1
 // NextNotificationDeadline returns the earliest head-of-queue deadline across destinations.
 func (s *Store) NextNotificationDeadline(ctx context.Context) (time.Time, error) {
 	var deadline sql.NullInt64
+
 	err := s.db.QueryRowContext(ctx, `
 SELECT MIN(d.next_at)
 FROM notification_deliveries AS d
@@ -201,6 +212,7 @@ func (s *Store) FinishNotification(ctx context.Context, job notifications.Job, c
 	if err != nil {
 		return err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	result, err := tx.ExecContext(
@@ -234,6 +246,7 @@ WHERE id = ?
 	if err != nil {
 		return err
 	}
+
 	if count != 1 {
 		return errors.New("notification job changed before completion")
 	}

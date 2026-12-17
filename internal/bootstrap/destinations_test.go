@@ -837,6 +837,7 @@ func TestWebhookTemplateVars(t *testing.T) {
 		received := make(chan string, 1)
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			var payload map[string]any
+
 			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 				w.WriteHeader(http.StatusBadRequest)
 				return
@@ -951,14 +952,17 @@ func buildEnforcement(cfg config.Destinations, policies ...config.Delivery) (map
 	if err != nil {
 		return nil, nil, err
 	}
+
 	var delivery config.Delivery
 	if len(policies) > 0 {
 		delivery = policies[0]
 	}
+
 	targets, err := BuildDestinations(catalog, delivery, false, "test")
 	if err != nil {
 		return nil, nil, err
 	}
+
 	return targets.Enforcement, catalog.NamesFor(destinations.Enforcement), nil
 }
 

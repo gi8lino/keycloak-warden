@@ -60,6 +60,7 @@ func Load(name string) (detection.Rule, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return detection.Rule{}, fmt.Errorf("unknown built-in rule %q", name)
 	}
+
 	if err != nil {
 		return detection.Rule{}, fmt.Errorf("read built-in rule %q: %w", name, err)
 	}
@@ -75,14 +76,17 @@ func decodeBuiltin(name string, body []byte) (detection.Rule, error) {
 	}
 
 	var rule detection.Rule
+
 	if err := loader.Load(&rule); err != nil {
 		return detection.Rule{}, fmt.Errorf("decode built-in rule %q: %w", name, err)
 	}
+
 	if err := loader.Load(new(any)); !errors.Is(err, io.EOF) {
 		return detection.Rule{}, fmt.Errorf("built-in rule %q: expected one YAML document", name)
 	}
 
 	rule.Name = name
+
 	if err := rule.Validate(); err != nil {
 		return detection.Rule{}, fmt.Errorf("built-in rule %q: %w", name, err)
 	}

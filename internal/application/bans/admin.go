@@ -103,6 +103,7 @@ func (s *AdminService) BanManual(ctx context.Context, request ManualBanRequest, 
 	if err != nil {
 		return model.Record{}, err
 	}
+
 	if len(targets) == 0 {
 		return model.Record{}, ErrNoDestinations
 	}
@@ -145,6 +146,7 @@ func (s *AdminService) Release(ctx context.Context, id string, routing model.Man
 	if err != nil {
 		return model.Record{}, err
 	}
+
 	return ReleaseSources(ctx, s.store, id, now, targets, notify)
 }
 

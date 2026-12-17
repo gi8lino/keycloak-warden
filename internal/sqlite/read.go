@@ -12,6 +12,7 @@ import (
 func readDecision(ctx context.Context, tx *sql.Tx, id string) (model.Decision, error) {
 	var decision model.Decision
 	var expires int64
+
 	err := tx.QueryRowContext(
 		ctx,
 		`
@@ -63,6 +64,7 @@ ORDER BY destination
 	for rows.Next() {
 		var ack model.Acknowledgement
 		var expires int64
+
 		if err := rows.Scan(&ack.Destination, &ack.Revision, &ack.DesiredRevision, &ack.State, &expires); err != nil {
 			return nil, err
 		}
@@ -102,6 +104,7 @@ ORDER BY kind, destination
 	for rows.Next() {
 		var source model.Source
 		var until int64
+
 		if err := rows.Scan(&source.Kind, &source.Destination, &until, &source.Reason); err != nil {
 			return nil, err
 		}

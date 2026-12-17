@@ -59,6 +59,7 @@ LIMIT 1
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
+
 	if err != nil {
 		return nil, err
 	}
@@ -74,6 +75,7 @@ func (s *Store) Finish(ctx context.Context, job enforcement.Job, deliveryErr err
 	if err := limit.Validate(); err != nil {
 		return err
 	}
+
 	if deliveryErr != nil && retryDelay <= 0 {
 		return errors.New("retry delay must be positive")
 	}
@@ -82,6 +84,7 @@ func (s *Store) Finish(ctx context.Context, job enforcement.Job, deliveryErr err
 	if err != nil {
 		return err
 	}
+
 	defer tx.Rollback() // nolint:errcheck
 
 	if err := recordAttempt(ctx, tx, job, deliveryErr, now); err != nil {
@@ -92,9 +95,11 @@ func (s *Store) Finish(ctx context.Context, job enforcement.Job, deliveryErr err
 	// Record the completed attempt, but never let a stale result change current
 	// acknowledgements, retry scheduling, backoff, or superseded history status.
 	var revision int64
+
 	if err := tx.QueryRowContext(ctx, "SELECT revision FROM deliveries WHERE ip = ? AND destination = ?", job.Decision.IP, job.Destination).Scan(&revision); err != nil {
 		return err
 	}
+
 	if revision != job.Decision.Revision {
 		return tx.Commit()
 	}
@@ -158,6 +163,7 @@ ON CONFLICT (destination) DO UPDATE SET
 // NextDeadline returns the earliest source expiry or eligible delivery time, or zero when idle.
 func (s *Store) NextDeadline(ctx context.Context) (time.Time, error) {
 	var due sql.NullInt64
+
 	err := s.db.QueryRowContext(ctx, `
 SELECT MIN(deadline)
 FROM (
@@ -189,6 +195,7 @@ func finishCurrentAttempt(ctx context.Context, tx *sql.Tx, job enforcement.Job, 
 	if err := finishAttemptStatus(ctx, tx, job, deliveryErr, now); err != nil {
 		return err
 	}
+
 	if deliveryErr == nil {
 		return acknowledgeDelivery(ctx, tx, job)
 	}

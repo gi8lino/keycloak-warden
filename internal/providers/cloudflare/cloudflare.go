@@ -155,12 +155,14 @@ func (p Provider) find(ctx context.Context, want rule) (ids []string, err error)
 
 	for page := 1; page <= maxRulePages; page++ {
 		query.Set("page", fmt.Sprint(page))
+
 		resp, err := p.call(ctx, http.MethodGet, p.RulesURL+"?"+query.Encode(), nil)
 		if err != nil {
 			return nil, err
 		}
 
 		var rules []rule
+
 		if err := json.Unmarshal(resp.Result, &rules); err != nil {
 			return nil, err
 		}
@@ -217,6 +219,7 @@ func (p Provider) call(ctx context.Context, method, endpoint string, body any) (
 	if err != nil {
 		return out, errors.New("Cloudflare transport failed") // nolint:staticcheck
 	}
+
 	defer resp.Body.Close() // nolint:errcheck
 
 	return decodeCloudflareResponse(resp)

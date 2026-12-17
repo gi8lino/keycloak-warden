@@ -61,6 +61,7 @@ func writeBatchConfirmation(writer io.Writer, batch BatchResult) error {
 		if isPartialRelease(batch.Operation, result) {
 			confirmation = "Partially released"
 		}
+
 		if _, err := fmt.Fprintf(writer, "%s %s\n", confirmation, result.IPAddress); err != nil {
 			return err
 		}
