@@ -152,7 +152,7 @@ func (p Provider) find(ctx context.Context, want rule) (ids []string, err error)
 		"match":               {"all"},
 	}
 
-	for page := 1; page <= maxRulePages; page++ {
+	for page := 1; ; page++ {
 		query.Set("page", fmt.Sprint(page))
 
 		resp, err := p.call(ctx, http.MethodGet, p.RulesURL+"?"+query.Encode(), nil)
@@ -160,16 +160,9 @@ func (p Provider) find(ctx context.Context, want rule) (ids []string, err error)
 			return nil, err
 		}
 
-		var rules []rule
-
-		if err := json.Unmarshal(resp.Result, &rules); err != nil {
+		ids, err = resp.appendMatchingIDs(ids, want)
+		if err != nil {
 			return nil, err
-		}
-
-		for _, r := range rules {
-			if r.matches(want) {
-				ids = append(ids, r.ID)
-			}
 		}
 
 		if resp.Info.Pages < 0 || resp.Info.Pages > maxRulePages {
@@ -181,8 +174,22 @@ func (p Provider) find(ctx context.Context, want rule) (ids []string, err error)
 			return ids, nil
 		}
 	}
+}
 
-	return nil, fmt.Errorf("Cloudflare pagination exceeded %d pages", maxRulePages) // nolint:staticcheck
+// appendMatchingIDs decodes one page and retains only rules owned by this provider for the requested address.
+func (resp response) appendMatchingIDs(ids []string, want rule) ([]string, error) {
+	var rules []rule
+	if err := json.Unmarshal(resp.Result, &rules); err != nil {
+		return nil, err
+	}
+
+	for _, candidate := range rules {
+		if candidate.matches(want) {
+			ids = append(ids, candidate.ID)
+		}
+	}
+
+	return ids, nil
 }
 
 // matches checks all remote ownership and addressing fields before allowing deletion.
