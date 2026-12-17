@@ -3,9 +3,10 @@ package ban
 import (
 	"context"
 	"errors"
-	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"testing"
 	"time"
+
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

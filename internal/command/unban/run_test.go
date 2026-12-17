@@ -3,12 +3,13 @@ package unban
 import (
 	"bytes"
 	"errors"
-	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

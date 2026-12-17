@@ -127,7 +127,8 @@ func writeOverviewError(w http.ResponseWriter, logger *slog.Logger, err error) b
 		return true
 	}
 
-	logger.Error("overview query failed",
+	logger.Error(
+		"overview query failed",
 		"event", "overview_query_failed",
 		"error", err,
 	)

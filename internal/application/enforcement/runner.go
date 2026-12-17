@@ -142,7 +142,8 @@ func run(
 		}
 
 		if err != nil {
-			logger.Warn("delivery worker failed",
+			logger.Warn(
+				"delivery worker failed",
 				"event", "delivery_worker_failed",
 				"error", err,
 			)
@@ -173,7 +174,8 @@ func processReady(
 	}
 
 	for _, decision := range expired {
-		logger.Info("ban expired",
+		logger.Info(
+			"ban expired",
 			"event", "ban_expired",
 			"decision_id", decision.ID,
 			"revision", decision.Revision,
@@ -237,7 +239,8 @@ func dispatch(
 
 	target, ok := destinations[job.Destination]
 	if !ok {
-		log.Error("destination missing from configuration",
+		log.Error(
+			"destination missing from configuration",
 			"event", "delivery_destination_missing",
 		)
 		// There is no configured attempt budget to apply; do not consume an attempt.
@@ -252,14 +255,16 @@ func dispatch(
 	}
 
 	if err != nil {
-		log.Warn("delivery failed",
+		log.Warn(
+			"delivery failed",
 			"event", "delivery_failed",
 			"error", err,
 		)
 		return q.Finish(ctx, job, err, AttemptLimit(target.MaxAttempts), time.Now(), retryPolicy.NextDelay(job.PreviousDelay))
 	}
 
-	log.Info("delivery completed",
+	log.Info(
+		"delivery completed",
 		"event", "delivery_completed",
 		"state", job.Decision.State,
 	)

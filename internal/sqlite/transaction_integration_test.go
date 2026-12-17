@@ -107,7 +107,8 @@ END
 	assert.Equal(t, before, unchanged)
 
 	var generation int64
-	require.NoError(t, store.db.QueryRowContext(ctx,
+	require.NoError(t, store.db.QueryRowContext(
+		ctx,
 		"SELECT failure_generation FROM decisions WHERE ip = ?", created.Decision.IP,
 	).Scan(&generation))
 	assert.Zero(t, generation, "rollback must restore the previous observation generation")
@@ -124,7 +125,8 @@ END
 	released, err := bans.ReleaseSources(ctx, store, created.Decision.ID, now.Add(time.Second), nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, model.DecisionUnbanned, released.Decision.State)
-	require.NoError(t, store.db.QueryRowContext(ctx,
+	require.NoError(t, store.db.QueryRowContext(
+		ctx,
 		"SELECT failure_generation FROM decisions WHERE ip = ?", created.Decision.IP,
 	).Scan(&generation))
 	assert.EqualValues(t, 1, generation)
@@ -249,7 +251,8 @@ END
 		require.ErrorContains(t, store.Finish(ctx, *job, errors.New("provider failure"), retry.DefaultMaxAttempts, now, retry.DefaultRetryPolicy().NextDelay(job.PreviousDelay)), "injected retry failure")
 
 		var backoffs int
-		require.NoError(t, store.db.QueryRowContext(ctx,
+		require.NoError(t, store.db.QueryRowContext(
+			ctx,
 			"SELECT COUNT(*) FROM destination_backoff WHERE destination = ?", job.Destination,
 		).Scan(&backoffs))
 		assert.Zero(t, backoffs, "failed retry must not leave a destination-wide pause")

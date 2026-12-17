@@ -41,12 +41,14 @@ func RetryDelivery(service RetryOperations, logger *slog.Logger) http.HandlerFun
 		case errors.Is(err, enforcement.ErrRetryConflict):
 			httpresponse.Problem(w, http.StatusConflict, err.Error())
 		case err != nil:
-			logger.Error("delivery retry failed",
+			logger.Error(
+				"delivery retry failed",
 				"error", err,
 			)
 			httpresponse.Problem(w, http.StatusServiceUnavailable, "Retry unavailable.")
 		default:
-			logger.Info("delivery retry queued",
+			logger.Info(
+				"delivery retry queued",
 				"event", "delivery_retry_queued",
 				"decision_id", request.DecisionID,
 				"revision", request.Revision,

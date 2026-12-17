@@ -160,7 +160,8 @@ func TestFinishRetryDelay(t *testing.T) {
 		require.NoError(t, store.Finish(ctx, *job, errors.New("failure"), retry.DefaultMaxAttempts, now, delay))
 
 		var millis, retryAt int64
-		require.NoError(t, db.QueryRowContext(ctx,
+		require.NoError(t, db.QueryRowContext(
+			ctx,
 			"SELECT delay_ms, retry_at FROM destination_backoff WHERE destination = ?", "edge",
 		).Scan(&millis, &retryAt))
 		assert.Equal(t, delay.Milliseconds(), millis)

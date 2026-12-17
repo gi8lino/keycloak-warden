@@ -14,7 +14,8 @@ func logEventOutcome(
 	result ingestion.Result,
 ) {
 	for _, incident := range result.Incidents {
-		logger.Info("detection threshold reached",
+		logger.Info(
+			"detection threshold reached",
 			"event", "security_incident",
 			"incident_id", incident.ID,
 			"rule", incident.Rule,
@@ -30,7 +31,8 @@ func logEventOutcome(
 
 	switch result.Outcome {
 	case ingestion.OutcomeIgnored:
-		logger.Debug("security event ignored",
+		logger.Debug(
+			"security event ignored",
 			"event", "security_event_ignored",
 			"event_id", envelope.ID,
 			"event_kind", envelope.Kind,
@@ -40,7 +42,8 @@ func logEventOutcome(
 		)
 
 	case ingestion.OutcomeDuplicate:
-		logger.Debug("duplicate security event ignored",
+		logger.Debug(
+			"duplicate security event ignored",
 			"event", "security_event_duplicate",
 			"event_id", envelope.ID,
 			"realm_id", envelope.RealmID(),
@@ -48,7 +51,8 @@ func logEventOutcome(
 		)
 
 	case ingestion.OutcomeBelowThreshold:
-		logger.Debug("detection threshold not reached",
+		logger.Debug(
+			"detection threshold not reached",
 			"event", "detection_threshold_not_reached",
 			"event_id", envelope.ID,
 			"ip", result.IP,
@@ -56,7 +60,8 @@ func logEventOutcome(
 		)
 
 	case ingestion.OutcomeUnchanged:
-		logger.Debug("effective ban decision unchanged",
+		logger.Debug(
+			"effective ban decision unchanged",
 			"event", "decision_unchanged",
 			"event_id", envelope.ID,
 			"ip", result.IP,
@@ -64,14 +69,16 @@ func logEventOutcome(
 		)
 
 	case ingestion.OutcomeProtected:
-		logger.Debug("protected address excluded from detection",
+		logger.Debug(
+			"protected address excluded from detection",
 			"event", string(result.Outcome),
 			"event_id", envelope.ID,
 			"ip", result.IP,
 		)
 
 	case ingestion.OutcomeObserved:
-		logger.Info("automatic ban not enforced",
+		logger.Info(
+			"automatic ban not enforced",
 			"event", string(result.Outcome),
 			"event_id", envelope.ID,
 			"ip", result.IP,
@@ -80,7 +87,8 @@ func logEventOutcome(
 
 	case ingestion.OutcomeUpdated:
 		if decision := result.Decision; decision != nil {
-			logger.Info("automatic ban updated",
+			logger.Info(
+				"automatic ban updated",
 				"event", "automatic_ban_updated",
 				"decision_id", decision.ID,
 				"revision", decision.Revision,

@@ -238,7 +238,6 @@ func TestCreateBan(t *testing.T) {
 
 		assertRejectedBanRequest(t, "application/json", "{\"duration\":\"1h\"}garbage", http.StatusBadRequest)
 	})
-
 }
 
 func TestBanAdministrationHandlers(t *testing.T) {

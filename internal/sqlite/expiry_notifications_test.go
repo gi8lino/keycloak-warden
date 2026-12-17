@@ -19,7 +19,8 @@ import (
 func configureExpiryNotifications(t *testing.T, store *Store, resolved []string) {
 	t.Helper()
 
-	require.NoError(t, store.ConfigureDestinations(t.Context(),
+	require.NoError(t, store.ConfigureDestinations(
+		t.Context(),
 		map[string]string{"edge": "zone", "firewall": "firewall"},
 		map[string]string{"ops": "ops", "audit": "audit"},
 		resolved,

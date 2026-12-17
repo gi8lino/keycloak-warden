@@ -287,7 +287,8 @@ func (r *Runner) logOutcome(operation Operation, trigger Trigger, started time.T
 	)
 
 	if err != nil {
-		logger.Warn("database maintenance failed",
+		logger.Warn(
+			"database maintenance failed",
 			"event", "database_maintenance_failed",
 			"outcome", "failed",
 			"error", err,
@@ -299,7 +300,8 @@ func (r *Runner) logOutcome(operation Operation, trigger Trigger, started time.T
 		logger = logger.With("deleted_rows", deleted)
 	}
 
-	logger.Info("database maintenance completed",
+	logger.Info(
+		"database maintenance completed",
 		"event", "database_maintenance_completed",
 		"outcome", "completed",
 	)

@@ -141,7 +141,8 @@ func run(
 		}
 
 		if err != nil {
-			logger.Error("notification queue unavailable",
+			logger.Error(
+				"notification queue unavailable",
 				"event", "notification_queue_error",
 				"error", err,
 			)
@@ -187,7 +188,8 @@ func deliver(
 	}
 
 	if sendErr != nil {
-		logger.Warn("notification delivery failed",
+		logger.Warn(
+			"notification delivery failed",
 			"event", "notification_failed",
 			"occurrence_id", job.Notification.ID,
 			"kind", job.Notification.Kind,
@@ -197,7 +199,8 @@ func deliver(
 			"error", sendErr,
 		)
 	} else {
-		logger.Info("notification delivered",
+		logger.Info(
+			"notification delivered",
 			"event", "notification_completed",
 			"occurrence_id", job.Notification.ID,
 			"kind", job.Notification.Kind,

@@ -1,9 +1,10 @@
 package model
 
 import (
-	"github.com/stretchr/testify/assert"
 	"testing"
 	"uuid"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestValidID(t *testing.T) {

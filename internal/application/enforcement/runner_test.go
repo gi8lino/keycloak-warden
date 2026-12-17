@@ -426,7 +426,6 @@ func TestDispatchLogging(t *testing.T) {
 		assert.Empty(t, queue.limits)
 		assert.Contains(t, logs.String(), `"event":"delivery_destination_missing"`)
 	})
-
 }
 
 // TestExpiryLogging logs only committed, effective releases, once per transition.

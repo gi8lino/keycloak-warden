@@ -1,12 +1,13 @@
 package sqlite
 
 import (
+	"testing"
+	"time"
+
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/application/enforcement"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"testing"
-	"time"
 )
 
 func TestAuditRetention(t *testing.T) {

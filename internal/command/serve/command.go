@@ -112,13 +112,15 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 		logger := appkitlogging.Setup(*logFormat, *debug, stdout)
 		setupLogger := logger.With("component", "setup")
 
-		setupLogger.Info("starting Keycloak Warden",
+		setupLogger.Info(
+			"starting Keycloak Warden",
 			"event", "app_starting",
 			"version", version,
 			"observe_only", *observeOnly,
 		)
 		if len(command.Overrides()) > 0 {
-			setupLogger.Info("CLI Overrides",
+			setupLogger.Info(
+				"CLI Overrides",
 				"event", "cli_overrides",
 				"overrides", command.Overrides().Values(),
 			)
@@ -126,7 +128,8 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 
 		cfg, err := config.Load(*path)
 		if err != nil {
-			setupLogger.Error("load configuration",
+			setupLogger.Error(
+				"load configuration",
 				"event", "config_load_failed",
 				"error", err,
 			)
@@ -153,7 +156,8 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 			IncidentRetention: *incidentRetention,
 			Version:           version,
 		}); err != nil {
-			setupLogger.Error("run server error",
+			setupLogger.Error(
+				"run server error",
 				"event", "server_run_failed",
 				"error", err,
 			)

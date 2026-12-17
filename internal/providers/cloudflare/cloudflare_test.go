@@ -27,7 +27,7 @@ func TestProviderApply(t *testing.T) {
 			IP:    "2001:db8::1",
 			State: model.DecisionBanned,
 		}
-		var rules = []rule{{
+		rules := []rule{{
 			ID:            "foreign",
 			Mode:          "block",
 			Notes:         "manual",
@@ -78,10 +78,11 @@ func TestProviderApply(t *testing.T) {
 		}))
 		defer server.Close()
 
-		p := Provider{UserAgent: "warden/test",
-			RulesURL: server.URL + "/rules",
-			Client:   server.Client(),
-			Token:    "secret",
+		p := Provider{
+			UserAgent: "warden/test",
+			RulesURL:  server.URL + "/rules",
+			Client:    server.Client(),
+			Token:     "secret",
 		}
 
 		require.NoError(t, p.Deliver(t.Context(), d))
@@ -135,10 +136,11 @@ func TestProviderApply(t *testing.T) {
 		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(429) }))
 		defer s.Close()
 
-		p := Provider{UserAgent: "warden/test",
-			RulesURL: s.URL,
-			Client:   s.Client(),
-			Token:    "secret",
+		p := Provider{
+			UserAgent: "warden/test",
+			RulesURL:  s.URL,
+			Client:    s.Client(),
+			Token:     "secret",
 		}
 
 		require.ErrorContains(t, p.Deliver(t.Context(), model.Decision{
@@ -157,9 +159,10 @@ func callResponse(t *testing.T, body string) error {
 	}))
 	t.Cleanup(server.Close)
 
-	provider := Provider{UserAgent: "warden/test",
-		RulesURL: server.URL,
-		Client:   server.Client(),
+	provider := Provider{
+		UserAgent: "warden/test",
+		RulesURL:  server.URL,
+		Client:    server.Client(),
 	}
 	_, err := provider.call(t.Context(), http.MethodGet, server.URL, nil)
 

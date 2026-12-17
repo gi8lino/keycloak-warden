@@ -123,7 +123,6 @@ func TestComplete(t *testing.T) {
 		assert.False(t, result.Attempted)
 		assert.Equal(t, now, result.CompletedAt)
 	})
-
 }
 
 func TestRunner(t *testing.T) {

@@ -56,7 +56,8 @@ func CreateBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc 
 			return
 		}
 
-		logger.Info("manual ban requested",
+		logger.Info(
+			"manual ban requested",
 			"event", "manual_ban_requested",
 			"decision_id", record.Decision.ID,
 			"ip", record.Decision.IP,
@@ -137,7 +138,8 @@ func ReleaseBan(service BanAdministration, logger *slog.Logger) http.HandlerFunc
 			return
 		}
 
-		logger.Info("ban sources removed",
+		logger.Info(
+			"ban sources removed",
 			"event", "ban_sources_removed",
 			"decision_id", record.Decision.ID,
 			"ip", record.Decision.IP,
@@ -161,7 +163,8 @@ func writeBanError(w http.ResponseWriter, logger *slog.Logger, err error) bool {
 	case errors.Is(err, bans.ErrNotFound):
 		httpresponse.Problem(w, http.StatusNotFound, "Manual ban or decision not found.")
 	default:
-		logger.Error("manual ban operation failed",
+		logger.Error(
+			"manual ban operation failed",
 			"event", "manual_ban_operation_failed",
 			"error", err,
 		)

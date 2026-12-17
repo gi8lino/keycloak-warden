@@ -3,9 +3,10 @@ package detection
 import (
 	"context"
 	"errors"
-	"github.com/gi8lino/keycloak-warden/internal/application/events"
 	"testing"
 	"time"
+
+	"github.com/gi8lino/keycloak-warden/internal/application/events"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

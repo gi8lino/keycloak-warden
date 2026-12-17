@@ -106,5 +106,4 @@ func TestReconcile(t *testing.T) {
 		assert.False(t, changed)
 		assert.Equal(t, prior, next)
 	})
-
 }
