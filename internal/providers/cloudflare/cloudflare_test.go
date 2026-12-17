@@ -388,3 +388,33 @@ func TestDeliveryDeadlineCoversPagination(t *testing.T) {
 	assert.Less(t, time.Since(started), time.Second)
 	assert.Less(t, requests.Load(), int32(10))
 }
+
+func TestAppendMatchingIDs(t *testing.T) {
+	t.Parallel()
+
+	want := rule{Mode: "block", Notes: "warden:one", Configuration: filter{Target: "ip", Value: "203.0.113.5"}}
+
+	t.Run("preserves prior pages and ignores foreign rules", func(t *testing.T) {
+		t.Parallel()
+
+		owned := want
+		owned.ID = "second"
+		foreign := owned
+		foreign.Notes = "warden:other"
+
+		data, err := json.Marshal([]rule{foreign, owned, want})
+		require.NoError(t, err)
+
+		ids, err := (response{Result: data}).appendMatchingIDs([]string{"first"}, want)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"first", "second"}, ids)
+	})
+
+	t.Run("discards partial results on malformed pages", func(t *testing.T) {
+		t.Parallel()
+
+		ids, err := (response{Result: json.RawMessage("{}")}).appendMatchingIDs([]string{"first"}, want)
+		require.Error(t, err)
+		assert.Nil(t, ids)
+	})
+}
