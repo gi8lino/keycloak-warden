@@ -30,6 +30,7 @@ func (noopProcessor) Process(context.Context, events.Envelope, func() time.Time)
 	return ingestion.Result{Outcome: ingestion.OutcomeIgnored}, nil
 }
 
+// readiness supplies a fixed readiness state for HTTP tests.
 type readiness bool
 
 // Ping returns the configured readiness state.

@@ -192,7 +192,9 @@ func TestEventsRealmTelemetry(t *testing.T) {
 		assert.Equal(t, "hq", processor.events[0].User.RealmID)
 
 		var entry struct {
-			Event       string                 `json:"event"`
+			// Event identifies the logged operation.
+			Event string `json:"event"`
+			// Evaluations holds the per-rule diagnostics from the log entry.
 			Evaluations []detection.Evaluation `json:"evaluations"`
 		}
 		require.NoError(t, json.Unmarshal(logs.Bytes(), &entry))

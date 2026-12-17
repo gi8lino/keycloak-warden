@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// countFunc adapts a test callback to the observation counter interface.
 type countFunc func(context.Context, MatchQuery) (int, error)
 
 // CountMatches delegates observation counting to the configured test function.
