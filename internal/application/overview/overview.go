@@ -109,7 +109,7 @@ func (s *Service) RevisionsThrough(
 			return model.RevisionPage{}, fmt.Errorf("%w: invalid IP address", ErrInvalid)
 		}
 
-		ip = address.Unmap().String()
+		ip = address.String()
 	}
 
 	bounds.ThroughSequence = through

@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
 
+	"github.com/gi8lino/keycloak-warden/internal/ipaddress"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
@@ -59,12 +59,12 @@ func (c *Client) ListDecisionHistory(ctx context.Context, filter RevisionFilter)
 	}
 
 	if filter.IP != "" {
-		ip, err := netip.ParseAddr(filter.IP)
+		ip, err := ipaddress.ParseUnicast(filter.IP)
 		if err != nil {
 			return model.RevisionPage{}, errors.New("invalid IP address")
 		}
 
-		query.Set("ip", ip.Unmap().String())
+		query.Set("ip", ip.String())
 	}
 
 	if filter.State != "" {

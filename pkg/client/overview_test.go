@@ -80,6 +80,18 @@ func TestOverviewClient(t *testing.T) {
 		assert.Equal(t, model.DeliveryExhausted, page.Items[0].Status)
 	})
 
+	for _, ip := range []string{"fe80::1%eth0", "::", "::ffff:224.0.0.1"} {
+		t.Run("rejects non-unicast or scoped history filter "+ip, func(t *testing.T) {
+			t.Parallel()
+
+			api, err := client.New("http://127.0.0.1:1", "secret")
+			require.NoError(t, err)
+
+			_, err = api.ListDecisionHistory(t.Context(), client.RevisionFilter{IP: ip})
+			require.ErrorContains(t, err, "invalid IP address")
+		})
+	}
+
 	t.Run("rejects invalid paging without an HTTP request", func(t *testing.T) {
 		t.Parallel()
 
