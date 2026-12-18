@@ -93,10 +93,6 @@ func (r Rule) Validate() error {
 		return errors.New("window must be at least one second in whole milliseconds and at most 30 days")
 	}
 
-	if r.Actions.Ban.Duration != 0 && (!validDuration(r.Actions.Ban.Duration) || r.Actions.Ban.Duration > bans.MaxDuration) {
-		return errors.New("ban must be at least one second in whole milliseconds and at most 30 days")
-	}
-
 	if err := r.Aggregation.Validate(); err != nil {
 		return err
 	}
@@ -249,6 +245,10 @@ func (r Rule) validateBan() error {
 			return errors.New("ban destinations require a positive duration")
 		}
 		return nil
+	}
+
+	if !validDuration(r.Actions.Ban.Duration) || r.Actions.Ban.Duration > bans.MaxDuration {
+		return errors.New("ban must be at least one second in whole milliseconds and at most 30 days")
 	}
 
 	if r.Aggregation.GroupBy != GroupIP {
