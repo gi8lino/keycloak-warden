@@ -343,6 +343,11 @@ func (r *Runner) runIfDue(ctx context.Context, operation Operation, deadline tim
 	r.executeMu.Lock()
 	defer r.executeMu.Unlock()
 
+	// Shutdown may have started while a manual operation held the lock.
+	if ctx.Err() != nil {
+		return deadline
+	}
+
 	if err := r.execute(ctx, operation, TriggerScheduled); err != nil {
 		interval = retryInterval
 	}
