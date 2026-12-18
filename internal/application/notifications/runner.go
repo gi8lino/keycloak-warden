@@ -123,14 +123,10 @@ func run(
 		job, err := queue.NextNotification(ctx, time.Now())
 		if err == nil && job != nil {
 			err = deliver(ctx, queue, targets, policy, logger, *job)
-			if err == nil {
-				processing.Store(false)
-				continue
-			}
 		}
 
 		var deadline time.Time
-		if err == nil {
+		if err == nil && job == nil {
 			deadline, err = queue.NextNotificationDeadline(ctx)
 		}
 
@@ -150,7 +146,10 @@ func run(
 			continue
 		}
 
-		retry.WaitUntil(ctx, queue.NotificationWakeup(), deadline)
+		// Drain ready work before waiting for another wakeup.
+		if job == nil {
+			retry.WaitUntil(ctx, queue.NotificationWakeup(), deadline)
+		}
 	}
 }
 
@@ -198,15 +197,16 @@ func deliver(
 			"exhausted", completion.State == Exhausted,
 			"error", sendErr,
 		)
-	} else {
-		logger.Info(
-			"notification delivered",
-			"event", "notification_completed",
-			"occurrence_id", job.Notification.ID,
-			"kind", job.Notification.Kind,
-			"destination", job.Destination,
-		)
+		return nil
 	}
+
+	logger.Info(
+		"notification delivered",
+		"event", "notification_completed",
+		"occurrence_id", job.Notification.ID,
+		"kind", job.Notification.Kind,
+		"destination", job.Destination,
+	)
 
 	return nil
 }
