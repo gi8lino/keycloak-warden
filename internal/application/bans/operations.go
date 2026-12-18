@@ -284,16 +284,30 @@ func releaseDestinations(ctx context.Context, tx MutationTransaction, ip string,
 		return nil, err
 	}
 
+	// A nil scope releases every active destination.
 	var released []string
-	for _, name := range slices.Sorted(maps.Keys(destinations)) {
-		if destinations[name].State == model.DecisionBanned && (targets == nil || slices.Contains(targets, name)) {
-			released = append(released, name)
+	for name, decision := range destinations {
+		if decision.State != model.DecisionBanned {
+			continue
 		}
+
+		if targets != nil && !slices.Contains(targets, name) {
+			continue
+		}
+
+		released = append(released, name)
 	}
 
-	if len(released) == 0 || (targets != nil && len(released) != len(targets)) {
+	if len(released) == 0 {
 		return nil, ErrNotFound
 	}
+
+	// Reject partial releases when a requested destination is missing, inactive or duplicated.
+	if targets != nil && len(released) != len(targets) {
+		return nil, ErrNotFound
+	}
+
+	slices.Sort(released)
 	return released, nil
 }
 
