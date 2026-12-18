@@ -322,35 +322,8 @@ func (r *Runner) run(ctx context.Context) {
 	nextOptimize := time.Now().Add(r.schedule.OptimizeInterval)
 
 	for ctx.Err() == nil {
-		now := time.Now()
-		if !now.Before(nextPrune) {
-			r.executeMu.Lock()
-			err := r.execute(ctx, OperationPrune, TriggerScheduled)
-			r.executeMu.Unlock()
-
-			interval := r.schedule.PruneInterval
-
-			if err != nil {
-				interval = retryInterval
-			}
-
-			nextPrune = time.Now().Add(interval)
-		}
-
-		now = time.Now()
-		if !now.Before(nextOptimize) && ctx.Err() == nil {
-			r.executeMu.Lock()
-			err := r.execute(ctx, OperationOptimize, TriggerScheduled)
-			r.executeMu.Unlock()
-
-			interval := r.schedule.OptimizeInterval
-
-			if err != nil {
-				interval = retryInterval
-			}
-
-			nextOptimize = time.Now().Add(interval)
-		}
+		nextPrune = r.runIfDue(ctx, OperationPrune, nextPrune, r.schedule.PruneInterval)
+		nextOptimize = r.runIfDue(ctx, OperationOptimize, nextOptimize, r.schedule.OptimizeInterval)
 
 		deadline := nextPrune
 		if nextOptimize.Before(deadline) {
@@ -359,6 +332,22 @@ func (r *Runner) run(ctx context.Context) {
 
 		waitUntil(ctx, deadline)
 	}
+}
+
+// runIfDue serializes scheduled and manual work and schedules the next attempt from completion.
+func (r *Runner) runIfDue(ctx context.Context, operation Operation, deadline time.Time, interval time.Duration) time.Time {
+	if time.Now().Before(deadline) || ctx.Err() != nil {
+		return deadline
+	}
+
+	r.executeMu.Lock()
+	defer r.executeMu.Unlock()
+
+	if err := r.execute(ctx, operation, TriggerScheduled); err != nil {
+		interval = retryInterval
+	}
+
+	return time.Now().Add(interval)
 }
 
 // waitUntil sleeps until the next maintenance deadline or cancellation.
