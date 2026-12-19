@@ -39,7 +39,7 @@ func TestClientOptions(t *testing.T) {
 			"--max-response-bytes=2",
 		}))
 
-		api, err := client.New(*flags.ApplicationURL, *flags.AdminToken, flags.ClientOptions()...)
+		api, err := client.New(*flags.ApplicationURL, flags.AdminToken.Reveal(), flags.ClientOptions()...)
 		require.NoError(t, err)
 
 		_, err = api.List(t.Context())

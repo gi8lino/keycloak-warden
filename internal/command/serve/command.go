@@ -61,21 +61,19 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 		Section(appkitconfig.SectionDatabase).
 		NotBlank().
 		Value()
-	secret := command.String("snitch-secret", "", "Shared Snitch HMAC key (nonblank; no minimum length; recommend 64 hex characters: openssl rand -hex 32)").
+	secret := command.Secret("snitch-secret", tinyflags.Secret{}, "Shared Snitch HMAC key (nonblank; no minimum length; recommend 64 hex characters: openssl rand -hex 32)").
 		Section(appkitconfig.SectionAuthentication).
 		Placeholder("SECRET").
 		Required().
 		NotBlank().
-		OverriddenValueMaskFn(tinyflags.MaskFirstLastLimit(5)).
 		Value()
-	adminToken := command.String(
+	adminToken := command.Secret(
 		"admin-token",
-		"",
+		tinyflags.Secret{},
 		"Admin API bearer token (empty disables routes; no minimum length; recommend 64 hex characters: openssl rand -hex 32)",
 	).
 		Placeholder("SECRET").
 		Section(appkitconfig.SectionAuthentication).
-		OverriddenValueMaskFn(tinyflags.MaskFirstLastLimit(5)).
 		Value()
 
 	logFormat := tinyflags.Enum(command.FlagSet, "log-format", appkitlogging.LogFormatJSON, "Log output format",
@@ -144,8 +142,8 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 			RoutePrefix:             flags.RoutePrefix,
 
 			Database:       *database,
-			SnitchSecret:   *secret,
-			AdminToken:     *adminToken,
+			SnitchSecret:   secret.Reveal(),
+			AdminToken:     adminToken.Reveal(),
 			Logger:         logger,
 			AccessLog:      *accessLog,
 			MetricsEnabled: *metricsEnabled,

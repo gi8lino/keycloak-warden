@@ -48,7 +48,7 @@ func registerOperation(
 		if err := Run(
 			ctx,
 			*adminFlags.ApplicationURL,
-			*adminFlags.AdminToken,
+			adminFlags.AdminToken.Reveal(),
 			action,
 			write,
 			adminFlags.ClientOptions()...,

@@ -30,7 +30,7 @@ type AdminFlags struct {
 	// ApplicationURL identifies the application API endpoint.
 	ApplicationURL *string
 	// AdminToken authenticates requests to the administrative API.
-	AdminToken *string
+	AdminToken *tinyflags.Secret
 	// RequestTimeout bounds ordinary administrative HTTP requests.
 	RequestTimeout *time.Duration
 	// MaintenanceTimeout bounds database maintenance HTTP requests.
@@ -66,10 +66,9 @@ func RegisterAdmin(cmd *tinyflags.Command, server *ServerFlags) AdminFlags {
 			Section(sectionAdminAPI).
 			Placeholder("URL").
 			Value(),
-		AdminToken: cmd.String("admin-token", "", "Bearer token matching the running Warden server (nonblank; use its configured token)").
+		AdminToken: cmd.Secret("admin-token", tinyflags.Secret{}, "Bearer token matching the running Warden server (nonblank; use its configured token)").
 			Section(sectionAdminAPI).
 			Placeholder("SECRET").
-			OverriddenValueMaskFn(tinyflags.MaskFirstLastLimit(5)).
 			Value(),
 		RequestTimeout: cmd.Duration("request-timeout", client.DefaultRequestTimeout, "Timeout for ordinary administrative HTTP requests").
 			Section(sectionAdminAPI).

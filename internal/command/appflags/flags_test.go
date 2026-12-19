@@ -84,7 +84,7 @@ func TestRegisterAdmin(t *testing.T) {
 
 		root, admin := adminCommand()
 		require.NoError(t, root.Parse([]string{"ban"}))
-		assert.Equal(t, "environment-secret", *admin.AdminToken)
+		assert.Equal(t, "environment-secret", admin.AdminToken.Reveal())
 	})
 
 	t.Run("explicit administrator token overrides environment", func(t *testing.T) {
@@ -92,7 +92,8 @@ func TestRegisterAdmin(t *testing.T) {
 
 		root, admin := adminCommand()
 		require.NoError(t, root.Parse([]string{"ban", "--admin-token=flag-secret"}))
-		assert.Equal(t, "flag-secret", *admin.AdminToken)
+		assert.Equal(t, "flag-secret", admin.AdminToken.Reveal())
+		assert.Equal(t, "[REDACTED]", admin.AdminToken.String())
 	})
 }
 

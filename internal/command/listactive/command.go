@@ -29,7 +29,7 @@ func Register(
 		if err := Run(
 			ctx,
 			*adminFlags.ApplicationURL,
-			*adminFlags.AdminToken,
+			adminFlags.AdminToken.Reveal(),
 			write,
 			adminFlags.ClientOptions()...,
 		); err != nil {
