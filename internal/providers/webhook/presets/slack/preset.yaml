@@ -1,0 +1,10 @@
+slack-webhook: {}
+slack-bot:
+  url: https://slack.com/api/chat.postMessage
+  required-headers: [Authorization]
+  required-vars: [channel]
+  response:
+    json:
+      pointer: /ok
+      equals: true
+      error-pointer: /error

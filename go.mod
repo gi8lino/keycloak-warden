@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/containeroo/appkit v0.15.0
 	github.com/containeroo/httpkit v0.4.1
-	github.com/containeroo/notifykit v0.14.1
+	github.com/containeroo/notifykit v0.15.0
 	github.com/containeroo/resolver v0.6.1
 	github.com/containeroo/tinyflags v0.19.0
 	github.com/gofrs/flock v0.13.2

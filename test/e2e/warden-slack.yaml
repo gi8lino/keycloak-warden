@@ -36,17 +36,11 @@ destinations:
         X-API-Key: env:WARDEN_E2E_WEBHOOK_KEY
 
     slack-bot:
-      url: https://slack.com/api/chat.postMessage
+      preset: builtin:slack-bot
       headers:
         Authorization: env:SLACK_AUTHORIZATION
       template-vars:
         channel: env:SLACK_CHANNEL
-      body-template: file:/config/templates/slack.json.tmpl
-      response:
-        json:
-          pointer: /ok
-          equals: true
-          error-pointer: /error
     audit:
       url: env:WARDEN_E2E_WEBHOOK_URL
       headers:

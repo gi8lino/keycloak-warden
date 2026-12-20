@@ -92,9 +92,6 @@ spec:
             - name: config
               mountPath: /config
               readOnly: true
-            - name: templates
-              mountPath: /config/templates
-              readOnly: true
             - name: data
               mountPath: /data
             - name: tmp
@@ -106,9 +103,6 @@ spec:
             items:
               - key: warden.yaml
                 path: warden.yaml
-        - name: templates
-          configMap:
-            name: keycloak-warden-templates
         - name: data
           persistentVolumeClaim:
             claimName: keycloak-warden-data

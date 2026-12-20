@@ -21,6 +21,8 @@ import (
 
 // Config configures an outbound HTTP destination.
 type Config struct {
+	// Preset selects an embedded notification integration.
+	Preset string `yaml:"preset"`
 	// Role selects the webhook payload contract: notification (default) or enforcement.
 	Role destinations.Role `yaml:"role"`
 	// SendResolved enables notification of effective timed ban releases.
@@ -57,6 +59,11 @@ func (target Config) Metadata() destinations.Metadata {
 
 // Validate checks unresolved endpoint settings and header names.
 func (target Config) Validate() error {
+	target, err := target.withPreset()
+	if err != nil {
+		return err
+	}
+
 	role := target.Metadata().Role
 	if !role.Valid() {
 		return errors.New("role must be notification or enforcement")
@@ -98,6 +105,11 @@ func validateHeaderName(name string) error {
 
 // Build constructs the typed webhook provider for its configured role.
 func (target Config) Build(deps destinations.Dependencies) (destinations.Bound, error) {
+	target, err := target.withPreset()
+	if err != nil {
+		return destinations.Bound{}, err
+	}
+
 	switch target.Metadata().Role {
 	case destinations.Enforcement:
 		provider, err := buildWebhook(target, deps.Client, deps.Resolver, deps.UserAgent, decisionSamples()...)
@@ -151,6 +163,10 @@ func buildWebhook[T any](
 
 	vars, err := resolveTemplateVars(registry, target.TemplateVars)
 	if err != nil {
+		return Provider[T]{}, err
+	}
+
+	if err := target.validateRequired(headers, vars); err != nil {
 		return Provider[T]{}, err
 	}
 

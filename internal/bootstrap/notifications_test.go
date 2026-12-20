@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -76,43 +75,50 @@ func TestNotifications(t *testing.T) {
 	})
 }
 
-func TestDeploymentTemplates(t *testing.T) {
+func TestBuiltinNotificationPresets(t *testing.T) {
 	t.Parallel()
 
 	t.Run("Slack incoming webhook", func(t *testing.T) {
 		t.Parallel()
-
-		assertNotificationTemplate(t, "slack.json.tmpl", nil)
+		require.NoError(t, buildPreset(webhook.Config{Preset: "builtin:slack-webhook", URL: "https://example.org/hook"}))
 	})
 
-	t.Run("Slack bot", func(t *testing.T) {
+	t.Run("Slack bot defaults and case insensitive authorization", func(t *testing.T) {
 		t.Parallel()
-
-		assertNotificationTemplate(t, "slack.json.tmpl", map[string]string{"channel": "C123"})
+		require.NoError(t, buildPreset(webhook.Config{
+			Preset:       "builtin:slack-bot",
+			Headers:      map[string]string{"authorization": "literal:Bearer test"},
+			TemplateVars: map[string]string{"channel": "C123"},
+		}))
 	})
 
 	t.Run("Teams Adaptive Card", func(t *testing.T) {
 		t.Parallel()
+		require.NoError(t, buildPreset(webhook.Config{Preset: "builtin:msteams", URL: "https://example.org/hook"}))
+	})
 
-		assertNotificationTemplate(t, "msteams.json.tmpl", nil)
+	t.Run("requires bot authorization", func(t *testing.T) {
+		t.Parallel()
+		err := buildPreset(webhook.Config{Preset: "builtin:slack-bot", TemplateVars: map[string]string{"channel": "C123"}})
+		require.ErrorContains(t, err, "Authorization")
+	})
+
+	t.Run("requires a nonblank resolved channel", func(t *testing.T) {
+		t.Parallel()
+		err := buildPreset(webhook.Config{
+			Preset:       "builtin:slack-bot",
+			Headers:      map[string]string{"Authorization": "literal:Bearer test"},
+			TemplateVars: map[string]string{"channel": "literal:   "},
+		})
+		require.ErrorContains(t, err, "channel")
 	})
 }
 
-// assertNotificationTemplate validates the supplied template against all notification kinds.
-func assertNotificationTemplate(t *testing.T, name string, vars map[string]string) {
-	t.Helper()
-
-	_, err := buildNotifications(config.Destinations{
-		Webhook: map[string]webhook.Config{
-			"example": {
-				URL:          "https://example.org/hook",
-				BodyTemplate: "file:" + filepath.Join("..", "..", "deploy", "kubernetes", "templates", name),
-				TemplateVars: vars,
-				SendResolved: true,
-			},
-		},
-	})
-	require.NoError(t, err)
+// buildPreset checks a preset against representative payloads, including expiry.
+func buildPreset(target webhook.Config) error {
+	target.SendResolved = true
+	_, err := buildNotifications(config.Destinations{Webhook: map[string]webhook.Config{"example": target}})
+	return err
 }
 
 // buildNotifications constructs configured notification definitions for tests.

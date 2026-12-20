@@ -34,17 +34,11 @@ destinations:
   webhook:
     slack-bot:
       send-resolved: true
-      url: https://slack.com/api/chat.postMessage
+      preset: builtin:slack-bot
       headers:
         Authorization: env:SLACK_AUTHORIZATION
       template-vars:
         channel: env:SLACK_CHANNEL
-      body-template: file:/config/templates/slack.json.tmpl
-      response:
-        json:
-          pointer: /ok
-          equals: true
-          error-pointer: /error
 ```
 
 The top-level `delivery` section holds shared retry settings; `destinations` contains only typed provider groups. Destination names are globally unique, case-sensitive, at most 128 bytes and cannot contain whitespace or control characters. References use the exact configured name, such as `edge`, without a provider prefix. Cloudflare supports enforcement only. A webhook defaults to `role: notification`; set `role: enforcement` for a webhook receiving desired ban decisions. A name cannot serve both roles. Use distinct names and appropriate templates for distinct roles.
@@ -61,7 +55,19 @@ See [Detection rules](detection-rules.md) and [Built-in rules](builtin-rules.md)
 
 `actions.notify` and `manual.notify` select occurrence notification webhooks. Notifications are independent of enforcement and report committed requests, not confirmation of remote blocking. Automatic renewal does not produce a separate occurrence notification. Set `send-resolved: true` on a notification destination to receive automatic ban expiry notifications (default `false`). Enforcement webhooks must not enable this option. Observe-only mode still produces incident notifications.
 
-The default payload is a notification envelope with `id`, `kind`, `at` and exactly one of `incident`, `manual`, or `expiry`. The kind is `incident`, `manual-ban`, `manual-release`, or `ban-expired`. Manual actions contain the aggregate `decision`, selected `destinations`, and for a manual ban, `reason` and `requestedUntil`. An expiry contains the resulting aggregate `decision` and the expired enforcement `destinations`. Templates receive the typed envelope under `.Payload` and variables under `.Vars`; `.Payload.Incident`, `.Payload.Manual`, and `.Payload.Expiry` are mutually exclusive. The supplied `slack.json.tmpl` and `msteams.json.tmpl` templates support all four kinds.
+The default payload is a notification envelope with `id`, `kind`, `at` and exactly one of `incident`, `manual`, or `expiry`. The kind is `incident`, `manual-ban`, `manual-release`, or `ban-expired`. Manual actions contain the aggregate `decision`, selected `destinations`, and for a manual ban, `reason` and `requestedUntil`. An expiry contains the resulting aggregate `decision` and the expired enforcement `destinations`. Templates receive the typed envelope under `.Payload` and variables under `.Vars`; `.Payload.Incident`, `.Payload.Manual`, and `.Payload.Expiry` are mutually exclusive. All built-in presets support all four kinds.
+
+### Built-in notification presets
+
+Set `preset` on a notification webhook to use an embedded JSON body without mounting template files. Enforcement destinations cannot select notification presets.
+
+| Preset | Required settings | Defaults |
+| --- | --- | --- |
+| `builtin:slack-webhook` | `url` | Slack incoming webhook message |
+| `builtin:slack-bot` | `headers.Authorization` (including `Bearer `) and `template-vars.channel` | Slack Chat API endpoint and a JSON check requiring `/ok` to equal true, with errors from `/error` |
+| `builtin:msteams` | `url` | Adaptive Card for Teams Workflows |
+
+Explicit `url`, `body-template` and `response` settings replace their respective defaults. Only override the bot URL with a trusted endpoint because it receives your authorization header. Existing webhooks without a preset retain their behavior.
 
 When a real ban incident or manual ban queues notifications, Warden records opted-in recipients for each affected enforcement destination. It retains the deduplicated union of these recipients until that destination's final source expires or is manually released. An expired source with another active source produces no notification. Each effective timed release produces one occurrence for its own recipients, even if another destination still bans the IP. Manual releases use the existing explicit/default notification selection and clear the corresponding expiry subscriptions without creating expiry messages. `notify: []` does not add expiry subscriptions. Observe-only incidents do not create subscriptions.
 

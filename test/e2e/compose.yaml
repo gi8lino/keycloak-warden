@@ -13,7 +13,6 @@ services:
     volumes:
       - state:/data
       - ./warden${SLACK_AUTHORIZATION:+-slack}.yaml:/config/warden.yaml:ro
-      - ../../deploy/kubernetes/templates/slack.json.tmpl:/config/templates/slack.json.tmpl:ro
     environment:
       SLACK_CHANNEL: ${SLACK_CHANNEL:-test}
       SLACK_AUTHORIZATION: ${SLACK_AUTHORIZATION:-}

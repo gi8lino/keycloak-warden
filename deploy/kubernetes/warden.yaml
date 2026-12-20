@@ -57,21 +57,15 @@ destinations:
   webhook:
     slack-security:
       url: env:SLACK_WEBHOOK_URL
-      body-template: file:/config/templates/slack.json.tmpl
+      preset: builtin:slack-webhook
     slack-bot:
       send-resolved: true
-      url: https://slack.com/api/chat.postMessage
+      preset: builtin:slack-bot
       headers:
         Authorization: env:SLACK_AUTHORIZATION
       template-vars:
         channel: env:SLACK_CHANNEL
-      body-template: file:/config/templates/slack.json.tmpl
-      response:
-        json:
-          pointer: /ok
-          equals: true
-          error-pointer: /error
     # Optional Teams Workflow destination: add msteams-administrators to a rule's notify list.
     # msteams-administrators:
     #   url: env:MSTEAMS_WEBHOOK_URL
-    #   body-template: file:/config/templates/msteams.json.tmpl
+    #   preset: builtin:msteams

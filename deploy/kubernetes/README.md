@@ -35,37 +35,26 @@ The example configures `destinations.cloudflare.edge`; Warden resolves `zone-id:
 
 ### Incident notifications
 
-The example sends brute-force incidents to two named Slack webhooks while Cloudflare independently enforces bans. All HTTP destinations use identical webhook configuration. Kustomize mounts both notification templates at `/config/templates/`:
-
-| Template            | Payload                                                     |
-| ------------------- | ----------------------------------------------------------- |
-| `slack.json.tmpl`   | Slack incoming webhooks and Bot API (`channel` is optional) |
-| `msteams.json.tmpl` | Adaptive Card for Teams Workflows                           |
+The example sends brute-force incidents to two named Slack webhooks while Cloudflare independently enforces bans. Warden embeds the Slack and Teams notification templates. No template volumes are required.
 
 ```yaml
 destinations:
   webhook:
     slack-security:
       url: env:SLACK_WEBHOOK_URL
-      body-template: file:/config/templates/slack.json.tmpl
+      preset: builtin:slack-webhook
     slack-bot:
       send-resolved: true
-      url: https://slack.com/api/chat.postMessage
+      preset: builtin:slack-bot
       headers:
         Authorization: env:SLACK_AUTHORIZATION
       template-vars:
         channel: env:SLACK_CHANNEL
-      body-template: file:/config/templates/slack.json.tmpl
-      response:
-        json:
-          pointer: /ok
-          equals: true
-          error-pointer: /error
 ```
 
 The `builtin.brute-force` rule explicitly bans at `edge` and selects `[slack-security, slack-bot]` under `actions.notify`. Remove unused definitions and references. To enable Teams, uncomment `destinations.webhook.msteams-administrators`, add `MSTEAMS_WEBHOOK_URL` to the Secret, and reference `msteams-administrators` in the desired rule. Confirm that the endpoint accepts the chosen card format.
 
-Notifications are sent on incident creation and, when configured, manual ban and manual release. Automatic renewal does not send a separate occurrence notification. Set `send-resolved: true` to receive automatic expiry notifications for effective destination bans associated with that recipient. Both notification templates handle all four notification kinds. They expect `.Payload` to contain the notification envelope; do not use them for enforcement webhooks. Slack uses `template-vars.channel` for the Bot API and omits the channel for incoming webhooks.
+Notifications are sent on incident creation and, when configured, manual ban and manual release. Automatic renewal does not send a separate occurrence notification. Set `send-resolved: true` to receive automatic expiry notifications for effective destination bans associated with that recipient. All three presets handle all four notification kinds. They expect `.Payload` to contain the notification envelope; do not use them for enforcement webhooks. Slack uses `template-vars.channel` for the Bot API and omits the channel for incoming webhooks.
 
 Drain pending notifications and reconcile outstanding enforcement obligations before removing or renaming destinations. Warden refuses to remove destinations with outstanding obligations.
 
@@ -151,10 +140,10 @@ If you customize the application port or route prefix, set `WARDEN__LISTEN_ADDRE
 - **Replicas:** Keep one replica. Warden uses a single SQLite database on persistent storage. Upgrades use `Recreate`, with a short interruption.
 - **Storage:** If your cluster has no default StorageClass, configure `storageClassName` in `persistentvolumeclaim.yaml`.
 - **Route prefix:** If you enable `--route-prefix=/warden`, change Snitch's URL to `http://keycloak-warden:8080/warden/events`. Health and metrics paths remain unchanged.
-- **ConfigMaps:** Kustomize generates content-hashed names for both ConfigMaps. Updating `warden.yaml` changes the configuration ConfigMap hash; updating either notification template changes the templates ConfigMap hash. Applying the manifests updates the corresponding Deployment references and triggers a rollout.
+- **ConfigMap** — Kustomize hashes `warden.yaml` and updates the Deployment reference on configuration changes. Built-in templates ship with the Warden image.
 - **Secrets:** Updating a Secret does not automatically restart Warden unless an additional controller handles this.
 
-To apply configuration or template changes:
+To apply configuration changes:
 
 ```sh
 kubectl apply -k deploy/kubernetes
