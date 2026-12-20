@@ -80,9 +80,7 @@ LDFLAGS ?= -s -w -X main.Version=$(BUILD_VERSION)
 
 ## Local Development
 
-CONFIG ?= deploy/kubernetes/warden.yaml
-
-WARDEN_ASSIGNED_PORT ?= $(call dev-port,app)
+serve ports: WARDEN_ASSIGNED_PORT ?= $(call dev-port,app)
 WARDEN_MANAGEMENT_ASSIGNED_PORT ?= $(call dev-port,management)
 
 LISTEN_ADDRESS ?= 127.0.0.1:$(WARDEN_ASSIGNED_PORT)
@@ -151,6 +149,7 @@ build: ## Build the Warden binary.
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o "$(BINARY)" "$(COMMAND)"
 
 .PHONY: serve
+serve: CONFIG ?= deploy/kubernetes/warden.yaml
 serve: ports ## Run Warden with assigned ports and YAML rule/target configuration.
 	go run "$(COMMAND)" serve \
 		--config="$(CONFIG)" \
@@ -160,8 +159,13 @@ serve: ports ## Run Warden with assigned ports and YAML rule/target configuratio
 		$(RUN_ARGS)
 
 .PHONY: run
-run: ## Run Warden locally.
-	$(MAKE) serve RUN_ARGS="$(RUN_ARGS)"
+# Local demo credentials only. Keep the application listener on loopback.
+run: export WARDEN_ASSIGNED_PORT ?= 57371
+run: export CONFIG ?= dev/warden.yaml
+run: export WARDEN__ADMIN_TOKEN ?= development-admin-token
+run: export WARDEN__SNITCH_SECRET ?= development-snitch-secret
+run: ## Run locally without external destinations.
+	@$(MAKE) serve
 
 .PHONY: clean
 clean: ## Remove built binaries and coverage reports.

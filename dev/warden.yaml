@@ -1,0 +1,4 @@
+# Record login failures locally without external enforcement or notifications.
+rules:
+  builtin.brute-force:
+    enabled: true

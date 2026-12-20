@@ -2,6 +2,12 @@
 
 The fastest way to try Warden is its **local end-to-end Compose stack**, which starts Keycloak, the Snitch event listener, Warden, and a webhook receiver (Hookglass).
 
+## Run locally without Docker
+
+Run `make run` to start Warden at `http://127.0.0.1:57371` with `dev/warden.yaml`. This configuration records repeated login failures without external destinations. Use the Compose demo for enforcement and webhook delivery.
+
+The local defaults are `development-admin-token` and `development-snitch-secret`. Keep these public demo credentials on loopback. Override `WARDEN__ADMIN_TOKEN`, `WARDEN__SNITCH_SECRET`, `WARDEN_ASSIGNED_PORT` or `CONFIG` as needed.
+
 ## Prerequisites
 
 Install Docker with the Compose plugin, GNU Make, and `curl`. The first run downloads the pinned Keycloak Snitch release JAR.
