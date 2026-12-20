@@ -45,7 +45,7 @@ func Register(
 		if err := Run(
 			ctx,
 			*adminFlags.ApplicationURL,
-			*adminFlags.AdminToken,
+			adminFlags.AdminToken.Reveal(),
 			command.Args(),
 			*page,
 			*allFlag,

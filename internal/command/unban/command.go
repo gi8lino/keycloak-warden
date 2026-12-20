@@ -32,7 +32,7 @@ func Register(
 		if err := run(
 			ctx,
 			*adminFlags.ApplicationURL,
-			*adminFlags.AdminToken,
+			adminFlags.AdminToken.Reveal(),
 			command.Args(),
 			routing(),
 			write,
