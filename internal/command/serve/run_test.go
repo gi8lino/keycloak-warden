@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/containeroo/tinyflags"
 	"github.com/stretchr/testify/require"
 
 	"github.com/gi8lino/keycloak-warden/internal/application/detection"
@@ -148,7 +149,7 @@ func testOptions(t *testing.T) Options {
 		},
 		ObserveOnly:  true,
 		Database:     filepath.Join(t.TempDir(), "warden.db"),
-		SnitchSecret: "shared",
+		SnitchSecret: tinyflags.NewSecret("shared"),
 		Logger:       slog.New(slog.NewJSONHandler(io.Discard, nil)),
 		Maintenance: maintenance.Schedule{
 			PruneInterval:    time.Hour,

@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/containeroo/tinyflags"
 )
 
 // Option configures the administration API client.
@@ -91,7 +93,7 @@ type Client struct {
 	// url is the validated administrative API base URL, including its optional route prefix.
 	url *url.URL
 	// token authenticates requests to the administrative API.
-	token string
+	token tinyflags.Secret
 	// http executes requests with redirects disabled; each operation bounds its own context.
 	http *http.Client
 }
@@ -117,7 +119,7 @@ func New(address, token string, opts ...Option) (*Client, error) {
 	return &Client{
 		options: options,
 		url:     parsed,
-		token:   token,
+		token:   tinyflags.NewSecret(token),
 		http: &http.Client{
 			CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse },
 		},

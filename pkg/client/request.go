@@ -51,7 +51,7 @@ func (c *Client) doWithTimeout(
 		return fmt.Errorf("construct administrative request: %w", err)
 	}
 
-	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set("Authorization", "Bearer "+c.token.Reveal())
 
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")

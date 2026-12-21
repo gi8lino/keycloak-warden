@@ -17,6 +17,7 @@ import (
 	"time"
 
 	appkithttpserver "github.com/containeroo/appkit/httpserver"
+	"github.com/containeroo/tinyflags"
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/application/detection"
 	"github.com/gi8lino/keycloak-warden/internal/application/enforcement"
@@ -98,8 +99,8 @@ func liveBanHandlers(t *testing.T) (http.Handler, http.Handler) {
 
 	h := newTestServer(server.Config{
 		Logger:     slog.Default(),
-		Secret:     "snitch-secret",
-		AdminToken: "admin-token",
+		Secret:     tinyflags.NewSecret("snitch-secret"),
+		AdminToken: tinyflags.NewSecret("admin-token"),
 		Readiness:  store,
 		Processor:  noopProcessor{},
 		BanAdmin:   service,
@@ -271,8 +272,8 @@ func TestNewApplication(t *testing.T) {
 		require.NoError(t, err)
 
 		application := newTestServer(server.Config{
-			Secret:     "snitch",
-			AdminToken: "admin-token",
+			Secret:     tinyflags.NewSecret("snitch"),
+			AdminToken: tinyflags.NewSecret("admin-token"),
 			Logger:     slog.Default(),
 			BanAdmin:   service,
 			Processor:  ingest,
@@ -313,7 +314,7 @@ func TestNewApplication(t *testing.T) {
 		t.Parallel()
 
 		h := newTestServer(server.Config{
-			Secret:    "secret",
+			Secret:    tinyflags.NewSecret("secret"),
 			Logger:    slog.Default(),
 			Processor: noopProcessor{},
 			Readiness: readiness(true),
@@ -329,11 +330,11 @@ func TestNewApplication(t *testing.T) {
 		t.Parallel()
 
 		h := newTestServer(server.Config{
-			Secret:     "secret",
+			Secret:     tinyflags.NewSecret("secret"),
 			Logger:     slog.Default(),
 			Processor:  noopProcessor{},
 			Readiness:  readiness(true),
-			AdminToken: "admin",
+			AdminToken: tinyflags.NewSecret("admin"),
 			BanAdmin:   noOpBanAdministration{},
 		})
 		req := httptest.NewRequest(http.MethodPost, "/bans", nil)
@@ -349,11 +350,11 @@ func TestNewApplication(t *testing.T) {
 		t.Parallel()
 
 		h := newTestServer(server.Config{
-			Secret:     "secret",
+			Secret:     tinyflags.NewSecret("secret"),
 			Logger:     slog.Default(),
 			Processor:  noopProcessor{},
 			Readiness:  readiness(true),
-			AdminToken: "admin",
+			AdminToken: tinyflags.NewSecret("admin"),
 			BanAdmin:   noOpBanAdministration{},
 		})
 		req := httptest.NewRequest(http.MethodGet, "/bans", nil)
@@ -368,11 +369,11 @@ func TestNewApplication(t *testing.T) {
 		t.Parallel()
 
 		h := newTestServer(server.Config{
-			Secret:     "secret",
+			Secret:     tinyflags.NewSecret("secret"),
 			Logger:     slog.Default(),
 			Processor:  noopProcessor{},
 			Readiness:  readiness(true),
-			AdminToken: "admin",
+			AdminToken: tinyflags.NewSecret("admin"),
 			BanAdmin:   noOpBanAdministration{},
 		})
 
@@ -474,7 +475,7 @@ func TestNewApplication(t *testing.T) {
 
 		rec := httptest.NewRecorder()
 		newTestServer(server.Config{
-			Secret:    "inbound",
+			Secret:    tinyflags.NewSecret("inbound"),
 			Logger:    slog.Default(),
 			Processor: processor,
 			Readiness: store,
@@ -577,8 +578,8 @@ func TestIncidentsRoute(t *testing.T) {
 
 	application := newTestServer(server.Config{
 		Logger:     slog.Default(),
-		Secret:     "snitch-secret",
-		AdminToken: "admin-token",
+		Secret:     tinyflags.NewSecret("snitch-secret"),
+		AdminToken: tinyflags.NewSecret("admin-token"),
 		Readiness:  store,
 		Processor:  processor,
 		Operations: operations,
@@ -646,7 +647,7 @@ func assertMaintenanceRoute(t *testing.T, method, path, token, provided string, 
 	t.Helper()
 
 	handlers := server.New(server.Config{
-		AdminToken:  token,
+		AdminToken:  tinyflags.NewSecret(token),
 		Maintenance: testMaintenance{},
 		Logger:      slog.Default(),
 	})
@@ -765,7 +766,7 @@ func TestNotificationRoutes(t *testing.T) {
 		t.Parallel()
 
 		handlers := newTestServer(server.Config{
-			AdminToken:    "secret",
+			AdminToken:    tinyflags.NewSecret("secret"),
 			Notifications: notificationAPI{},
 			Logger:        slog.Default(),
 		})
@@ -779,7 +780,7 @@ func TestNotificationRoutes(t *testing.T) {
 		t.Parallel()
 
 		handlers := newTestServer(server.Config{
-			AdminToken:    "secret",
+			AdminToken:    tinyflags.NewSecret("secret"),
 			Notifications: notificationAPI{},
 			Logger:        slog.Default(),
 		})
@@ -796,7 +797,7 @@ func TestNotificationRoutes(t *testing.T) {
 		t.Parallel()
 
 		handlers := newTestServer(server.Config{
-			AdminToken:    "secret",
+			AdminToken:    tinyflags.NewSecret("secret"),
 			Notifications: notificationAPI{},
 			Logger:        slog.Default(),
 		})
@@ -812,7 +813,7 @@ func TestNotificationRoutes(t *testing.T) {
 		t.Parallel()
 
 		handlers := newTestServer(server.Config{
-			AdminToken:        "secret",
+			AdminToken:        tinyflags.NewSecret("secret"),
 			NotificationRetry: notificationAPI{retryErr: notifications.ErrRetryConflict},
 			Logger:            slog.Default(),
 		})
@@ -875,7 +876,7 @@ func TestWorkersRoute(t *testing.T) {
 		t.Parallel()
 
 		handlers := newTestServer(server.Config{
-			AdminToken: "secret",
+			AdminToken: tinyflags.NewSecret("secret"),
 			Workers:    testWorkerStatus{},
 			Logger:     slog.Default(),
 		})
@@ -889,7 +890,7 @@ func TestWorkersRoute(t *testing.T) {
 		t.Parallel()
 
 		handlers := newTestServer(server.Config{
-			AdminToken: "secret",
+			AdminToken: tinyflags.NewSecret("secret"),
 			Workers:    testWorkerStatus{},
 			Logger:     slog.Default(),
 		})
@@ -910,7 +911,7 @@ func TestWorkersRoute(t *testing.T) {
 		t.Parallel()
 
 		handlers := newTestServer(server.Config{
-			AdminToken:  "secret",
+			AdminToken:  tinyflags.NewSecret("secret"),
 			RoutePrefix: "/warden",
 			Workers:     testWorkerStatus{},
 			Logger:      slog.Default(),
@@ -927,7 +928,7 @@ func TestWorkersRoute(t *testing.T) {
 		t.Parallel()
 
 		handlers := newTestServer(server.Config{
-			AdminToken: "secret",
+			AdminToken: tinyflags.NewSecret("secret"),
 			Workers:    testWorkerStatus{err: errors.New("private database diagnostic")},
 			Logger:     slog.Default(),
 		})
