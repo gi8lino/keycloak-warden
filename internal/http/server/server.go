@@ -6,6 +6,7 @@ import (
 
 	appkithttpserver "github.com/containeroo/appkit/httpserver"
 
+	"github.com/containeroo/tinyflags"
 	"github.com/gi8lino/keycloak-warden/internal/http/endpoint"
 )
 
@@ -20,9 +21,9 @@ type Config struct {
 	// RoutePrefix is the normalized deployment path, empty at root.
 	RoutePrefix string
 	// Secret verifies signatures on incoming Snitch events.
-	Secret string
+	Secret tinyflags.Secret
 	// AdminToken enables and authenticates the administrative API.
-	AdminToken string
+	AdminToken tinyflags.Secret
 	// BanAdmin performs validated ban administration.
 	BanAdmin endpoint.BanAdministration
 	// Overview exposes authenticated cross-decision read-only listings.

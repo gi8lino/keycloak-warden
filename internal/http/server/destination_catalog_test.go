@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/containeroo/tinyflags"
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/http/server"
 	"github.com/gi8lino/keycloak-warden/internal/sqlite"
@@ -64,8 +65,8 @@ func TestDestinationCatalogContract(t *testing.T) {
 
 		handlers := newTestServer(server.Config{
 			Logger:     slog.Default(),
-			Secret:     "snitch-secret",
-			AdminToken: "admin-token",
+			Secret:     tinyflags.NewSecret("snitch-secret"),
+			AdminToken: tinyflags.NewSecret("admin-token"),
 			Readiness:  store,
 			Processor:  noopProcessor{},
 			BanAdmin:   service,

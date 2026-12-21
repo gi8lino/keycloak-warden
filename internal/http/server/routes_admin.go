@@ -12,11 +12,11 @@ import (
 
 // registerAdminRoutes exposes administrative endpoints only when an administrator token is configured.
 func registerAdminRoutes(mux *http.ServeMux, config Config) {
-	if config.AdminToken == "" {
+	if config.AdminToken.IsZero() {
 		return
 	}
 
-	guard := middleware.AuthenticateAdmin(config.AdminToken)
+	guard := middleware.AuthenticateAdmin(config.AdminToken.Reveal())
 	registerBanRoutes(mux, config, guard)
 	registerDeliveryRoutes(mux, config, guard)
 	registerNotificationRoutes(mux, config, guard)

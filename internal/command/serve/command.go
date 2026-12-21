@@ -142,8 +142,8 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 			RoutePrefix:             flags.RoutePrefix,
 
 			Database:       *database,
-			SnitchSecret:   secret.Reveal(),
-			AdminToken:     adminToken.Reveal(),
+			SnitchSecret:   *secret,
+			AdminToken:     *adminToken,
 			Logger:         logger,
 			AccessLog:      *accessLog,
 			MetricsEnabled: *metricsEnabled,

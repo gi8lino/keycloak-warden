@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/containeroo/tinyflags"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -51,7 +52,7 @@ func TestAccessLogFields(t *testing.T) {
 	handlers := newTestServer(server.Config{
 		AccessLog: true,
 		Logger:    logger,
-		Secret:    "secret",
+		Secret:    tinyflags.NewSecret("secret"),
 		Processor: noopProcessor{},
 		Readiness: readiness(true),
 	})
@@ -84,7 +85,7 @@ func TestAccessLogFields(t *testing.T) {
 	logs.Reset()
 	disabled := newTestServer(server.Config{
 		Logger:    logger,
-		Secret:    "secret",
+		Secret:    tinyflags.NewSecret("secret"),
 		Processor: noopProcessor{},
 		Readiness: readiness(true),
 	})
@@ -100,7 +101,7 @@ func TestNew(t *testing.T) {
 
 	newHandlers := func(ready bool) (http.Handler, http.Handler) {
 		h := newTestServer(server.Config{
-			Secret:          "secret",
+			Secret:          tinyflags.NewSecret("secret"),
 			Logger:          slog.Default(),
 			Processor:       noopProcessor{},
 			Readiness:       readiness(ready),
@@ -264,8 +265,8 @@ func TestNew(t *testing.T) {
 			Logger:         slog.Default(),
 			Readiness:      readiness(true),
 			Processor:      noopProcessor{},
-			Secret:         "keycloak-secret",
-			AdminToken:     "admin-secret",
+			Secret:         tinyflags.NewSecret("keycloak-secret"),
+			AdminToken:     tinyflags.NewSecret("admin-secret"),
 			BanAdmin:       noOpBanAdministration{},
 			MetricsEnabled: true,
 			Metrics:        registry,
@@ -314,7 +315,7 @@ func TestNew(t *testing.T) {
 			Logger:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 			Readiness:   readiness(true),
 			Processor:   noopProcessor{},
-			Secret:      "keycloak-secret",
+			Secret:      tinyflags.NewSecret("keycloak-secret"),
 			RoutePrefix: "/warden",
 		})
 

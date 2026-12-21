@@ -24,7 +24,8 @@ func TestNew(t *testing.T) {
 		client, err := New("http://127.0.0.1:8081", "secret")
 
 		require.NoError(t, err)
-		assert.NotNil(t, client)
+		require.NotNil(t, client)
+		assert.Equal(t, "[REDACTED]", client.token.String())
 	})
 
 	t.Run("rejects remote unencrypted HTTP", func(t *testing.T) {

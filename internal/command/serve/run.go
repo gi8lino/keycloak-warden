@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/containeroo/httpkit/grace"
+	"github.com/containeroo/tinyflags"
 
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/bootstrap"
@@ -31,9 +32,9 @@ type Options struct {
 	// Database is the SQLite database path.
 	Database string
 	// SnitchSecret authenticates incoming Keycloak Snitch events.
-	SnitchSecret string
+	SnitchSecret tinyflags.Secret
 	// AdminToken enables and authenticates administrative endpoints when set.
-	AdminToken string
+	AdminToken tinyflags.Secret
 	// Logger handles Warden operational diagnostics.
 	Logger *slog.Logger
 	// AccessLog enables application HTTP access logging.
