@@ -56,13 +56,13 @@ See [Operations](operations.md) for health endpoints and baseline migration main
 
 ### Destination-scoped schema reset
 
-This breaking release requires a fresh database and updated YAML configuration. There is no conversion of the previous schema. Before switching database paths, release existing bans and confirm that all external providers have reconciled them, drain pending notifications, and back up the old database. Deleting SQLite data does not release Cloudflare rules or external firewall blocks.
+If you are moving from the older schema to destination-scoped bans and manual routing, Warden cannot convert the old database. Deleting it leaves external blocks in place.
 
-Upgrade WebUI to a version supporting destination-specific desired revisions and notification occurrence IDs. Update notification templates to use the new typed envelope. See [Configuration](configuration.md).
-
-### Destination-scoped manual routing
-
-This release requires a fresh Warden database. Release and reconcile existing external blocks and drain notifications before replacing the database. The initial schema does not convert older databases. Upgrade WebUI and the Go client together with Warden.
+1. Release existing bans and confirm that each provider removed its blocks.
+2. Wait for pending notifications to finish, then stop Warden and back up the database.
+3. Update the [YAML configuration and notification templates](configuration.md) for the typed envelope.
+4. Upgrade Warden, the Web UI and the Go client together. The Web UI must support destination-specific revisions and notification occurrence IDs.
+5. Start Warden with a fresh database.
 
 ### Timed release notifications
 

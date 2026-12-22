@@ -50,7 +50,9 @@ For user events, the identity realm is the event realm. For admin events, it is 
 
 The window uses Warden's processing time, sampled after acquiring the write transaction, not the producer timestamp. The lower boundary is exclusive and the upper boundary is inclusive: `(now - window, now]`. Counts include the triggering event. An event is stored only if at least one rule matches after protection checks, and repeated event IDs from the same source are deduplicated while their observations remain stored.
 
-Every matching rule is evaluated independently. Threshold-one rules record each matching event. Higher thresholds record an incident when the triggering event moves the count from below threshold to at or above it. Repeated events above threshold can renew bans without creating new incidents. A distinct count that does not increase cannot cross the threshold. Observations are shared across rules: changing selectors may count previously retained matching events; events ignored before a configuration change are not retroactively collected.
+Warden evaluates each matching rule independently. A threshold of one creates an incident for every match. For higher thresholds, Warden records an incident only when the count rises from below the threshold to meet or exceed it. Repeated matches can renew a ban. Counting the same identity twice cannot trigger a distinct-count rule while that identity remains in the window.
+
+Rules share stored observations. If you change a selector, earlier observations may match the new selector. Warden cannot recover events it previously ignored.
 
 ## Actions and enforcement
 

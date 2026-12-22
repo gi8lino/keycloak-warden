@@ -1,21 +1,17 @@
 # Keycloak Warden
 
-**Detect security events and protect your Keycloak services.**
-
-Warden receives authenticated security events from [Keycloak Snitch](https://github.com/gi8lino/keycloak-snitch), evaluates named detection rules, records security incidents, and keeps the desired ban state synchronized with Cloudflare and/or HTTP webhook destinations.
+Warden verifies signed events from [Keycloak Snitch](https://github.com/gi8lino/keycloak-snitch) and evaluates each matching rule. Rules can request IP bans through Cloudflare or HTTP webhooks and send notifications independently.
 
 ## What is an incident?
 
-An **incident** is a record that a detection rule reached its threshold—for example, five failed logins from one IP address within a minute. It signals activity worth investigating, not necessarily a confirmed attack. Depending on the rule, Warden may only record it, send a notification, request a ban, or do both. An incident does not prove that an IP was successfully blocked.
+A rule that counts five failed logins from one IP in a minute records an incident on the fifth failure. Further failures can extend a ban without creating another incident.
 
 | Term | Meaning |
 | --- | --- |
 | **Event** | An individual action reported by Keycloak through Snitch, such as a failed login or an administrator creating a user. |
-| **Incident** | A recorded rule threshold crossing. Rules with a threshold of one record each matching event. |
+| **Incident** | A record of when a rule reached its threshold. Rules with a threshold of one record each matching event. |
 | **Ban decision** | Warden's desired blocking state for an IP address at selected enforcement destinations. It can result from a rule or a manual action. |
-| **Delivery** | The work of sending a ban-state update or a notification to one destination. Delivery has its own status and may require several attempts. |
-
-Notifications and enforcement are independent: a notification can arrive even when no ban was requested or a blocking update has failed. Repeated events above a rule's threshold may extend a ban without creating another incident.
+| **Delivery** | A ban update or notification sent to one destination. Delivery has its own status and may require several attempts. |
 
 See [Detection rules](detection-rules.md) for thresholds and actions.
 
@@ -27,14 +23,11 @@ flowchart LR
     C --> E[Webhook receiver]
 ```
 
-## Why Warden?
+## How Warden handles bans
 
-- **Focused detection.** Named rules for user and administrative events, with sliding windows and distinct identity counting.
-- **Authenticated ingestion.** Snitch signs outbound events; Warden verifies the shared HMAC secret.
-- **Durable decisions.** SQLite persists ban decisions, sources, and destination delivery acknowledgements.
-- **Independent delivery.** Named Cloudflare zones and webhook endpoints each receive updates, with retries.
-- **Operator control.** Ban and unban addresses via the CLI and authenticated application API.
-- **Simple operations.** A single Go service, separate application and management listeners, health probes, and optional Prometheus metrics.
+Rules can count events or distinct identities in a sliding window. You can also ban or release an IP through the CLI or authenticated API.
+
+Warden stores decisions, sources and acknowledgements in SQLite. It retries failed updates separately for each destination. Health probes and optional Prometheus metrics use a separate management listener.
 
 ## Get started
 

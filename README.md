@@ -4,13 +4,13 @@
   <img src="docs/assets/warden.svg" alt="Keycloak Warden" width="240" />
 </p>
 
-**Security event detection and automatic IP banning for Keycloak.**
+Warden checks user and administrative events from [Keycloak Snitch](https://github.com/gi8lino/keycloak-snitch) against your detection rules. When a rule reaches its threshold, Warden records an incident. Rules can block IPs through Cloudflare or HTTP webhooks. You can configure notifications to Slack, Teams or a webhook independently of blocking.
 
-Warden evaluates named detection rules against user and administrative events reported by [Keycloak Snitch](https://github.com/gi8lino/keycloak-snitch) and can automatically block offending IP addresses through Cloudflare or HTTP webhooks. Named rule threshold hits are recorded as incidents and can independently notify selected Slack, Teams or webhook destinations.
+Use observe-only mode to see which IPs Warden would ban. You can also ban addresses manually and protect individual IPs or CIDR ranges.
 
-Outbound Cloudflare and webhook requests always identify the running build with `User-Agent: warden/<version>`. This header cannot be overridden through destination configuration.
+Warden stores decisions and revision history in SQLite. It retries failed deliveries automatically. If retries run out, you can retry the current revision without losing the previous attempts.
 
-It uses SQLite to persist decisions, supports manual bans and protected IPs/CIDRs, and reliably retries failed deliveries. Observe-only mode records hypothetical automatic bans without enforcing them. Exhausted current-revision deliveries can be explicitly retried without discarding their attempt history. An append-only revision journal records new ban, release, and extension events for the authenticated administration API.
+Cloudflare and webhook requests always use `User-Agent: warden/<version>`. Destination settings cannot override this header.
 
 ## How it works
 
