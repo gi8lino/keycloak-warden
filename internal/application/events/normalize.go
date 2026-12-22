@@ -7,6 +7,19 @@ import (
 	"github.com/gi8lino/keycloak-warden/internal/ipaddress"
 )
 
+const (
+	// maxEventIDBytes bounds the deduplication key.
+	maxEventIDBytes = 128
+	// maxIdentityBytes bounds each realm, user and client ID.
+	maxIdentityBytes = 256
+	// maxIdentifierBytes bounds native event and resource names.
+	maxIdentifierBytes = 128
+	// maxErrorBytes bounds the Keycloak error code.
+	maxErrorBytes = 512
+	// maxResourcePathBytes bounds administrative resource paths.
+	maxResourcePathBytes = 2048
+)
+
 // ErrInvalidEvent identifies an event rejected by the Snitch contract.
 var ErrInvalidEvent = errors.New("invalid security event")
 
@@ -88,9 +101,9 @@ func validEnvelope(p Envelope) bool {
 		return false
 	}
 
-	return strings.TrimSpace(p.ID) != "" && // Reject blank event IDs.
-		len(p.ID) <= 128 && // Bound the deduplication key to 128 bytes.
-		!p.Timestamp.IsZero() // Require a producer timestamp.
+	return strings.TrimSpace(p.ID) != "" &&
+		len(p.ID) <= maxEventIDBytes &&
+		!p.Timestamp.IsZero()
 }
 
 // validUser checks the native type and bounded user metadata.
@@ -99,8 +112,8 @@ func validUser(p UserEvent) bool {
 		return false
 	}
 
-	return validIdentity(p.RealmID, p.UserID, p.ClientID) && // Bound realm, user and client metadata.
-		len(p.Error) <= 512 // Limit the native error code to 512 bytes.
+	return validIdentity(p.RealmID, p.UserID, p.ClientID) &&
+		len(p.Error) <= maxErrorBytes
 }
 
 // validAdmin checks the target realm, operation, resource and actor metadata.
@@ -119,22 +132,22 @@ func validAdmin(p AdminEvent) bool {
 
 // validAdminLengths bounds administrative metadata before persistence.
 func validAdminLengths(p AdminEvent) bool {
-	if len(p.RealmID) > 256 || len(p.ResourceType) > 128 {
+	if len(p.RealmID) > maxIdentityBytes || len(p.ResourceType) > maxIdentifierBytes {
 		return false
 	}
 
-	return len(p.ResourcePath) <= 2048 && // Bound the resource path to 2048 bytes.
-		len(p.Error) <= 512 // Limit the native error code to 512 bytes.
+	return len(p.ResourcePath) <= maxResourcePathBytes &&
+		len(p.Error) <= maxErrorBytes
 }
 
 // validIdentity bounds realm-scoped identity metadata.
 func validIdentity(realm, user, client string) bool {
-	return len(realm) <= 256 && len(user) <= 256 && len(client) <= 256
+	return len(realm) <= maxIdentityBytes && len(user) <= maxIdentityBytes && len(client) <= maxIdentityBytes
 }
 
 // ValidIdentifier checks the syntax of a native event or resource identifier.
 func ValidIdentifier(value string) bool {
-	if value == "" || len(value) > 128 {
+	if value == "" || len(value) > maxIdentifierBytes {
 		return false
 	}
 

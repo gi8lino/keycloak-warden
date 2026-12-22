@@ -15,6 +15,13 @@ import (
 	httpkitresponse "github.com/containeroo/httpkit/response"
 )
 
+const (
+	// maxErrorBodyBytes limits reads from unsuccessful responses.
+	maxErrorBodyBytes = 4096
+	// maxErrorTextBytes limits the message returned to callers.
+	maxErrorTextBytes = 256
+)
+
 // do performs an authenticated administrative request with bounded JSON response decoding.
 func (c *Client) do(
 	ctx context.Context,
@@ -106,7 +113,7 @@ func (c *Client) requestURL(path string) (url.URL, error) {
 
 // responseError extracts a bounded diagnostic while preserving the HTTP status.
 func responseError(res *http.Response) error {
-	message, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
+	message, _ := io.ReadAll(io.LimitReader(res.Body, maxErrorBodyBytes))
 	var problem struct {
 		// Error contains the safe error message returned by the API.
 		Error string `json:"error"`
@@ -116,8 +123,8 @@ func responseError(res *http.Response) error {
 	if json.Unmarshal(message, &problem) == nil && problem.Error != "" {
 		text = problem.Error
 	}
-	if len(text) > 256 {
-		text = text[:256]
+	if len(text) > maxErrorTextBytes {
+		text = text[:maxErrorTextBytes]
 	}
 
 	return &Error{

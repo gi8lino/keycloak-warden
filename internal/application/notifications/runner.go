@@ -12,10 +12,8 @@ import (
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
-const (
-	// storageRetry bounds the pause after a queue access error.
-	storageRetry = 5 * time.Second
-)
+// storageRetry bounds the pause after a queue access error.
+const storageRetry = 5 * time.Second
 
 // Job is one persisted occurrence delivery to a named destination.
 type Job struct {

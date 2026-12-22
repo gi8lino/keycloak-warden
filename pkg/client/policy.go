@@ -59,12 +59,12 @@ func parseApplicationURL(address string, allowInsecureHTTP bool) (*url.URL, erro
 
 // isValidBaseURL rejects URL components unrelated to the administrative API base path.
 func isValidBaseURL(u *url.URL) bool {
-	return u.Hostname() != "" && // Require a destination host.
-		u.User == nil && // Reject embedded credentials.
-		u.Opaque == "" && // Require a hierarchical URL.
-		u.Fragment == "" && // Reject a client-side fragment.
-		u.RawQuery == "" && // Reject a base query.
-		!u.ForceQuery && // Reject even an empty explicit query marker.
-		u.RawPath == "" && // Reject a separate encoded path representation.
-		u.EscapedPath() == u.Path // Reject paths that require escaping.
+	return u.Hostname() != "" &&
+		u.User == nil &&
+		u.Opaque == "" &&
+		u.Fragment == "" &&
+		u.RawQuery == "" &&
+		!u.ForceQuery &&
+		u.RawPath == "" &&
+		u.EscapedPath() == u.Path
 }

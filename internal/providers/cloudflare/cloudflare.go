@@ -194,10 +194,10 @@ func (resp response) appendMatchingIDs(ids []string, want rule) ([]string, error
 
 // matches checks all remote ownership and addressing fields before allowing deletion.
 func (r rule) matches(want rule) bool {
-	return r.ID != "" && // Require a remote rule ID for deletion.
-		r.Mode == want.Mode && // Match the requested access rule mode.
-		r.Notes == want.Notes && // Match Warden's ownership marker.
-		r.Configuration == want.Configuration // Match the exact configuration target and value.
+	return r.ID != "" &&
+		r.Mode == want.Mode &&
+		r.Notes == want.Notes &&
+		r.Configuration == want.Configuration
 }
 
 // call sends a bounded API request without exposing credentials or remote error bodies to logs.

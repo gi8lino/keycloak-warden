@@ -7,6 +7,13 @@ import (
 	"time"
 )
 
+const (
+	// incrementalVacuumMode is SQLite's auto_vacuum value for incremental reclamation.
+	incrementalVacuumMode = 2
+	// vacuumPageLimit caps each optimization at 16 MiB with 4 KiB pages.
+	vacuumPageLimit = 4096
+)
+
 // Prune removes expired observations, historical records and fully resolved decisions atomically.
 // Returned counts include rows deleted by foreign-key cascades.
 func (s *Store) Prune(ctx context.Context, observationCutoff, incidentCutoff time.Time) (map[string]int64, error) {
@@ -128,14 +135,13 @@ func (s *Store) reclaimPages(ctx context.Context) error {
 	if err := s.db.QueryRowContext(ctx, "PRAGMA auto_vacuum").Scan(&mode); err != nil {
 		return err
 	}
-	// SQLite uses mode 2 for incremental auto-vacuum.
-	if mode != 2 {
+
+	if mode != incrementalVacuumMode {
 		return nil
 	}
 
-	// Reclaim at most 4096 pages (16 MiB with 4 KiB pages) per optimization.
 	// Step through all results: SQLite may emit one row for each reclaimed page.
-	rows, err := s.db.QueryContext(ctx, "PRAGMA incremental_vacuum(4096)")
+	rows, err := s.db.QueryContext(ctx, fmt.Sprintf("PRAGMA incremental_vacuum(%d)", vacuumPageLimit))
 	if err != nil {
 		return fmt.Errorf("reclaim sqlite pages: %w", err)
 	}

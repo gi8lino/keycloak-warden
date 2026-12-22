@@ -12,6 +12,9 @@ import (
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
+// maintenanceTimeout bounds an operator request.
+const maintenanceTimeout = 30 * time.Second
+
 // MaintenanceOperations provides operational DB maintenance independent of HTTP and SQLite.
 type MaintenanceOperations interface {
 	// Snapshot reports the last in-process maintenance attempts.
@@ -34,7 +37,7 @@ func RunMaintenance(
 	operation maintenance.Operation,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), maintenanceTimeout)
 		defer cancel()
 
 		if err := operations.Trigger(ctx, operation); err != nil {

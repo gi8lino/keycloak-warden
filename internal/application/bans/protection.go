@@ -7,6 +7,9 @@ import (
 	"strings"
 )
 
+// mappedPrefixBits is the IPv6 prefix length of IPv4-mapped addresses.
+const mappedPrefixBits = 96
+
 // Protection is an immutable collection of addresses exempt from new bans.
 type Protection struct {
 	// prefixes contains canonical IPv4 and IPv6 networks.
@@ -50,12 +53,12 @@ func parseProtectedPrefix(value string) (netip.Prefix, error) {
 
 	if prefix.Addr().Is4In6() {
 		// A shorter prefix extends outside the IPv4-mapped IPv6 address range.
-		if prefix.Bits() < 96 {
+		if prefix.Bits() < mappedPrefixBits {
 			return netip.Prefix{}, fmt.Errorf("ambiguous mapped IPv4 CIDR %q", value)
 		}
 
 		// Remove the 96-bit mapped IPv6 prefix to obtain the equivalent IPv4 CIDR.
-		prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-96)
+		prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-mappedPrefixBits)
 	}
 
 	return prefix.Masked(), nil

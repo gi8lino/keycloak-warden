@@ -12,6 +12,9 @@ import (
 	"github.com/gi8lino/keycloak-warden/internal/destinations"
 )
 
+// zoneIDLength counts hexadecimal characters in a zone ID.
+const zoneIDLength = 32
+
 // Config configures one Cloudflare zone destination.
 type Config struct {
 	// MaxAttempts limits delivery attempts per revision; omission inherits the default.
@@ -90,7 +93,7 @@ func buildCloudflare(
 
 // validZoneID checks Cloudflare's canonical 16-byte hexadecimal zone identifier.
 func validZoneID(value string) bool {
-	if len(value) != 32 {
+	if len(value) != zoneIDLength {
 		return false
 	}
 

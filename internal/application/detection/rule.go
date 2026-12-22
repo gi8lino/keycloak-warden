@@ -14,6 +14,15 @@ import (
 )
 
 const (
+	// maxRuleNameBytes limits the stored rule name.
+	maxRuleNameBytes = 64
+	// maxSelectors limits each selector list.
+	maxSelectors = 64
+	// maxRules limits rules evaluated per event.
+	maxRules = 64
+)
+
+const (
 	// GroupIP aggregates events by canonical address across realms.
 	GroupIP = "ip"
 	// GroupUser aggregates events by realm-scoped user ID.
@@ -260,7 +269,7 @@ func (r Rule) validateBan() error {
 
 // validRuleName checks the length and characters of a rule name.
 func validRuleName(name string) bool {
-	if name == "" || len(name) > 64 {
+	if name == "" || len(name) > maxRuleNameBytes {
 		return false
 	}
 
@@ -271,7 +280,7 @@ func validRuleName(name string) bool {
 
 // validSelectors checks bounded, nonduplicated native identifiers.
 func validSelectors(values []string) bool {
-	if len(values) > 64 {
+	if len(values) > maxSelectors {
 		return false
 	}
 
@@ -316,7 +325,7 @@ func (r Aggregation) group(event events.Envelope) (key, realm string) {
 
 // ValidateRules checks the complete detection policy.
 func ValidateRules(rules []Rule) error {
-	if len(rules) == 0 || len(rules) > 64 {
+	if len(rules) == 0 || len(rules) > maxRules {
 		return errors.New("configure between one and 64 rules")
 	}
 

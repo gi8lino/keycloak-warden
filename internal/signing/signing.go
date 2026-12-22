@@ -32,8 +32,8 @@ func Valid(secret, timestamp, signature string, body []byte, now time.Time) bool
 		return false
 	}
 
-	return strings.HasPrefix(signature, signaturePrefix) && // Require the supported signature version.
-		hmac.Equal([]byte(signature), []byte(Signature(secret, timestamp, body))) // Compare the supplied signature with the computed HMAC in constant time.
+	return strings.HasPrefix(signature, signaturePrefix) &&
+		hmac.Equal([]byte(signature), []byte(Signature(secret, timestamp, body)))
 }
 
 // fresh accepts canonical decimal Unix seconds within five minutes of receipt.
@@ -47,6 +47,6 @@ func fresh(timestamp string, now time.Time) bool {
 
 	skewSeconds := int64(maxClockSkew / time.Second)
 
-	return seconds >= now.Unix()-skewSeconds && // Reject stale timestamps outside the permitted skew.
-		seconds <= now.Unix()+skewSeconds // Reject future timestamps outside the permitted skew.
+	return seconds >= now.Unix()-skewSeconds &&
+		seconds <= now.Unix()+skewSeconds
 }

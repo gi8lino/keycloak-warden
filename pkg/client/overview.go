@@ -12,6 +12,9 @@ import (
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
+// maxDestinationBytes bounds the destination filter.
+const maxDestinationBytes = 128
+
 // RevisionFilter selects an optional exact IP address and desired state.
 type RevisionFilter struct {
 	// Page selects a one-based page; zero defaults to page one.
@@ -96,7 +99,7 @@ func (c *Client) ListDeliveries(ctx context.Context, filter DeliveryFilter) (mod
 	}
 
 	// Destination names are limited to 128 bytes by the configuration.
-	if len(filter.Destination) > 128 {
+	if len(filter.Destination) > maxDestinationBytes {
 		return model.DeliveryOverviewPage{}, errors.New("destination exceeds maximum length")
 	}
 

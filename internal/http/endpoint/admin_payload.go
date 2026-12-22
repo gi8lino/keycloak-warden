@@ -11,6 +11,9 @@ import (
 	httpresponse "github.com/gi8lino/keycloak-warden/internal/http/response"
 )
 
+// adminReadTimeout bounds the time spent reading an admin request.
+const adminReadTimeout = 5 * time.Second
+
 // maxAdminBodyBytes limits administrative JSON requests to 16 KiB.
 const maxAdminBodyBytes = 16 << 10
 
@@ -24,7 +27,7 @@ func decodeAdminPayload(w http.ResponseWriter, r *http.Request, target any, inva
 
 	controller := http.NewResponseController(w)
 
-	if err := controller.SetReadDeadline(time.Now().Add(5 * time.Second)); err == nil {
+	if err := controller.SetReadDeadline(time.Now().Add(adminReadTimeout)); err == nil {
 		defer func() { _ = controller.SetReadDeadline(time.Time{}) }()
 	}
 

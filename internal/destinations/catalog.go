@@ -10,6 +10,9 @@ import (
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
+// maxNameBytes bounds destination names.
+const maxNameBytes = 128
+
 // Catalog indexes validated named definitions across all provider types.
 // Populate it during startup, then treat it and its definitions as read-only.
 type Catalog struct {
@@ -132,7 +135,7 @@ func validateName(name string) error {
 		return errors.New("name must not be empty")
 	}
 
-	if len(name) > 128 {
+	if len(name) > maxNameBytes {
 		return errors.New("name must not exceed 128 bytes")
 	}
 

@@ -6,6 +6,9 @@ import (
 	"unicode"
 )
 
+// maxErrorRunes limits stored notification errors without splitting UTF-8.
+const maxErrorRunes = 512
+
 const (
 	// Pending indicates that the occurrence still requires delivery.
 	Pending = "pending"
@@ -85,8 +88,8 @@ func safeError(err error) string {
 	}
 
 	runes := []rune(message)
-	if len(runes) > 512 {
-		runes = runes[:512]
+	if len(runes) > maxErrorRunes {
+		runes = runes[:maxErrorRunes]
 	}
 
 	return string(runes)

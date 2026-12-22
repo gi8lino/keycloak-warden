@@ -133,9 +133,9 @@ func (s *Service) Deliveries(
 		return model.DeliveryOverviewPage{}, fmt.Errorf("%w: unsupported delivery status", ErrInvalid)
 	}
 
-	if len(destination) > MaxDestinationLength || // Reject oversized destination filters.
-		strings.TrimSpace(destination) != destination || // Require exact names without surrounding whitespace.
-		strings.ContainsAny(destination, "\x00\r\n\t") { // Reject NUL, CR, LF and tab characters.
+	if len(destination) > MaxDestinationLength ||
+		strings.TrimSpace(destination) != destination ||
+		strings.ContainsAny(destination, "\x00\r\n\t") {
 		return model.DeliveryOverviewPage{}, fmt.Errorf("%w: invalid destination", ErrInvalid)
 	}
 
