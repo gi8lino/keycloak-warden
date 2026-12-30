@@ -1,0 +1,76 @@
+package model
+
+// BanFilter selects current decisions across the retained ban directory.
+type BanFilter struct {
+	// Page starts at one. Zero requests the first page.
+	Page int
+	// State selects active, expired, released or all decisions.
+	State string
+	// Search matches an address, reason or linked Keycloak context.
+	Search string
+	// Source selects a manual or automatic source.
+	Source string
+	// Destination limits the current delivery targets.
+	Destination string
+	// Enforcement selects the worst current delivery state.
+	Enforcement string
+}
+
+// BanSummary combines current enforcement with the latest linked Keycloak incident.
+type BanSummary struct {
+	// Decision identifies the current version of the IP ban.
+	Decision Decision `json:"decision"`
+	// State distinguishes manual release from expiry.
+	State string `json:"state"`
+	// Enforcement is the most urgent current delivery state across destinations.
+	Enforcement string `json:"enforcement"`
+	// Reason is the latest retained nonempty source explanation.
+	Reason string `json:"reason,omitempty"`
+	// Incident is absent when no retained incident references this decision.
+	Incident *Incident `json:"incident,omitempty"`
+	// Sources contains the unexpired ban sources.
+	Sources []Source `json:"sources"`
+	// Deliveries contains the current destination acknowledgements.
+	Deliveries []Acknowledgement `json:"deliveries"`
+}
+
+// BanPage is ordered by last decision change and stable ID.
+type BanPage struct {
+	// Items contains at most one row per retained decision.
+	Items []BanSummary `json:"items"`
+	// Page is the current one-based page.
+	Page int `json:"page"`
+	// NextPage is zero at the end.
+	NextPage int `json:"nextPage,omitempty"`
+}
+
+// ActivityEvent relates a retained event to its decision when known.
+type ActivityEvent struct {
+	TimelineEvent
+	// DecisionID is absent for observations without enforcement.
+	DecisionID string `json:"decisionId,omitempty"`
+	// IP is the address recorded for this event.
+	IP string `json:"ipAddress,omitempty"`
+	// Reference identifies a linked incident or notification delivery.
+	Reference string `json:"reference,omitempty"`
+}
+
+// ActivityPage contains newest-first events across one or all decisions.
+type ActivityPage struct {
+	// Items contains the selected audit events.
+	Items []ActivityEvent `json:"items"`
+	// Page is the current one-based page.
+	Page int `json:"page"`
+	// NextPage is zero at the end.
+	NextPage int `json:"nextPage,omitempty"`
+}
+
+// SystemStatus combines worker state, maintenance schedules and delivery health.
+type SystemStatus struct {
+	// Workers reports current processing state.
+	Workers Workers `json:"workers"`
+	// Maintenance reports scheduled and manual tasks.
+	Maintenance Maintenance `json:"maintenance"`
+	// Destinations reports enforcement progress by target.
+	Destinations []DestinationHealth `json:"destinations"`
+}

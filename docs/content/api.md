@@ -245,3 +245,21 @@ Decision, incident and notification delivery IDs are canonical lowercase RFC 956
 ## Manual action routing
 
 `POST /bans` accepts optional `destinations` and `notify` arrays alongside `ipAddress`, `duration` and `reason`. Missing or null arrays inherit `manual` defaults. `POST /bans/{id}/release` accepts a JSON object with the same arrays; `{}` releases all active persisted destinations and uses default notifications. Explicit `destinations: []` is invalid; `notify: []` suppresses notifications. Unknown names, duplicate names and role mismatches are rejected. A scoped release does not clear sources or reset counting for unrelated destinations. `GET /destinations` exposes only `{items, defaults, observeOnly}`. Each item has `name`, `provider`, and `role`; credentials and templates are never returned.
+
+## Ban management
+
+These authenticated GET routes are additive. Existing clients can continue using the active IP cursor, revision history and delivery endpoints.
+
+| Route | Result |
+| --- | --- |
+| `/management/bans` | One row per retained decision, newest change first |
+| `/management/bans/{id}` | Decision, active sources, acknowledgements, enforcement status and latest linked incident |
+| `/activity` | Retained detection, source, decision, enforcement and notification events |
+| `/bans/{id}/activity` | The same events scoped to one decision |
+| `/system` | Worker state, maintenance and destination health |
+
+Lists accept a positive `page` (default 1) and return `items`, `page` and an optional `nextPage`. Each page contains up to 20 rows. These are live results. Changes can move rows between requests.
+
+Ban filters combine with AND. Use `state=active` (default), `expired`, `released` or `all`. Use `q` for a literal substring of an IP, source explanation or linked rule, realm, client or user ID. Use `source=automatic` or `manual` for retained source history and `destination` for a current target. The `enforcement` filter takes the highest priority state across current targets in order of exhausted, retrying, pending, delivered, unknown. Delivery confirms destination acceptance only.
+
+The latest retained incident describes a rule hit, not ownership of the IP. Earlier incidents can match a search even if the latest incident describes a different identity. Expiry includes elapsed deadlines awaiting reconciliation. Released includes other resolved decisions. Activity contains bounded descriptions and identifiers, never raw notification payloads.
