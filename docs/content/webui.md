@@ -1,6 +1,6 @@
 # Web UI
 
-[Warden Web UI](https://github.com/gi8lino/keycloak-warden-webui) is an optional, authenticated administration interface for Keycloak Warden. Warden can run independently without the Web UI.
+[Warden Web UI](https://github.com/gi8lino/keycloak-warden-webui) lets administrators manage bans and investigate incidents in a browser. Warden runs independently of the Web UI.
 
 ![Warden Web UI dashboard](https://gi8lino.github.io/keycloak-warden-webui/assets/screenshots/light/dashboard.png)
 
@@ -15,7 +15,7 @@
 
 ## Architecture
 
-The Web UI communicates with Warden through its authenticated administrative API. It does not access Warden's SQLite database or modify its detection rules and destination configuration.
+The Web UI calls Warden’s authenticated administrative API. It has no direct access to Warden’s SQLite database. To change detection rules or destinations, edit Warden’s configuration.
 
 ```mermaid
 flowchart LR
