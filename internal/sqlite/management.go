@@ -1,0 +1,95 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"github.com/gi8lino/keycloak-warden/internal/application/overview"
+	"github.com/gi8lino/keycloak-warden/pkg/model"
+	"time"
+)
+
+// ManagedBans filters before pagination and hydrates only the selected page.
+func (s *Store) ManagedBans(ctx context.Context, f model.BanFilter, id string, b overview.Query, now time.Time) (model.BanPage, error) {
+	out := model.BanPage{Page: b.Page, Items: []model.BanSummary{}}
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return out, err
+	}
+	defer tx.Rollback() // nolint:errcheck
+	rows, err := tx.QueryContext(ctx, `
+WITH directory AS (
+ SELECT d.id,d.ip,d.revision,d.state,d.expires,r.changed_at,
+ CASE WHEN d.state='banned' AND d.expires>?1 THEN 'active'
+      WHEN d.state='banned' OR r.cause='expiry' THEN 'expired' ELSE 'released' END AS lifecycle,
+ (SELECT CASE max(CASE h.status WHEN 'exhausted' THEN 4 WHEN 'retrying' THEN 3
+ WHEN 'pending' THEN 2 WHEN 'delivered' THEN 1 ELSE 0 END)
+ WHEN 4 THEN 'exhausted' WHEN 3 THEN 'retrying' WHEN 2 THEN 'pending'
+ WHEN 1 THEN 'delivered' ELSE 'unknown' END
+ FROM deliveries t LEFT JOIN delivery_history h USING(ip,destination,revision) WHERE t.ip=d.ip) AS enforcement,
+ coalesce((SELECT substr(reason,1,512) FROM source_changes WHERE ip=d.ip AND reason<>'' ORDER BY id DESC LIMIT 1),'') AS reason
+ FROM decisions d LEFT JOIN decision_revisions r ON r.ip=d.ip AND r.revision=d.revision
+ WHERE (?2='' OR d.id=?2)
+ AND (?3='' OR EXISTS(SELECT 1 FROM source_changes WHERE ip=d.ip AND kind=?3))
+ AND (?4='' OR EXISTS(SELECT 1 FROM deliveries WHERE ip=d.ip AND destination=?4))
+ AND (?5='' OR instr(lower(d.ip),lower(?5)) OR EXISTS(
+ SELECT 1 FROM source_changes WHERE ip=d.ip AND instr(lower(reason),lower(?5)))
+ OR EXISTS(SELECT 1 FROM incidents WHERE decision_id=d.id AND
+ (instr(lower(rule),lower(?5)) OR instr(lower(realm_id),lower(?5)) OR instr(lower(client_id),lower(?5)) OR instr(lower(user_id),lower(?5)))))
+)
+SELECT id,ip,revision,state,expires,lifecycle,enforcement,reason FROM directory
+WHERE (?6='all' OR lifecycle=?6) AND (?7='' OR enforcement=?7)
+ORDER BY changed_at DESC,id DESC LIMIT ?8 OFFSET ?9`, now.UnixMilli(), id, f.Source, f.Destination, f.Search, f.State, f.Enforcement, b.Limit+1, b.Offset)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close() // nolint:errcheck
+	for rows.Next() {
+		if len(out.Items) == b.Limit {
+			out.NextPage = b.Page + 1
+			break
+		}
+		var item model.BanSummary
+		var expires int64
+		d := &item.Decision
+		if err := rows.Scan(&d.ID, &d.IP, &d.Revision, &d.State, &expires, &item.State, &item.Enforcement, &item.Reason); err != nil {
+			return out, err
+		}
+		d.ExpiresAt = time.UnixMilli(expires).UTC()
+		out.Items = append(out.Items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	if err := rows.Close(); err != nil {
+		return out, err
+	}
+	for i := range out.Items {
+		if err := loadBanContext(ctx, tx, &out.Items[i], now); err != nil {
+			return out, err
+		}
+	}
+	return out, tx.Commit()
+}
+
+// loadBanContext links only explicit decision references, including on shared addresses.
+func loadBanContext(ctx context.Context, tx *sql.Tx, item *model.BanSummary, now time.Time) error {
+	var err error
+	item.Sources, err = readBanSources(ctx, tx, item.Decision.IP, now)
+	if err != nil {
+		return err
+	}
+	item.Deliveries, err = readDeliveries(ctx, tx, item.Decision.IP)
+	if err != nil {
+		return err
+	}
+	incident, err := scanIncident(tx.QueryRowContext(ctx, incidentSelect+" WHERE decision_id=? ORDER BY id DESC LIMIT 1", item.Decision.ID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	item.Incident = &incident
+	return nil
+}

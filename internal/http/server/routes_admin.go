@@ -92,6 +92,15 @@ func registerNotificationRoutes(mux *http.ServeMux, config Config, guard httpkit
 // registerOperationalRoutes registers incident, maintenance and worker diagnostics.
 func registerOperationalRoutes(mux *http.ServeMux, config Config, guard httpkitmiddleware.Middleware) {
 	if config.Operations != nil {
+		for _, path := range []string{"GET /management/bans", "GET /management/bans/{id}"} {
+			mux.Handle(path, httpkitmiddleware.Chain(endpoint.ManagedBans(config.Operations, config.Logger), guard))
+		}
+		for _, path := range []string{"GET /activity", "GET /bans/{id}/activity"} {
+			mux.Handle(path, httpkitmiddleware.Chain(endpoint.Activity(config.Operations, config.Logger), guard))
+		}
+		if config.Workers != nil && config.Maintenance != nil {
+			mux.Handle("GET /system", httpkitmiddleware.Chain(endpoint.System(config.Operations, config.Workers, config.Maintenance, config.Logger), guard))
+		}
 		mux.Handle("GET /deliveries/health", httpkitmiddleware.Chain(
 			endpoint.DeliveryHealth(config.Operations, config.Logger),
 			guard,

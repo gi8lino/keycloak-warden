@@ -10,6 +10,7 @@ import (
 
 // OperationsStore provides read-only operational projections.
 type OperationsStore interface {
+	ManagementStore
 	// DestinationHealth returns counts across all persisted current revisions.
 	DestinationHealth(context.Context) ([]model.DestinationHealth, error)
 	// Timeline reads recorded activity for one decision.

@@ -62,6 +62,8 @@ func RetryDelivery(service RetryOperations, logger *slog.Logger) http.HandlerFun
 
 // OperationalQueries exposes read-only operational projections.
 type OperationalQueries interface {
+	ManagedBans(context.Context, model.BanFilter, string) (model.BanPage, error)
+	Activity(context.Context, string, int) (model.ActivityPage, error)
 	Health(context.Context) ([]model.DestinationHealth, error)
 	Timeline(context.Context, string, int) (model.TimelinePage, error)
 	Incidents(context.Context, overview.IncidentQuery) (model.IncidentPage, error)

@@ -232,7 +232,44 @@ func (s *Store) Incidents(ctx context.Context, query overview.IncidentQuery) (mo
 	rows, err := s.db.QueryContext(
 		ctx,
 		`
-SELECT
+`+incidentSelect+`WHERE (? = '' OR id < ?)
+    AND (? = '' OR rule = ?)
+    AND (? = '' OR event_kind = ?)
+ORDER BY id DESC
+LIMIT ?
+`,
+		query.BeforeID,
+		query.BeforeID,
+		query.Rule,
+		query.Rule,
+		query.Kind,
+		query.Kind,
+		overview.PageSize+1,
+	)
+	if err != nil {
+		return result, err
+	}
+
+	defer rows.Close() // nolint:errcheck
+
+	for rows.Next() {
+		if len(result.Items) == overview.PageSize {
+			result.NextBeforeID = result.Items[len(result.Items)-1].ID
+			break
+		}
+
+		item, err := scanIncident(rows)
+		if err != nil {
+			return result, err
+		}
+		result.Items = append(result.Items, item)
+	}
+
+	return result, rows.Err()
+}
+
+// incidentSelect keeps the directory and incident browser on the same field list.
+const incidentSelect = `SELECT
     id,
     rule,
     source,
@@ -264,83 +301,58 @@ SELECT
     decision_id,
     decision_revision
 FROM incidents
-WHERE (? = '' OR id < ?)
-    AND (? = '' OR rule = ?)
-    AND (? = '' OR event_kind = ?)
-ORDER BY id DESC
-LIMIT ?
-`,
-		query.BeforeID,
-		query.BeforeID,
-		query.Rule,
-		query.Rule,
-		query.Kind,
-		query.Kind,
-		overview.PageSize+1,
-	)
-	if err != nil {
-		return result, err
+`
+
+// scanIncident decodes the stored incident and its optional deadlines.
+func scanIncident(rows interface{ Scan(...any) error }) (model.Incident, error) {
+	var item model.Incident
+	var eventAt, at int64
+	var until, effectiveUntil sql.NullInt64
+	var banDestinations string
+
+	if err := rows.Scan(
+		&item.ID,
+		&item.Rule,
+		&item.Source,
+		&item.EventID,
+		&item.EventKind,
+		&item.EventType,
+		&item.RealmID,
+		&item.ActorRealmID,
+		&item.UserID,
+		&item.ClientID,
+		&item.IP,
+		&item.Error,
+		&item.OperationType,
+		&item.ResourceType,
+		&item.ResourcePath,
+		&eventAt,
+		&at,
+		&item.Count,
+		&item.Threshold,
+		&until,
+		&banDestinations,
+		&item.ObserveOnly,
+		&item.GroupBy,
+		&item.GroupKey,
+		&item.IdentityRealm,
+		&item.Distinct,
+		&item.Window,
+		&effectiveUntil,
+		&item.DecisionID,
+		&item.DecisionRevision,
+	); err != nil {
+		return item, err
 	}
 
-	defer rows.Close() // nolint:errcheck
+	item.EventAt = time.UnixMilli(eventAt).UTC()
+	item.At = time.UnixMilli(at).UTC()
 
-	for rows.Next() {
-		if len(result.Items) == overview.PageSize {
-			result.NextBeforeID = result.Items[len(result.Items)-1].ID
-			break
-		}
-
-		var item model.Incident
-		var eventAt, at int64
-		var until, effectiveUntil sql.NullInt64
-		var banDestinations string
-
-		if err := rows.Scan(
-			&item.ID,
-			&item.Rule,
-			&item.Source,
-			&item.EventID,
-			&item.EventKind,
-			&item.EventType,
-			&item.RealmID,
-			&item.ActorRealmID,
-			&item.UserID,
-			&item.ClientID,
-			&item.IP,
-			&item.Error,
-			&item.OperationType,
-			&item.ResourceType,
-			&item.ResourcePath,
-			&eventAt,
-			&at,
-			&item.Count,
-			&item.Threshold,
-			&until,
-			&banDestinations,
-			&item.ObserveOnly,
-			&item.GroupBy,
-			&item.GroupKey,
-			&item.IdentityRealm,
-			&item.Distinct,
-			&item.Window,
-			&effectiveUntil,
-			&item.DecisionID,
-			&item.DecisionRevision,
-		); err != nil {
-			return result, err
-		}
-
-		item.EventAt = time.UnixMilli(eventAt).UTC()
-		item.At = time.UnixMilli(at).UTC()
-
-		if err := json.Unmarshal([]byte(banDestinations), &item.BanDestinations); err != nil {
-			return result, err
-		}
-
-		item.BanUntil = optionalTime(until)
-		item.EffectiveBanUntil = optionalTime(effectiveUntil)
-		result.Items = append(result.Items, item)
+	if err := json.Unmarshal([]byte(banDestinations), &item.BanDestinations); err != nil {
+		return item, err
 	}
 
-	return result, rows.Err()
+	item.BanUntil = optionalTime(until)
+	item.EffectiveBanUntil = optionalTime(effectiveUntil)
+	return item, nil
 }

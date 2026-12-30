@@ -12,6 +12,7 @@ import (
 
 // queryStore records requested bounds and filters independently of the database.
 type queryStore struct {
+	ManagementStore
 	// bounds captures the requested page limits.
 	bounds Query
 	// ip captures the canonical address filter.
