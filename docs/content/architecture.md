@@ -117,3 +117,21 @@ Both delivery workflows use the shared destination catalog and `delivery` retry 
 ## Provider boundaries
 
 Strict YAML decoding loads named `cloudflare` and `webhook` definitions into their provider-specific Go configuration types. The config package converts these typed groups into one validated `internal/destinations` catalog. The catalog validates unique names, role references and attempt limits without resolving credentials; its metadata also supplies administrative destination discovery. Providers own their configuration validation, credential resolution, payload construction and identity calculation. Bootstrap constructs each definition through the small `destinations.Definition` interface, checks exclusive external resource ownership and binds the existing enforcement or notification provider interface. Observe-only mode skips enforcement construction but still validates its configuration. Persisted destination names and identity fingerprints remain unchanged. Adding a provider requires its implementation and an explicit typed group binding, not a new worker, database schema or API contract.
+
+## Managing Keycloak bans
+
+An operator investigates an IP address. A decision ID follows that address across revisions until cleanup removes the resolved decision. A later decision for the same IP can belong to a different person. Use the ID for links and audit correlation.
+
+| Operator question | Authoritative records |
+| --- | --- |
+| Why was this IP banned? | Active manual and automatic sources, retained source changes and linked incidents |
+| Is the IP still banned? | The current decision state and expiry time |
+| Did a firewall accept the change? | The latest delivery revision for that destination and its acknowledgement |
+| What did Keycloak report? | The triggering incident, including the rule, grouping key, count, threshold and window |
+| Who received a notification? | Notification deliveries, attempts and explicit retries |
+
+Snitch supplies the realm, client, user ID and IP for user events. Administrative events also distinguish the actor's realm from the target realm. Warden retains this context on incidents. A shared IP can represent multiple identities. An IP ban does not disable any Keycloak account.
+
+The active listing uses an IP cursor. Historical revisions and delivery status use numbered pages. The original decision timeline includes source changes, revisions, enforcement attempts and retries. Incident and notification reads have separate cursors. Filtering one browser page cannot answer questions across these lists.
+
+The management views read the retained records in SQLite. They leave rule evaluation, expiry, delivery retries, notification routing and retention with their existing owners. Missing context after cleanup must stay unknown. Matching on IP alone could attach unrelated Keycloak events to a decision.
