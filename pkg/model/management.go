@@ -1,10 +1,12 @@
 package model
 
+import "time"
+
 // BanFilter selects current decisions across the retained ban directory.
 type BanFilter struct {
 	// Page starts at one. Zero requests the first page.
 	Page int
-	// State selects active, expired, released or all decisions.
+	// State selects active, expired, released, all decisions, recorded events or the combined overview.
 	State string
 	// Search matches an address, reason or linked Keycloak context.
 	Search string
@@ -18,6 +20,12 @@ type BanFilter struct {
 
 // BanSummary combines current enforcement with the latest linked Keycloak incident.
 type BanSummary struct {
+	// RecordedID identifies an event without a retained decision.
+	RecordedID string `json:"recordedId,omitempty"`
+	// Subject is the address or aggregation key shown for a standalone event.
+	Subject string `json:"subject,omitempty"`
+	// At is the latest linked observation or decision change.
+	At time.Time `json:"at"`
 	// Decision identifies the current version of the IP ban.
 	Decision Decision `json:"decision"`
 	// State distinguishes manual release from expiry.
@@ -44,7 +52,17 @@ type BanDetails struct {
 	Incident *Incident `json:"incident,omitempty"`
 }
 
-// BanPage is ordered by last decision change and stable ID.
+// Review combines a ban or standalone observation with its retained timeline.
+type Review struct {
+	// Ban is absent for standalone events.
+	Ban *BanDetails `json:"ban,omitempty"`
+	// Recorded holds the standalone event when no ban exists.
+	Recorded *Incident `json:"recorded,omitempty"`
+	// Timeline includes related notifications and delivery attempts.
+	Timeline ActivityPage `json:"timeline"`
+}
+
+// BanPage is ordered by most recent change and stable ID.
 type BanPage struct {
 	// Items contains at most one row per retained decision.
 	Items []BanSummary `json:"items"`

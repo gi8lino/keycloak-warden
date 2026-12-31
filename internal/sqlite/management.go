@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/application/query"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
@@ -42,13 +43,21 @@ WITH directory AS (
  OR EXISTS(SELECT 1 FROM incidents WHERE decision_id=d.id AND
  (instr(lower(rule),lower(?4)) OR instr(lower(realm_id),lower(?4)) OR instr(lower(client_id),lower(?4)) OR instr(lower(user_id),lower(?4)))))
 )
-SELECT d.id,d.ip,d.revision,d.state,d.expires,lifecycle,enforcement,reason,
- coalesce(i.rule,''),coalesce(i.realm_id,'')
+SELECT d.id AS record_id,d.ip,d.revision,d.state,d.expires,lifecycle,enforcement,reason,
+ coalesce(i.rule,''),coalesce(i.realm_id,''),max(coalesce(d.changed_at,0),coalesce(i.observed_at,0)) AS changed
 FROM directory d LEFT JOIN incidents i ON i.id=(
  SELECT id FROM incidents WHERE decision_id=d.id ORDER BY id DESC LIMIT 1
 )
-WHERE (?5='all' OR lifecycle=?5) AND (?6='' OR enforcement=?6)
-ORDER BY d.changed_at DESC,d.id DESC LIMIT ?7 OFFSET ?8`, now.UnixMilli(), f.Source, f.Destination, f.Search, f.State, f.Enforcement, b.Limit+1, b.Offset)
+WHERE (?5 IN ('all','overview') OR lifecycle=?5) AND (?6='' OR enforcement=?6)
+UNION ALL
+SELECT id,coalesce(nullif(ip,''),group_key),0,'',0,'recorded','','',rule,realm_id,observed_at
+FROM incidents i
+WHERE ?5 IN ('overview','recorded') AND ?2='' AND ?3='' AND ?6=''
+ AND NOT EXISTS(SELECT 1 FROM decisions WHERE id=i.decision_id)
+ AND (?4='' OR instr(lower(ip),lower(?4)) OR instr(lower(group_key),lower(?4))
+ OR instr(lower(rule),lower(?4)) OR instr(lower(realm_id),lower(?4))
+ OR instr(lower(client_id),lower(?4)) OR instr(lower(user_id),lower(?4)))
+ORDER BY changed DESC,record_id DESC LIMIT ?7 OFFSET ?8`, now.UnixMilli(), f.Source, f.Destination, f.Search, f.State, f.Enforcement, b.Limit+1, b.Offset)
 	if err != nil {
 		return out, err
 	}
@@ -87,6 +96,15 @@ func (s *Store) BanDetails(ctx context.Context, id string, now time.Time) (model
 	}
 	defer tx.Rollback() // nolint:errcheck
 
+	details, err := readDetails(ctx, tx, id, now)
+	if err != nil {
+		return model.BanDetails{}, err
+	}
+	return details, tx.Commit()
+}
+
+// readDetails loads the decision and Keycloak context in the caller's snapshot.
+func readDetails(ctx context.Context, tx *sql.Tx, id string, now time.Time) (model.BanDetails, error) {
 	record, err := readBan(ctx, tx, id, now)
 	if err != nil {
 		return model.BanDetails{}, err
@@ -111,24 +129,64 @@ func (s *Store) BanDetails(ctx context.Context, id string, now time.Time) (model
 		details.Incident = &incident
 	}
 
-	return details, tx.Commit()
+	return details, nil
 }
 
 // scanBanSummary reads one ban summary and converts stored timestamps to UTC.
 func scanBanSummary(rows *sql.Rows) (model.BanSummary, error) {
 	var item model.BanSummary
 	d := &item.Decision
-	var expires int64
+	var expires, changed int64
 
 	err := rows.Scan(
 		&d.ID, &d.IP, &d.Revision, &d.State, &expires,
-		&item.State, &item.Enforcement, &item.Reason, &item.Rule, &item.RealmID,
+		&item.State, &item.Enforcement, &item.Reason, &item.Rule, &item.RealmID, &changed,
 	)
 	if err != nil {
 		return model.BanSummary{}, err
 	}
 
+	item.At = time.UnixMilli(changed).UTC()
+	if item.State == "recorded" {
+		item.RecordedID, item.Subject = d.ID, d.IP
+		item.Decision = model.Decision{}
+		return item, nil
+	}
+
 	item.Decision.ExpiresAt = time.UnixMilli(expires).UTC()
 
 	return item, nil
+}
+
+// Review reads the selected record and its events in one SQLite snapshot.
+func (s *Store) Review(ctx context.Context, id string, b query.Query, now time.Time) (model.Review, error) {
+	var out model.Review
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return out, err
+	}
+	defer tx.Rollback() // nolint:errcheck
+
+	details, err := readDetails(ctx, tx, id, now)
+	switch {
+	case errors.Is(err, bans.ErrNotFound):
+		incident, err := scanIncident(tx.QueryRowContext(ctx, incidentSelect+" WHERE id=? AND NOT EXISTS (SELECT 1 FROM decisions WHERE id=incidents.decision_id)", id))
+		if errors.Is(err, sql.ErrNoRows) {
+			return out, bans.ErrNotFound
+		}
+		if err != nil {
+			return out, err
+		}
+		out.Recorded = &incident
+	case err != nil:
+		return out, err
+	default:
+		out.Ban = &details
+	}
+
+	out.Timeline, err = readActivity(ctx, tx, id, b, out.Recorded != nil)
+	if err != nil {
+		return out, err
+	}
+	return out, tx.Commit()
 }

@@ -81,3 +81,13 @@ func (c *Client) Configuration(ctx context.Context) (model.Configuration, error)
 	err := c.do(ctx, http.MethodGet, "/configuration", nil, &out)
 	return out, err
 }
+
+// Review retrieves a ban or recorded incident and its timeline.
+func (c *Client) Review(ctx context.Context, id string, page int) (model.Review, error) {
+	var out model.Review
+	if !model.ValidID(id) || page < 1 {
+		return out, errors.New("invalid review ID or page")
+	}
+	err := c.do(ctx, http.MethodGet, "/reviews/"+id+"?page="+strconv.Itoa(page), nil, &out)
+	return out, err
+}

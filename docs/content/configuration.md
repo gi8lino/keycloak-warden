@@ -61,11 +61,11 @@ The default payload is a notification envelope with `id`, `kind`, `at` and exact
 
 Set `preset` on a notification webhook to use an embedded JSON body without mounting template files. Enforcement destinations cannot select notification presets.
 
-| Preset | Required settings | Defaults |
-| --- | --- | --- |
-| `builtin:slack-webhook` | `url` | Slack incoming webhook message |
-| `builtin:slack-bot` | `headers.Authorization` (including `Bearer `) and `template-vars.channel` | Slack Chat API endpoint and a JSON check requiring `/ok` to equal true, with errors from `/error` |
-| `builtin:msteams` | `url` | Adaptive Card for Teams Workflows |
+| Preset                  | Required settings                                                         | Defaults                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `builtin:slack-webhook` | `url`                                                                     | Slack incoming webhook message                                                                    |
+| `builtin:slack-bot`     | `headers.Authorization` (including `Bearer `) and `template-vars.channel` | Slack Chat API endpoint and a JSON check requiring `/ok` to equal true, with errors from `/error` |
+| `builtin:msteams`       | `url`                                                                     | Adaptive Card for Teams Workflows                                                                 |
 
 Explicit `url`, `body-template` and `response` settings replace their respective defaults. Only override the bot URL with a trusted endpoint because it receives your authorization header. Existing webhooks without a preset retain their behavior.
 

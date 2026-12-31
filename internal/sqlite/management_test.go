@@ -99,3 +99,44 @@ func TestManagementIncidentContext(t *testing.T) {
 	assert.Equal(t, "hq", details.Incident.RealmID)
 	assert.Equal(t, page.Items[0].Decision.ID, details.Decision.ID)
 }
+
+func TestUnifiedReview(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := openAtomicityStore(t)
+	svc, err := overview.NewService(store)
+	require.NoError(t, err)
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	job := queueIncident(t, store, now)
+	record, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(time.Hour), "operator", now, []string{"edge"}, nil)
+	require.NoError(t, err)
+
+	page, err := svc.ManagedBans(ctx, model.BanFilter{Page: 1, State: "overview"})
+	require.NoError(t, err)
+	require.Len(t, page.Items, 2)
+	recorded, err := svc.ManagedBans(ctx, model.BanFilter{Page: 1, State: "recorded", Search: "hq"})
+	require.NoError(t, err)
+	require.Len(t, recorded.Items, 1)
+	item := recorded.Items[0]
+	require.Empty(t, item.Decision.ID)
+	require.NotEmpty(t, item.RecordedID)
+
+	review, err := svc.Review(ctx, item.RecordedID, 1)
+	require.NoError(t, err)
+	require.Nil(t, review.Ban)
+	require.NotNil(t, review.Recorded)
+	require.Len(t, review.Timeline.Items, 2)
+	refs := []string{review.Timeline.Items[0].Reference, review.Timeline.Items[1].Reference}
+	assert.ElementsMatch(t, []string{job.ID, item.RecordedID}, refs)
+
+	review, err = svc.Review(ctx, record.Decision.ID, 1)
+	require.NoError(t, err)
+	require.NotNil(t, review.Ban)
+	assert.Nil(t, review.Recorded)
+	require.NotEmpty(t, review.Timeline.Items)
+	for _, event := range review.Timeline.Items {
+		assert.Equal(t, record.Decision.ID, event.DecisionID)
+	}
+	_, err = svc.Review(ctx, "invalid", 1)
+	assert.ErrorIs(t, err, query.ErrInvalid)
+}

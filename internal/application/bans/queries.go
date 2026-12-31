@@ -19,6 +19,7 @@ type BanReader struct {
 
 // BanReaderStore reads the persisted bans data.
 type BanReaderStore interface {
+	Review(context.Context, string, query.Query, time.Time) (model.Review, error)
 	ManagedBans(context.Context, model.BanFilter, query.Query, time.Time) (model.BanPage, error)
 	BanDetails(context.Context, string, time.Time) (model.BanDetails, error)
 	ListRevisions(context.Context, query.Query, string, model.DecisionState) (model.RevisionPage, error)
@@ -36,7 +37,7 @@ func (s *BanReader) ManagedBans(ctx context.Context, f model.BanFilter) (model.B
 	}
 
 	switch f.State {
-	case "active", "expired", "released", "all":
+	case "active", "expired", "released", "all", "overview", "recorded":
 	default:
 		return model.BanPage{}, query.ErrInvalid
 	}
@@ -123,4 +124,18 @@ func (s *BanReader) RevisionsThrough(
 	bounds.ThroughSequence = through
 
 	return s.Store.ListRevisions(ctx, bounds, ip, state)
+}
+
+// Review validates the record and page before loading its snapshot.
+func (s *BanReader) Review(ctx context.Context, id string, page int) (model.Review, error) {
+	if !model.ValidID(id) {
+		return model.Review{}, query.ErrInvalid
+	}
+
+	bounds, err := query.NewQuery(page)
+	if err != nil {
+		return model.Review{}, err
+	}
+
+	return s.Store.Review(ctx, id, bounds, time.Now())
 }

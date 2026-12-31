@@ -105,3 +105,23 @@ func System(service OperationalQueries, workers WorkerStatus, maintenance Mainte
 		})
 	}
 }
+
+// Review serves one record and a page of its related events.
+func Review(service OperationalQueries, logger *slog.Logger) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, page, ok := overviewQuery(w, r)
+		if !ok {
+			return
+		}
+
+		result, err := service.Review(r.Context(), r.PathValue("id"), page)
+		if errors.Is(err, bans.ErrNotFound) {
+			httpresponse.Problem(w, http.StatusNotFound, "Record not found.")
+			return
+		}
+		if writeOverviewError(w, logger, err) {
+			return
+		}
+		httpresponse.Respond(w, http.StatusOK, result)
+	}
+}

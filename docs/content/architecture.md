@@ -122,13 +122,13 @@ Strict YAML decoding loads named `cloudflare` and `webhook` definitions into the
 
 Use the decision ID to link revisions, incidents and deliveries. Once cleanup removes a resolved decision, a later ban on the same IP gets a new ID.
 
-| Question | Where to look |
-| --- | --- |
-| Why was this IP banned? | Active manual and automatic sources, retained source changes and linked incidents |
-| Is the IP still banned? | The current decision state and expiry time |
-| Did a firewall accept the change? | The latest delivery revision for that destination and its acknowledgement |
-| What did Keycloak report? | The triggering incident, including the rule, grouping key, count, threshold and window |
-| Who received a notification? | Notification deliveries, attempts and explicit retries |
+| Question                          | Where to look                                                                          |
+| --------------------------------- | -------------------------------------------------------------------------------------- |
+| Why was this IP banned?           | Active manual and automatic sources, retained source changes and linked incidents      |
+| Is the IP still banned?           | The current decision state and expiry time                                             |
+| Did a firewall accept the change? | The latest delivery revision for that destination and its acknowledgement              |
+| What did Keycloak report?         | The triggering incident, including the rule, grouping key, count, threshold and window |
+| Who received a notification?      | Notification deliveries, attempts and explicit retries                                 |
 
 Snitch supplies the realm, client, user ID and IP for user events. Administrative events also distinguish the actor's realm from the target realm. Warden retains this context on incidents. A shared IP can represent multiple identities. An IP ban does not disable any Keycloak account.
 

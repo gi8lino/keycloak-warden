@@ -6,12 +6,12 @@ Warden verifies signed events from [Keycloak Snitch](https://github.com/gi8lino/
 
 A rule that counts five failed logins from one IP in a minute records an incident on the fifth failure. Further failures can extend a ban without creating another incident.
 
-| Term | Meaning |
-| --- | --- |
-| **Event** | A Keycloak action that Snitch reports, such as a failed login or an administrator creating a user. |
-| **Incident** | A record that a rule reached its threshold. A threshold of one produces an incident for every matching event. |
+| Term             | Meaning                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Event**        | A Keycloak action that Snitch reports, such as a failed login or an administrator creating a user.                 |
+| **Incident**     | A record that a rule reached its threshold. A threshold of one produces an incident for every matching event.      |
 | **Ban decision** | Whether Warden should block an IP at each selected destination. A rule or an administrator can make this decision. |
-| **Delivery** | A ban update or notification for one destination. Warden tracks its status across attempts. |
+| **Delivery**     | A ban update or notification for one destination. Warden tracks its status across attempts.                        |
 
 See [Detection rules](detection-rules.md) for thresholds and actions.
 

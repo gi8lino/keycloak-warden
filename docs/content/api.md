@@ -122,6 +122,8 @@ For example, an active manual ban that has been acknowledged by a webhook might 
 
 ## Decision revision journal and current deliveries
 
+Use `GET /bans?state=overview&page=1` to include events without a retained ban. Use `state=recorded` for those events alone. Each row has a `decision.id` or a `recordedId`. Pass that ID to `GET /reviews/{id}?page=1` for the ban or recorded event and a timeline of related changes, delivery attempts and notifications. Follow `timeline.nextPage` for older events. Warden links events by ID even when several records share an IP.
+
 The effective decision revision journal records only revisions that change the desired decision. Source edits that leave the effective state and expiry unchanged are audited separately in `sourceChanges` on `GET /bans/{id}` without creating a delivery revision. Older source changes from before the journal migration cannot be reconstructed. The journal records source type and values, not a per-human actor identity (Warden uses a shared admin token).
 
 Warden also exposes two authenticated, read-only cross-decision endpoints, using the same bearer token and application route prefix as `/bans`:
@@ -259,13 +261,13 @@ The response excludes raw YAML, provider credentials, webhook URLs, headers and 
 
 These authenticated GET routes are additive. Existing clients can continue using the active IP cursor, revision history and delivery endpoints.
 
-| Route                   | Result                                                                                    |
-| ----------------------- | ----------------------------------------------------------------------------------------- |
-| `/bans`      | One row per retained decision, newest change first                                        |
-| `/bans/{id}` | Decision, active sources, acknowledgements, enforcement status and latest linked incident |
-| `/activity`             | Retained detection, source, decision, enforcement and notification events                 |
-| `/bans/{id}/activity`   | The same events scoped to one decision                                                    |
-| `/system`               | Worker state, maintenance and destination health                                          |
+| Route                 | Result                                                                                    |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| `/bans`               | One row per retained decision, newest change first                                        |
+| `/bans/{id}`          | Decision, active sources, acknowledgements, enforcement status and latest linked incident |
+| `/activity`           | Retained detection, source, decision, enforcement and notification events                 |
+| `/bans/{id}/activity` | The same events scoped to one decision                                                    |
+| `/system`             | Worker state, maintenance and destination health                                          |
 
 Lists accept a positive `page` (default 1) and return `items`, `page` and an optional `nextPage`. Each page contains up to 20 rows. These are live results. Changes can move rows between requests.
 

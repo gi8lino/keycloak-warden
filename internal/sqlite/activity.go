@@ -30,7 +30,9 @@ WITH notices AS (
  SELECT requested_at,'retry','requested',d.id,r.ip,r.revision,destination,'',actor,0,'',r.id,NULL,'',''
  FROM delivery_retries r JOIN decisions d USING(ip)
  UNION ALL
- SELECT observed_at,'incident',rule,decision_id,ip,decision_revision,'',trim(event_type||' '||operation_type||' '||resource_type)||' · '||realm_id,'',0,id,id,ban_until,'',''
+ SELECT observed_at,'incident',rule,decision_id,ip,decision_revision,'',trim(event_type||' '||operation_type||' '||resource_type)||' · '||realm_id
+ ||' · '||count||'/'||threshold||' in '||window
+ ||iif(client_id='','',' · '||client_id)||iif(user_id='','',' · '||user_id),'',0,id,id,ban_until,'',''
  FROM incidents
  UNION ALL
  SELECT occurred_at,'notification','queued',owner,ip,0,destination,kind,'',0,id,sequence,NULL,'',''
@@ -43,7 +45,10 @@ WITH notices AS (
  FROM notification_retries r JOIN notices n ON r.delivery_id=n.id
 )
 SELECT at,kind,action,owner,ip,revision,destination,substr(detail,1,512),actor,attempt,reference,expires,state,source
-FROM events WHERE (?1='' OR owner=?1) AND at IS NOT NULL
+FROM events WHERE at IS NOT NULL AND (
+ (?4=0 AND (?1='' OR owner=?1)) OR
+ (?4=1 AND ((kind='incident' AND reference=?1) OR
+ (kind='notification' AND reference IN (SELECT id FROM notification_deliveries WHERE incident_id=?1)))))
 ORDER BY at DESC,kind,owner,revision DESC,destination,seq DESC,action,attempt DESC,reference
 LIMIT ?2 OFFSET ?3`
 
@@ -69,7 +74,17 @@ func (s *Store) Activity(ctx context.Context, id string, b query.Query) (model.A
 		}
 	}
 
-	rows, err := tx.QueryContext(ctx, activitySQL, id, b.Limit+1, b.Offset)
+	out, err = readActivity(ctx, tx, id, b, false)
+	if err != nil {
+		return out, err
+	}
+	return out, tx.Commit()
+}
+
+// readActivity scopes a page to a decision, a standalone incident or the global feed.
+func readActivity(ctx context.Context, tx *sql.Tx, id string, b query.Query, recorded bool) (model.ActivityPage, error) {
+	out := model.ActivityPage{Page: b.Page, Items: []model.ActivityEvent{}}
+	rows, err := tx.QueryContext(ctx, activitySQL, id, b.Limit+1, b.Offset, recorded)
 	if err != nil {
 		return out, err
 	}
@@ -97,7 +112,7 @@ func (s *Store) Activity(ctx context.Context, id string, b query.Query) (model.A
 		return out, err
 	}
 
-	return out, tx.Commit()
+	return out, nil
 }
 
 // scanActivityEvent reads one activity event and converts stored timestamps to UTC.
