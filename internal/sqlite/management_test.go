@@ -8,6 +8,7 @@ import (
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/application/notifications"
 	"github.com/gi8lino/keycloak-warden/internal/application/overview"
+	"github.com/gi8lino/keycloak-warden/internal/application/query"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -47,9 +48,9 @@ func TestManagementDirectory(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, literal.Items)
 	_, err = svc.ManagedBans(ctx, model.BanFilter{Page: 1, State: "other"}, "")
-	assert.ErrorIs(t, err, overview.ErrInvalid)
+	assert.ErrorIs(t, err, query.ErrInvalid)
 	_, err = svc.Activity(ctx, "bad", 1)
-	assert.ErrorIs(t, err, overview.ErrInvalid)
+	assert.ErrorIs(t, err, query.ErrInvalid)
 }
 
 func TestManagementIncidentContext(t *testing.T) {

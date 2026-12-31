@@ -10,7 +10,6 @@ import (
 	"github.com/gi8lino/keycloak-warden/internal/application/detection"
 	"github.com/gi8lino/keycloak-warden/internal/application/events"
 	"github.com/gi8lino/keycloak-warden/internal/application/ingestion"
-	"github.com/gi8lino/keycloak-warden/internal/application/overview"
 	"github.com/gi8lino/keycloak-warden/internal/retry"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"github.com/stretchr/testify/assert"
@@ -354,7 +353,7 @@ func TestNamedRules(t *testing.T) {
 		assert.Equal(t, ingestion.OutcomeDuplicate, result.Outcome)
 		assert.Empty(t, result.Incidents)
 
-		page, err := store.Incidents(t.Context(), overview.IncidentQuery{})
+		page, err := store.Incidents(t.Context(), detection.IncidentQuery{})
 		require.NoError(t, err)
 		require.Len(t, page.Items, 2)
 	})
@@ -575,7 +574,7 @@ func TestNamedRules(t *testing.T) {
 		require.NotNil(t, result.Incidents[0].BanUntil)
 		assert.Equal(t, now.Add(time.Hour), *result.Incidents[0].BanUntil)
 
-		page, err := store.Incidents(t.Context(), overview.IncidentQuery{})
+		page, err := store.Incidents(t.Context(), detection.IncidentQuery{})
 		require.NoError(t, err)
 		require.Len(t, page.Items, 1)
 		assert.True(t, page.Items[0].ObserveOnly)
@@ -771,7 +770,7 @@ func TestIncidentReferencesExistingDecision(t *testing.T) {
 	assert.Equal(t, existing.Decision.ID, result.Incidents[0].DecisionID)
 	assert.Equal(t, existing.Decision.Revision, result.Incidents[0].DecisionRevision)
 
-	page, err := store.Incidents(ctx, overview.IncidentQuery{})
+	page, err := store.Incidents(ctx, detection.IncidentQuery{})
 	require.NoError(t, err)
 	require.Len(t, page.Items, 1)
 	assert.Equal(t, existing.Decision.ID, page.Items[0].DecisionID)

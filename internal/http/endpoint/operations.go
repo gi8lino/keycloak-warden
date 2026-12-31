@@ -8,8 +8,9 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/gi8lino/keycloak-warden/internal/application/bans"
+	"github.com/gi8lino/keycloak-warden/internal/application/detection"
 	"github.com/gi8lino/keycloak-warden/internal/application/enforcement"
-	"github.com/gi8lino/keycloak-warden/internal/application/overview"
 	httpresponse "github.com/gi8lino/keycloak-warden/internal/http/response"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
@@ -66,7 +67,7 @@ type OperationalQueries interface {
 	Activity(context.Context, string, int) (model.ActivityPage, error)
 	Health(context.Context) ([]model.DestinationHealth, error)
 	Timeline(context.Context, string, int) (model.TimelinePage, error)
-	Incidents(context.Context, overview.IncidentQuery) (model.IncidentPage, error)
+	Incidents(context.Context, detection.IncidentQuery) (model.IncidentPage, error)
 }
 
 // DeliveryHealth returns current counts grouped by destination.
@@ -95,7 +96,7 @@ func DecisionTimeline(service OperationalQueries, logger *slog.Logger) http.Hand
 		}
 
 		result, err := service.Timeline(r.Context(), r.PathValue("id"), page)
-		if errors.Is(err, overview.ErrTimelineNotFound) {
+		if errors.Is(err, bans.ErrNotFound) {
 			httpresponse.Problem(w, http.StatusNotFound, "Decision not found.")
 			return
 		}
@@ -126,30 +127,30 @@ func Incidents(service OperationalQueries, logger *slog.Logger) http.HandlerFunc
 }
 
 // parseIncidentQuery rejects ambiguous transport input before application validation.
-func parseIncidentQuery(raw string) (overview.IncidentQuery, error) {
+func parseIncidentQuery(raw string) (detection.IncidentQuery, error) {
 	values, err := url.ParseQuery(raw)
 	if err != nil {
-		return overview.IncidentQuery{}, err
+		return detection.IncidentQuery{}, err
 	}
 
-	query := overview.IncidentQuery{}
+	query := detection.IncidentQuery{}
 	for key, entries := range values {
 		if len(entries) != 1 {
-			return overview.IncidentQuery{}, errors.New("duplicate incident selector")
+			return detection.IncidentQuery{}, errors.New("duplicate incident selector")
 		}
 
 		switch key {
 		case "before-id":
 			query.BeforeID = entries[0]
 			if !model.ValidID(query.BeforeID) {
-				return overview.IncidentQuery{}, errors.New("invalid incident cursor")
+				return detection.IncidentQuery{}, errors.New("invalid incident cursor")
 			}
 		case "rule":
 			query.Rule = entries[0]
 		case "kind":
 			query.Kind = entries[0]
 		default:
-			return overview.IncidentQuery{}, errors.New("unsupported incident selector")
+			return detection.IncidentQuery{}, errors.New("unsupported incident selector")
 		}
 	}
 

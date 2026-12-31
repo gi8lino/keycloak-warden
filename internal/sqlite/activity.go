@@ -6,7 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/gi8lino/keycloak-warden/internal/application/overview"
+	"github.com/gi8lino/keycloak-warden/internal/application/bans"
+	"github.com/gi8lino/keycloak-warden/internal/application/query"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
@@ -47,7 +48,7 @@ ORDER BY at DESC,kind,owner,revision DESC,destination,seq DESC,action,attempt DE
 LIMIT ?2 OFFSET ?3`
 
 // Activity returns retained events in one snapshot with deterministic tie breaks.
-func (s *Store) Activity(ctx context.Context, id string, b overview.Query) (model.ActivityPage, error) {
+func (s *Store) Activity(ctx context.Context, id string, b query.Query) (model.ActivityPage, error) {
 	out := model.ActivityPage{Page: b.Page, Items: []model.ActivityEvent{}}
 
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
@@ -60,7 +61,7 @@ func (s *Store) Activity(ctx context.Context, id string, b overview.Query) (mode
 		var found int
 		err = tx.QueryRowContext(ctx, "SELECT 1 FROM decisions WHERE id=?", id).Scan(&found)
 		if errors.Is(err, sql.ErrNoRows) {
-			return out, overview.ErrTimelineNotFound
+			return out, bans.ErrNotFound
 		}
 
 		if err != nil {

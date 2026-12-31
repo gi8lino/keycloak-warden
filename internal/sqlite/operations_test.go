@@ -7,9 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/application/detection"
 	"github.com/gi8lino/keycloak-warden/internal/application/enforcement"
@@ -17,6 +14,8 @@ import (
 	"github.com/gi8lino/keycloak-warden/internal/application/ingestion"
 	"github.com/gi8lino/keycloak-warden/internal/application/overview"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestBanAdmission(t *testing.T) {
@@ -118,7 +117,7 @@ func TestBanAdmission(t *testing.T) {
 		service, err := overview.NewService(store)
 		require.NoError(t, err)
 
-		incidents, err := service.Incidents(ctx, overview.IncidentQuery{})
+		incidents, err := service.Incidents(ctx, detection.IncidentQuery{})
 		require.NoError(t, err)
 		require.Len(t, incidents.Items, 1)
 		assert.Equal(t, "two", incidents.Items[0].EventID)
@@ -149,7 +148,7 @@ func TestBanAdmission(t *testing.T) {
 		_, pruneErr := store.Prune(ctx, now, now)
 		require.NoError(t, pruneErr)
 
-		incidents, err = service.Incidents(ctx, overview.IncidentQuery{})
+		incidents, err = service.Incidents(ctx, detection.IncidentQuery{})
 		require.NoError(t, err)
 		assert.Empty(t, incidents.Items)
 	})

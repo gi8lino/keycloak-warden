@@ -135,3 +135,5 @@ Snitch supplies the realm, client, user ID and IP for user events. Administrativ
 Warden searches retained records in SQLite before it paginates the results. After cleanup removes an incident, its details are unavailable. Looking up another incident by IP could show a different user's activity.
 
 Notification deliveries store the decision ID, incident ID, IP address and occurrence time at enqueue. Activity reads these fields independently of the webhook payload.
+
+Ban, incident, delivery, notification and activity readers validate their own queries. The overview package connects the readers to one store. Shared pagination lives in query. The system package collects worker snapshots.

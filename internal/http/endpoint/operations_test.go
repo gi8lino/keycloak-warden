@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gi8lino/keycloak-warden/internal/application/detection"
 	"github.com/gi8lino/keycloak-warden/internal/application/enforcement"
-	"github.com/gi8lino/keycloak-warden/internal/application/overview"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -100,7 +100,7 @@ func TestParseIncidentQuery(t *testing.T) {
 
 		query, err := parseIncidentQuery("before-id=018f1234-5678-7000-8000-000000000042&rule=admin-audit&kind=admin")
 		require.NoError(t, err)
-		assert.Equal(t, overview.IncidentQuery{
+		assert.Equal(t, detection.IncidentQuery{
 			BeforeID: "018f1234-5678-7000-8000-000000000042",
 			Rule:     "admin-audit",
 			Kind:     "admin",

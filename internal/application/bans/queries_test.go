@@ -1,16 +1,17 @@
-package overview
+package bans
 
 import (
 	"strings"
 	"testing"
 
+	"github.com/gi8lino/keycloak-warden/internal/application/query"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestValidBanFilterText(t *testing.T) {
 	t.Parallel()
 
-	limit := strings.Repeat("a", MaxDestinationLength)
+	limit := strings.Repeat("a", query.MaxDestinationLength)
 	assert.True(t, validBanFilterText(""))
 	assert.True(t, validBanFilterText(limit))
 	assert.False(t, validBanFilterText(limit+"a"))

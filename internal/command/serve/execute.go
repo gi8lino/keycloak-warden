@@ -6,12 +6,12 @@ import (
 	"time"
 
 	"github.com/containeroo/appkit/httpserver"
-
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/application/enforcement"
 	"github.com/gi8lino/keycloak-warden/internal/application/ingestion"
 	"github.com/gi8lino/keycloak-warden/internal/application/notifications"
 	"github.com/gi8lino/keycloak-warden/internal/application/overview"
+	"github.com/gi8lino/keycloak-warden/internal/application/system"
 	"github.com/gi8lino/keycloak-warden/internal/bootstrap"
 	"github.com/gi8lino/keycloak-warden/internal/http/server"
 	"github.com/gi8lino/keycloak-warden/internal/maintenance"
@@ -86,7 +86,7 @@ func execute(
 	}()
 
 	var notificationDone <-chan struct{}
-	var notificationSnapshot overview.RuntimeSnapshot
+	var notificationSnapshot system.RuntimeSnapshot
 	if len(notificationTargets) > 0 {
 		notifier := notifications.Start(ctx, store, notificationTargets, options.Config.Delivery.RetryPolicy(), logger)
 		defer notifier.Close()
@@ -108,9 +108,9 @@ func execute(
 		Retry:             retryService,
 		Operations:        overviewService,
 		Maintenance:       maintenanceRunner,
-		Notifications:     overview.NewNotificationService(store),
+		Notifications:     notifications.NewHistoryService(store),
 		NotificationRetry: notifications.NewRetryService(store, notificationTargets),
-		Workers:           overview.NewWorkerService(runner, notificationSnapshot, maintenanceRunner, store),
+		Workers:           system.NewWorkerService(runner, notificationSnapshot, maintenanceRunner, store),
 		Logger:            logger,
 		Processor:         processor,
 		Readiness:         store,

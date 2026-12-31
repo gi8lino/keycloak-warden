@@ -7,7 +7,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/gi8lino/keycloak-warden/internal/application/overview"
+	"github.com/gi8lino/keycloak-warden/internal/application/bans"
+	"github.com/gi8lino/keycloak-warden/internal/application/detection"
+	"github.com/gi8lino/keycloak-warden/internal/application/query"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
@@ -58,7 +60,7 @@ ORDER BY 6 DESC, 5 DESC, 4 DESC, 3 DESC, h.destination
 }
 
 // Timeline combines audit tables in a consistent read transaction and orders by recorded time.
-func (s *Store) Timeline(ctx context.Context, id string, bounds overview.Query) (model.TimelinePage, error) {
+func (s *Store) Timeline(ctx context.Context, id string, bounds query.Query) (model.TimelinePage, error) {
 	result := model.TimelinePage{
 		Items: []model.TimelineEvent{},
 		Page:  bounds.Page,
@@ -75,7 +77,7 @@ func (s *Store) Timeline(ctx context.Context, id string, bounds overview.Query) 
 
 	if err := tx.QueryRowContext(ctx, `SELECT ip FROM decisions WHERE id = ?`, id).Scan(&result.IP); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return result, overview.ErrTimelineNotFound
+			return result, bans.ErrNotFound
 		}
 
 		return result, err
@@ -226,7 +228,7 @@ LIMIT ? OFFSET ?
 }
 
 // Incidents pages through named detection rule threshold hits.
-func (s *Store) Incidents(ctx context.Context, query overview.IncidentQuery) (model.IncidentPage, error) {
+func (s *Store) Incidents(ctx context.Context, filter detection.IncidentQuery) (model.IncidentPage, error) {
 	result := model.IncidentPage{Items: []model.Incident{}}
 
 	rows, err := s.db.QueryContext(
@@ -238,13 +240,13 @@ func (s *Store) Incidents(ctx context.Context, query overview.IncidentQuery) (mo
 ORDER BY id DESC
 LIMIT ?
 `,
-		query.BeforeID,
-		query.BeforeID,
-		query.Rule,
-		query.Rule,
-		query.Kind,
-		query.Kind,
-		overview.PageSize+1,
+		filter.BeforeID,
+		filter.BeforeID,
+		filter.Rule,
+		filter.Rule,
+		filter.Kind,
+		filter.Kind,
+		query.PageSize+1,
 	)
 	if err != nil {
 		return result, err
@@ -253,7 +255,7 @@ LIMIT ?
 	defer rows.Close() // nolint:errcheck
 
 	for rows.Next() {
-		if len(result.Items) == overview.PageSize {
+		if len(result.Items) == query.PageSize {
 			result.NextBeforeID = result.Items[len(result.Items)-1].ID
 			break
 		}

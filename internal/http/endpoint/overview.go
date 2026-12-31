@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/gi8lino/keycloak-warden/internal/application/overview"
+	"github.com/gi8lino/keycloak-warden/internal/application/query"
 	httpresponse "github.com/gi8lino/keycloak-warden/internal/http/response"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
@@ -122,7 +122,7 @@ func writeOverviewError(w http.ResponseWriter, logger *slog.Logger, err error) b
 		return false
 	}
 
-	if errors.Is(err, overview.ErrInvalid) {
+	if errors.Is(err, query.ErrInvalid) {
 		httpresponse.Problem(w, http.StatusBadRequest, err.Error())
 		return true
 	}

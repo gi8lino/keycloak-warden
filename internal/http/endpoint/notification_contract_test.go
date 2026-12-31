@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/application/notifications"
-	"github.com/gi8lino/keycloak-warden/internal/application/overview"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"github.com/stretchr/testify/assert"
 )
@@ -158,7 +158,7 @@ func TestOperationalHTTPFailures(t *testing.T) {
 		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001/timeline", nil)
 		request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 		response := httptest.NewRecorder()
-		DecisionTimeline(failingOperationalQueries{err: overview.ErrTimelineNotFound}, logger)(response, request)
+		DecisionTimeline(failingOperationalQueries{err: bans.ErrNotFound}, logger)(response, request)
 
 		assert.Equal(t, http.StatusNotFound, response.Code)
 	})

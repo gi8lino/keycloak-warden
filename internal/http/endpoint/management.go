@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/gi8lino/keycloak-warden/internal/application/overview"
+	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	httpresponse "github.com/gi8lino/keycloak-warden/internal/http/response"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
@@ -61,7 +61,7 @@ func Activity(service OperationalQueries, logger *slog.Logger) http.HandlerFunc 
 		}
 
 		result, err := service.Activity(r.Context(), r.PathValue("id"), page)
-		if errors.Is(err, overview.ErrTimelineNotFound) {
+		if errors.Is(err, bans.ErrNotFound) {
 			httpresponse.Problem(w, http.StatusNotFound, "Decision not found.")
 			return
 		}

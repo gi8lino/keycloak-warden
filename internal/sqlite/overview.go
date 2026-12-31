@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gi8lino/keycloak-warden/internal/application/overview"
+	"github.com/gi8lino/keycloak-warden/internal/application/query"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
@@ -14,7 +15,7 @@ import (
 var _ overview.Store = (*Store)(nil)
 
 // ListRevisions pages over immutable decision changes, newest first.
-func (s *Store) ListRevisions(ctx context.Context, bounds overview.Query, ip string, state model.DecisionState) (model.RevisionPage, error) {
+func (s *Store) ListRevisions(ctx context.Context, bounds query.Query, ip string, state model.DecisionState) (model.RevisionPage, error) {
 	result := model.RevisionPage{
 		Items: []model.Revision{},
 		Page:  bounds.Page,
@@ -75,7 +76,7 @@ LIMIT ? OFFSET ?
 
 // ListDeliveries pages over the latest revision for each decision/destination.
 // History survives after a release even when a destination was fully acknowledged.
-func (s *Store) ListDeliveries(ctx context.Context, bounds overview.Query, status model.DeliveryStatus, destination string) (model.DeliveryOverviewPage, error) {
+func (s *Store) ListDeliveries(ctx context.Context, bounds query.Query, status model.DeliveryStatus, destination string) (model.DeliveryOverviewPage, error) {
 	result := model.DeliveryOverviewPage{
 		Items: []model.DeliveryOverview{},
 		Page:  bounds.Page,
@@ -157,7 +158,7 @@ LIMIT ? OFFSET ?
 }
 
 // readRevisionPage scans the bounded result and closes its rows before the transaction commits.
-func readRevisionPage(rows *sql.Rows, bounds overview.Query, result *model.RevisionPage) error {
+func readRevisionPage(rows *sql.Rows, bounds query.Query, result *model.RevisionPage) error {
 	for rows.Next() {
 		var item model.Revision
 		var expires, changed int64
@@ -210,7 +211,7 @@ func readRevisionPage(rows *sql.Rows, bounds overview.Query, result *model.Revis
 }
 
 // readDeliveryOverviewPage scans the bounded result and closes its rows before the transaction commits.
-func readDeliveryOverviewPage(rows *sql.Rows, bounds overview.Query, result *model.DeliveryOverviewPage) error {
+func readDeliveryOverviewPage(rows *sql.Rows, bounds query.Query, result *model.DeliveryOverviewPage) error {
 	for rows.Next() {
 		var item model.DeliveryOverview
 		var changed, last, next sql.NullInt64

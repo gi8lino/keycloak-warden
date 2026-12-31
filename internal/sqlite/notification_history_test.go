@@ -5,15 +5,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/application/detection"
 	"github.com/gi8lino/keycloak-warden/internal/application/ingestion"
 	"github.com/gi8lino/keycloak-warden/internal/application/notifications"
-	"github.com/gi8lino/keycloak-warden/internal/application/overview"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // queueIncident records an occurrence and returns its initial delivery job.
@@ -60,7 +58,7 @@ func TestNotificationHistory(t *testing.T) {
 		require.NotNil(t, stats.LastAttemptAt)
 		assert.Equal(t, now, *stats.LastAttemptAt)
 
-		view := overview.NewNotificationService(store)
+		view := notifications.NewHistoryService(store)
 		page, err := view.Deliveries(ctx, "")
 		require.NoError(t, err)
 		require.Len(t, page.Items, 1)

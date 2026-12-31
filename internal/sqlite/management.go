@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/gi8lino/keycloak-warden/internal/application/overview"
+	"github.com/gi8lino/keycloak-warden/internal/application/query"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
@@ -20,7 +20,7 @@ const decisionStatusSQL = ` CASE WHEN d.state='banned' AND d.expires>?1 THEN 'ac
  FROM deliveries t LEFT JOIN delivery_history h USING(ip,destination,revision) WHERE t.ip=d.ip) AS enforcement`
 
 // ManagedBans selects one page and its latest rule labels in one query.
-func (s *Store) ManagedBans(ctx context.Context, f model.BanFilter, id string, b overview.Query, now time.Time) (model.BanPage, error) {
+func (s *Store) ManagedBans(ctx context.Context, f model.BanFilter, id string, b query.Query, now time.Time) (model.BanPage, error) {
 	out := model.BanPage{Page: b.Page, Items: []model.BanSummary{}}
 
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
