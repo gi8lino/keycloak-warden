@@ -43,23 +43,23 @@ func TestOperationalClient(t *testing.T) {
 		assert.Equal(t, expected, health)
 	})
 
-	t.Run("retrieves a specific decision timeline page", func(t *testing.T) {
+	t.Run("retrieves a specific decision activity page", func(t *testing.T) {
 		t.Parallel()
 
-		expected := model.TimelinePage{
-			DecisionID: id,
-			Page:       2,
-			NextPage:   3,
-			Items: []model.TimelineEvent{{
+		expected := model.ActivityPage{
+
+			Page:     2,
+			NextPage: 3,
+			Items: []model.ActivityEvent{{DecisionID: id, TimelineEvent: model.TimelineEvent{
 				Revision:    4,
 				Destination: "edge",
 				Detail:      "retry requested",
-				Actor:       "operator",
+				Actor:       "operator"},
 			}},
 		}
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, http.MethodGet, r.Method)
-			assert.Equal(t, "/bans/"+id+"/timeline", r.URL.Path)
+			assert.Equal(t, "/bans/"+id+"/activity", r.URL.Path)
 			assert.Equal(t, "2", r.URL.Query().Get("page"))
 			assert.NoError(t, json.NewEncoder(w).Encode(expected))
 		}))
@@ -67,7 +67,7 @@ func TestOperationalClient(t *testing.T) {
 		api, err := client.New(server.URL, "secret")
 		require.NoError(t, err)
 
-		page, err := api.DecisionTimeline(t.Context(), id, 2)
+		page, err := api.Activity(t.Context(), id, 2)
 		require.NoError(t, err)
 		assert.Equal(t, expected, page)
 	})
@@ -111,10 +111,10 @@ func TestOperationalClient(t *testing.T) {
 		api, err := client.New("http://127.0.0.1:1", "secret")
 		require.NoError(t, err)
 
-		_, err = api.DecisionTimeline(t.Context(), "invalid", 1)
-		require.ErrorContains(t, err, "invalid timeline selector")
-		_, err = api.DecisionTimeline(t.Context(), id, 0)
-		require.ErrorContains(t, err, "invalid timeline selector")
+		_, err = api.Activity(t.Context(), "invalid", 1)
+		require.ErrorContains(t, err, "invalid decision ID")
+		_, err = api.Activity(t.Context(), id, 0)
+		require.ErrorContains(t, err, "invalid activity page")
 		_, err = api.ListIncidents(t.Context(), client.IncidentFilter{BeforeID: "invalid"})
 		require.ErrorContains(t, err, "invalid incident cursor")
 		require.ErrorContains(t, api.RetryDelivery(t.Context(), model.RetryRequest{}), "invalid decision ID")

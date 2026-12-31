@@ -16,13 +16,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-	"go.yaml.in/yaml/v4"
-
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/command/output"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.yaml.in/yaml/v4"
 )
 
 // assertServeFailureLogs checks the complete structured startup failure stream.
@@ -677,12 +676,12 @@ func adminReadServer(t *testing.T) *httptest.Server {
 		}
 
 		switch r.URL.Path {
-		case "/bans/018f1234-5678-7000-8000-000000000001":
+		case "/bans/018f1234-5678-7000-8000-000000000001/deliveries":
 			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000001","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"manual","reason":"incident one"}],"deliveries":[]}`))
-		case "/bans/018f1234-5678-7000-8000-000000000002":
+		case "/bans/018f1234-5678-7000-8000-000000000002/deliveries":
 			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000002","ipAddress":"203.0.113.11","state":"banned"},"sources":[{"kind":"manual","reason":"incident two"}],"deliveries":[]}`))
 		case "/bans":
-			_, _ = w.Write([]byte(`{"items":[{"decision":{"id":"018f1234-5678-7000-8000-000000000001","ipAddress":"203.0.113.10","state":"banned"},"sources":[{"kind":"manual","reason":"incident one"}],"deliveries":[]}]}`))
+			_, _ = w.Write([]byte(`{"items":[{"decision":{"id":"018f1234-5678-7000-8000-000000000001","ipAddress":"203.0.113.10","state":"banned"},"reason":"incident one","sources":[{"kind":"manual","reason":"incident one"}],"deliveries":[]}]}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(`{"error":"not found"}`))
@@ -806,11 +805,11 @@ func TestListActiveHTTP(t *testing.T) {
 		err := Run(t.Context(), []string{"list-active", "--application-url", server.URL, "--admin-token", "admin-secret", "-o", "json"}, "test", &stdout, &stderr)
 		require.NoError(t, err, stderr.String())
 
-		var views []model.Record
+		var views []model.BanSummary
 		require.NoError(t, json.Unmarshal(stdout.Bytes(), &views))
 		require.Len(t, views, 1)
 		assert.Equal(t, "018f1234-5678-7000-8000-000000000001", views[0].Decision.ID)
-		assert.Equal(t, "incident one", views[0].Sources[0].Reason)
+		assert.Equal(t, "incident one", views[0].Reason)
 	})
 
 	t.Run("unauthenticated requests fail without output", func(t *testing.T) {
@@ -874,10 +873,10 @@ func TestMaintenanceCommand(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, http.MethodGet, r.Method)
-			assert.Equal(t, "/maintenance", r.URL.Path)
+			assert.Equal(t, "/system", r.URL.Path)
 			assert.Equal(t, "Bearer admin-secret", r.Header.Get("Authorization"))
 
-			_, _ = w.Write([]byte(`{"prune":{},"optimize":{},"pruneInterval":"1h0m0s","optimizeInterval":"24h0m0s"}`))
+			_, _ = w.Write([]byte(`{"maintenance":{"prune":{},"optimize":{},"pruneInterval":"1h0m0s","optimizeInterval":"24h0m0s"}}`))
 		}))
 		defer server.Close()
 
@@ -1001,9 +1000,9 @@ func TestAdminClientFlags(t *testing.T) {
 		t.Parallel()
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			assert.Equal(t, "/maintenance", r.URL.Path)
+			assert.Equal(t, "/system", r.URL.Path)
 
-			_, _ = io.WriteString(w, `{"prune":{},"optimize":{}}`)
+			_, _ = io.WriteString(w, `{"maintenance":{"prune":{},"optimize":{}}}`)
 		}))
 		t.Cleanup(server.Close)
 
@@ -1065,7 +1064,7 @@ func TestAdminClientFlags(t *testing.T) {
 		t.Parallel()
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			assert.Equal(t, "/bans/018f1234-5678-7000-8000-000000000001", r.URL.Path)
+			assert.Equal(t, "/bans/018f1234-5678-7000-8000-000000000001/deliveries", r.URL.Path)
 
 			_, _ = io.WriteString(w, `{"decision":{"id":"018f1234-5678-7000-8000-000000000001"},"sources":[],"deliveries":[]}`)
 		}))

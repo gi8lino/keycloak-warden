@@ -10,10 +10,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
 func TestRun(t *testing.T) {
@@ -31,7 +30,7 @@ func TestRun(t *testing.T) {
 			mu.Lock()
 			paths = append(paths, r.URL.Path)
 			mu.Unlock()
-			_, _ = w.Write([]byte(`{"decision":{"id":"` + strings.TrimPrefix(r.URL.Path, "/bans/") + `"},"sources":[],"deliveries":[]}`))
+			_, _ = w.Write([]byte(`{"decision":{"id":"` + strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/bans/"), "/deliveries") + `"},"sources":[],"deliveries":[]}`))
 		}))
 		defer server.Close()
 
@@ -48,7 +47,7 @@ func TestRun(t *testing.T) {
 
 		mu.Lock()
 
-		assert.Equal(t, []string{"/bans/018f1234-5678-7000-8000-000000000002", "/bans/018f1234-5678-7000-8000-000000000001"}, paths)
+		assert.Equal(t, []string{"/bans/018f1234-5678-7000-8000-000000000002/deliveries", "/bans/018f1234-5678-7000-8000-000000000001/deliveries"}, paths)
 
 		mu.Unlock()
 		require.Len(t, records, 2)
@@ -63,7 +62,7 @@ func TestRun(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requests.Add(1)
 
-			if r.URL.Path == "/bans/018f1234-5678-7000-8000-000000000002" {
+			if r.URL.Path == "/bans/018f1234-5678-7000-8000-000000000002/deliveries" {
 				w.WriteHeader(http.StatusNotFound)
 				return
 			}

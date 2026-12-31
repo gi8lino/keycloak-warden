@@ -5,12 +5,11 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
 	"github.com/gi8lino/keycloak-warden/internal/command/output"
 	"github.com/gi8lino/keycloak-warden/pkg/client"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestExecute(t *testing.T) {
@@ -42,7 +41,7 @@ func TestDecisionIDsByIP(t *testing.T) {
 	t.Run("indexes active decision IDs by IP address", func(t *testing.T) {
 		t.Parallel()
 
-		ids := decisionIDsByIP([]model.Record{
+		ids := decisionIDsByIP([]model.BanSummary{
 			{Decision: model.Decision{
 				ID: "018f1234-5678-7000-8000-000000000001",
 				IP: "203.0.113.10",

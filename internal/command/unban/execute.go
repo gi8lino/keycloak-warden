@@ -63,7 +63,7 @@ func execute(
 }
 
 // decisionIDsByIP indexes active decisions for CLI address-based unban requests.
-func decisionIDsByIP(records []model.Record) map[string]string {
+func decisionIDsByIP(records []model.BanSummary) map[string]string {
 	ids := make(map[string]string, len(records))
 	for _, record := range records {
 		ids[record.Decision.IP] = record.Decision.ID

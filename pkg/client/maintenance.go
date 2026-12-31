@@ -7,11 +7,6 @@ import (
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
-// MaintenanceStatus reads the in-process housekeeping status from the application API.
-func (c *Client) MaintenanceStatus(ctx context.Context) (model.Maintenance, error) {
-	return c.doMaintenanceRequest(ctx, http.MethodGet, "/maintenance")
-}
-
 // PruneObservations requests cleanup of expired login failure observations.
 func (c *Client) PruneObservations(ctx context.Context) (model.Maintenance, error) {
 	return c.doMaintenanceRequest(ctx, http.MethodPost, "/maintenance/prune")

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"strconv"
 
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
@@ -14,19 +13,6 @@ import (
 func (c *Client) DeliveryHealth(ctx context.Context) ([]model.DestinationHealth, error) {
 	var result []model.DestinationHealth
 	err := c.do(ctx, http.MethodGet, "/deliveries/health", nil, &result)
-
-	return result, err
-}
-
-// DecisionTimeline reads one bounded page of recorded decision activity.
-func (c *Client) DecisionTimeline(ctx context.Context, id string, page int) (model.TimelinePage, error) {
-	if !model.ValidID(id) || page < 1 {
-		return model.TimelinePage{}, errors.New("invalid timeline selector")
-	}
-
-	var result model.TimelinePage
-
-	err := c.do(ctx, http.MethodGet, "/bans/"+url.PathEscape(id)+"/timeline?page="+strconv.Itoa(page), nil, &result)
 
 	return result, err
 }

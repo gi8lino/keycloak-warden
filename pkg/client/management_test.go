@@ -32,10 +32,10 @@ func TestManagementClient(t *testing.T) {
 
 	ctx := t.Context()
 
-	_, err = c.ManagedBans(ctx, model.BanFilter{Search: "a & b", State: "all"})
+	_, err = c.ListBans(ctx, model.BanFilter{Search: "a & b", State: "all"})
 	require.NoError(t, err)
 
-	_, err = c.ManagedBans(ctx, model.BanFilter{
+	_, err = c.ListBans(ctx, model.BanFilter{
 		Page:        2,
 		Source:      "manual",
 		Destination: "edge",
@@ -43,7 +43,10 @@ func TestManagementClient(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	_, err = c.ManagedBan(ctx, id)
+	_, err = c.GetBan(ctx, id)
+	require.NoError(t, err)
+
+	_, err = c.GetPageThroughRevision(ctx, id, 2, 4)
 	require.NoError(t, err)
 
 	_, err = c.Activity(ctx, id, 2)
@@ -62,9 +65,10 @@ func TestManagementClient(t *testing.T) {
 	require.Error(t, err)
 
 	assert.Equal(t, []string{
-		"/admin/management/bans?page=1&q=a+%26+b&state=all",
-		"/admin/management/bans?destination=edge&enforcement=pending&page=2&source=manual",
-		"/admin/management/bans/" + id,
+		"/admin/bans?page=1&q=a+%26+b&state=all",
+		"/admin/bans?destination=edge&enforcement=pending&page=2&source=manual",
+		"/admin/bans/" + id,
+		"/admin/bans/" + id + "/deliveries?history-page=2&history-through-revision=4",
 		"/admin/bans/" + id + "/activity?page=2",
 		"/admin/activity?page=1",
 		"/admin/system",

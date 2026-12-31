@@ -23,7 +23,7 @@ func TestGetPage(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			received <- r.URL.Query().Get("history-page")
 
-			assert.Equal(t, "/warden/bans/018f1234-5678-7000-8000-000000000001", r.URL.Path)
+			assert.Equal(t, "/warden/bans/018f1234-5678-7000-8000-000000000001/deliveries", r.URL.Path)
 
 			w.Header().Set("Content-Type", "application/json")
 
@@ -102,20 +102,20 @@ func TestPublicResponseTypes(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, "Bearer secret", r.Header.Get("Authorization"))
 
-			_, _ = w.Write([]byte(`{"items":[{"decision":{"id":"018f1234-5678-7000-8000-000000000001","revision":4,"ipAddress":"203.0.113.1","state":"banned"},"sources":[{"kind":"manual","reason":"test"}],"deliveries":[{"destination":"webhook.edge","acknowledgedRevision":3}]}]}`))
+			_, _ = w.Write([]byte(`{"decision":{"id":"018f1234-5678-7000-8000-000000000001","revision":4,"ipAddress":"203.0.113.1","state":"banned"},"sources":[{"kind":"manual","reason":"test"}],"deliveries":[{"destination":"webhook.edge","acknowledgedRevision":3}]}`))
 		}))
 		defer server.Close()
 
 		api, err := New(server.URL, "secret")
 		require.NoError(t, err)
 
-		records, err := api.List(t.Context())
+		record, err := api.GetBan(t.Context(), "018f1234-5678-7000-8000-000000000001")
 		require.NoError(t, err)
-		require.Len(t, records, 1)
-		assert.Equal(t, "203.0.113.1", records[0].Decision.IP)
-		assert.Equal(t, model.DecisionBanned, records[0].Decision.State)
-		assert.Equal(t, model.SourceManual, records[0].Sources[0].Kind)
-		assert.Equal(t, int64(3), records[0].Deliveries[0].Revision)
+
+		assert.Equal(t, "203.0.113.1", record.Decision.IP)
+		assert.Equal(t, model.DecisionBanned, record.Decision.State)
+		assert.Equal(t, model.SourceManual, record.Sources[0].Kind)
+		assert.Equal(t, int64(3), record.Deliveries[0].Revision)
 	})
 }
 
@@ -125,7 +125,7 @@ func TestDecisionIDValidation(t *testing.T) {
 		t.Parallel()
 		api, err := New("http://127.0.0.1:8080", "secret")
 		require.NoError(t, err)
-		_, err = api.Get(t.Context(), "decision-one")
+		_, err = api.GetBan(t.Context(), "decision-one")
 		require.ErrorContains(t, err, "invalid decision ID")
 	})
 }

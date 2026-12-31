@@ -21,17 +21,18 @@ func TestMaintenance(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, http.MethodGet, r.Method)
-			assert.Equal(t, "/warden/maintenance", r.URL.Path)
+			assert.Equal(t, "/warden/system", r.URL.Path)
 			assert.Equal(t, "Bearer secret", r.Header.Get("Authorization"))
 
-			_, _ = w.Write([]byte(`{"state":"idle","startedAt":"2026-11-25T08:00:00Z","prune":{},"optimize":{},"pruneInterval":"1h0m0s","optimizeInterval":"24h0m0s"}`))
+			_, _ = w.Write([]byte(`{"maintenance":{"state":"idle","startedAt":"2026-11-25T08:00:00Z","prune":{},"optimize":{},"pruneInterval":"1h0m0s","optimizeInterval":"24h0m0s"}}`))
 		}))
 		defer server.Close()
 
 		client, err := New(server.URL+"/warden", "secret")
 		require.NoError(t, err)
 
-		status, err := client.MaintenanceStatus(t.Context())
+		snapshot, err := client.SystemStatus(t.Context())
+		status := snapshot.Maintenance
 		require.NoError(t, err)
 		assert.Equal(t, model.WorkerIdle, status.State)
 		assert.Equal(t, time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC), status.StartedAt)
@@ -114,15 +115,6 @@ func maintenanceTimeoutClient(t *testing.T, method, path string) *Client {
 func TestMaintenanceTimeout(t *testing.T) {
 	t.Parallel()
 
-	t.Run("status uses maintenance timeout", func(t *testing.T) {
-		t.Parallel()
-
-		client := maintenanceTimeoutClient(t, http.MethodGet, "/maintenance")
-
-		_, err := client.MaintenanceStatus(t.Context())
-		require.NoError(t, err)
-	})
-
 	t.Run("prune uses maintenance timeout", func(t *testing.T) {
 		t.Parallel()
 
@@ -149,14 +141,15 @@ func TestMaintenanceResponseTypes(t *testing.T) {
 		t.Parallel()
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`{"prune":{"lastSuccessAt":"2026-11-12T12:00:00Z"},"optimize":{},"pruneInterval":"1h0m0s"}`))
+			_, _ = w.Write([]byte(`{"maintenance":{"prune":{"lastSuccessAt":"2026-11-12T12:00:00Z"},"optimize":{},"pruneInterval":"1h0m0s"}}`))
 		}))
 		defer server.Close()
 
 		api, err := New(server.URL, "secret")
 		require.NoError(t, err)
 
-		status, err := api.MaintenanceStatus(t.Context())
+		snapshot, err := api.SystemStatus(t.Context())
+		status := snapshot.Maintenance
 		require.NoError(t, err)
 		require.NotNil(t, status.Prune.LastSuccessAt)
 		assert.Equal(t, time.Date(2026, 11, 12, 12, 0, 0, 0, time.UTC), *status.Prune.LastSuccessAt)

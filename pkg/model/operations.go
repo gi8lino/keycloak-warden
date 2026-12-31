@@ -45,17 +45,3 @@ type TimelineEvent struct {
 	// Attempt is the historical attempt number when applicable.
 	Attempt int64 `json:"attempt,omitempty"`
 }
-
-// TimelinePage returns a bounded newest-first view of recorded events.
-type TimelinePage struct {
-	// DecisionID identifies the selected decision.
-	DecisionID string `json:"decisionId"`
-	// IP identifies the selected decision's address.
-	IP string `json:"ipAddress"`
-	// Items contains the events on this page.
-	Items []TimelineEvent `json:"items"`
-	// Page identifies this page.
-	Page int `json:"page"`
-	// NextPage identifies the next older page if present.
-	NextPage int `json:"nextPage,omitempty"`
-}

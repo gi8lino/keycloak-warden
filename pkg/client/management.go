@@ -10,8 +10,8 @@ import (
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
-// ManagedBans searches all matching decisions before selecting a page.
-func (c *Client) ManagedBans(ctx context.Context, f model.BanFilter) (model.BanPage, error) {
+// ListBans searches all matching decisions before selecting a page.
+func (c *Client) ListBans(ctx context.Context, f model.BanFilter) (model.BanPage, error) {
 	var out model.BanPage
 	if f.Page < 0 {
 		return out, errors.New("invalid ban page")
@@ -24,7 +24,7 @@ func (c *Client) ManagedBans(ctx context.Context, f model.BanFilter) (model.BanP
 	setIfNotEmpty(q, "enforcement", f.Enforcement)
 	setIfNotEmpty(q, "q", f.Search)
 
-	err := c.do(ctx, http.MethodGet, "/management/bans?"+q.Encode(), nil, &out)
+	err := c.do(ctx, http.MethodGet, "/bans?"+q.Encode(), nil, &out)
 	return out, err
 }
 
@@ -35,14 +35,14 @@ func setIfNotEmpty(query url.Values, name, value string) {
 	}
 }
 
-// ManagedBan returns the decision summary with its latest linked Keycloak incident.
-func (c *Client) ManagedBan(ctx context.Context, id string) (model.BanSummary, error) {
-	var out model.BanSummary
+// GetBan returns the decision summary with its current sources, deliveries and latest linked Keycloak incident.
+func (c *Client) GetBan(ctx context.Context, id string) (model.BanDetails, error) {
+	var out model.BanDetails
 	if !model.ValidID(id) {
 		return out, errors.New("invalid decision ID")
 	}
 
-	err := c.do(ctx, http.MethodGet, "/management/bans/"+id, nil, &out)
+	err := c.do(ctx, http.MethodGet, "/bans/"+id, nil, &out)
 	return out, err
 }
 

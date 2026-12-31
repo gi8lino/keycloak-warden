@@ -105,3 +105,5 @@ warden retry-delivery 018f1234-5678-7000-8000-000000000001 receiver \
 ```
 
 The command uses the same authenticated application API flags as `inspect`. The actor is asserted by the administrative CLI caller and stored with the retry audit record. A queued result is not a provider acknowledgement. Existing destination backoff is preserved.
+
+`list-active` follows numbered pages of ban summaries. Use `inspect` to retrieve active sources and delivery attempts for a decision. The maintenance status command reads the maintenance section of `GET /system`.

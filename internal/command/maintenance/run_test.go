@@ -8,11 +8,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
 	"github.com/gi8lino/keycloak-warden/internal/command/output"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestRun(t *testing.T) {
@@ -23,10 +22,10 @@ func TestRun(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, http.MethodGet, r.Method)
-			assert.Equal(t, "/maintenance", r.URL.Path)
+			assert.Equal(t, "/system", r.URL.Path)
 			assert.Equal(t, "Bearer admin-secret", r.Header.Get("Authorization"))
 
-			_, _ = w.Write([]byte(`{"prune":{"running":false},"optimize":{},"pruneInterval":"1h0m0s","optimizeInterval":"24h0m0s"}`))
+			_, _ = w.Write([]byte(`{"maintenance":{"prune":{"running":false},"optimize":{},"pruneInterval":"1h0m0s","optimizeInterval":"24h0m0s"}}`))
 		}))
 		defer server.Close()
 

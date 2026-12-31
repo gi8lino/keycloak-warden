@@ -32,7 +32,12 @@ func Run(ctx context.Context, applicationURL, token string, action Action, write
 	var status model.Maintenance
 	switch action {
 	case ActionStatus:
-		status, err = api.MaintenanceStatus(ctx)
+		snapshot, readErr := api.SystemStatus(ctx)
+		if readErr != nil {
+			return readErr
+		}
+
+		status = snapshot.Maintenance
 	case ActionPrune:
 		status, err = api.PruneObservations(ctx)
 	case ActionOptimize:

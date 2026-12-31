@@ -42,11 +42,6 @@ func (c *Client) Unban(ctx context.Context, decisionID string, routing model.Man
 	return c.doBanRequest(ctx, http.MethodPost, "/bans/"+url.PathEscape(decisionID)+"/release", routing)
 }
 
-// Get retrieves one persisted decision with its newest bounded history page.
-func (c *Client) Get(ctx context.Context, decisionID string) (model.Record, error) {
-	return c.GetPage(ctx, decisionID, 1)
-}
-
 // GetPage retrieves a one-based history page.
 // The decision and acknowledgements always describe the latest persisted state.
 func (c *Client) GetPage(ctx context.Context, decisionID string, page int) (model.Record, error) {
@@ -73,7 +68,7 @@ func (c *Client) GetPageThroughRevision(
 		return model.Record{}, errors.New("history-page must be positive")
 	}
 
-	path := "/bans/" + url.PathEscape(decisionID)
+	path := "/bans/" + url.PathEscape(decisionID) + "/deliveries"
 	query := url.Values{}
 
 	if page != 1 {
@@ -91,36 +86,26 @@ func (c *Client) GetPageThroughRevision(
 	return c.doBanRequest(ctx, http.MethodGet, path, nil)
 }
 
-// List fetches all effective bans using bounded API pages for CLI consumers.
-func (c *Client) List(ctx context.Context) ([]model.Record, error) {
-	records := []model.Record{}
-	after := ""
-	for {
-		page, err := c.ListActivePage(ctx, after)
+// List follows numbered pages for address-based CLI operations.
+func (c *Client) List(ctx context.Context) ([]model.BanSummary, error) {
+	records := []model.BanSummary{}
+	for number := 1; ; {
+		page, err := c.ListBans(ctx, model.BanFilter{Page: number})
 		if err != nil {
 			return nil, err
 		}
 
 		records = append(records, page.Items...)
-		if page.NextAfterIP == "" {
+		if page.NextPage == 0 {
 			return records, nil
 		}
-		if page.NextAfterIP <= after {
-			return nil, errors.New("non-advancing active-ban cursor")
-		}
-		after = page.NextAfterIP
-	}
-}
 
-// ListActivePage retrieves one live page; concurrent changes appear when the listing is refreshed.
-func (c *Client) ListActivePage(ctx context.Context, after string) (model.ActiveBanPage, error) {
-	path := "/bans"
-	if after != "" {
-		path += "?" + url.Values{"after-ip": {after}}.Encode()
+		if page.NextPage != number+1 {
+			return nil, errors.New("non-advancing or skipped ban page")
+		}
+
+		number = page.NextPage
 	}
-	var page model.ActiveBanPage
-	err := c.do(ctx, http.MethodGet, path, nil, &page)
-	return page, err
 }
 
 // doBanRequest executes an administrative ban request and decodes its record.
