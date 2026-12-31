@@ -59,8 +59,10 @@ flowchart TD
     E --> F{Enforceable ban requested?}
     F -->|Yes| G[Reconcile automatic sources and decisions]
     G --> H[Save changed revisions and enforcement work]
-    F -->|No| I[Persist threshold-crossing incidents]
-    H --> I
+    F -->|No| T{Any threshold crossings?}
+    H --> T
+    T -->|No| Z
+    T -->|Yes| I[Save incidents with ban outcomes]
     I --> J[Enqueue notifications for selected recipients]
     J --> K[Remember eligible expiry recipients]
     K --> Z
@@ -74,7 +76,7 @@ An IP can have manual and automatic sources at the same time. For each destinati
 
 The decision summarizes the desired state for the IP. Each destination tracks its own desired revision and the latest revision it acknowledged. For example, a release can appear in Warden while a firewall still blocks the address. Check the release delivery before assuming access has been restored.
 
-Enforcement webhooks receive `id`, `revision`, `ipAddress`, `state` and `expiresAt`. Notification webhooks receive a snapshot of the incident or administrative action. A successful notification says nothing about enforcement.
+Enforcement webhooks receive `id`, `revision`, `ipAddress`, `state` and `expiresAt`. Notification webhooks receive a snapshot of the incident, manual action or ban expiry. A successful notification says nothing about enforcement.
 
 ## Two listeners
 
@@ -132,7 +134,7 @@ The notification worker has its own queue and attempt counts. A manual retry pre
 
 The enforcement worker calls `ExpiryService.Expire` before delivering pending updates. The ban application layer opens a decision transaction, finds affected IPs, removes expired sources and reconciles each decision. When the final source at a destination expires, reconciliation consumes its expiry subscriptions and queues a notification if recipients remain. The SQLite adapter persists these changes; it does not decide when to notify.
 
-A manual release removes sources at the selected destinations and resets counting for those targets. Both operations recalculate the remaining ban for each affected destination. See [Ban lifecycle](ban-lifecycle.md).
+A manual release removes sources at the selected destinations, resets counting for those targets and clears their subscriptions without sending an expiry notification. Both operations recalculate the remaining ban for each affected destination. See [Ban lifecycle](ban-lifecycle.md).
 
 ## Decision revision audit trail
 

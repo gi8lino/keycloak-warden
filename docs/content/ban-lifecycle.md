@@ -65,23 +65,22 @@ With no active sources remaining, the effective state becomes `unbanned`. The re
 
 ### Automatic expiration
 
-The enforcement worker calls `ExpiryService.Expire` before processing pending deliveries. `ExpireSources` opens a decision transaction, removes elapsed sources and reconciles the affected decisions. Reconciliation consumes expiry subscriptions and explicitly enqueues notifications for eligible recipients before committing.
-
-A destination remains banned while another source for that destination is active. Expiration of its final source creates an `unbanned` revision for that destination alone. The IP-wide decision remains banned while any destination is banned.
+Before delivering pending updates, the enforcement worker calls `ExpiryService.Expire`. Warden removes expired sources and checks each affected destination in the same transaction.
 
 ```mermaid
 flowchart TD
-    A[Remove expired sources] --> B{Any source left for this destination?}
-    B -->|Yes| C[Use the latest remaining expiry]
-    B -->|No| D[Request release]
-    C --> E{Desired state or expiry changed?}
-    D --> E
-    E -->|Yes| F[Queue destination update]
-    E -->|No| G[Keep current delivery state]
-    F --> H[Commit]
+    A[Remove expired sources] --> B{Any active source left at this destination?}
+    B -->|Yes| C[Keep the ban and its subscriptions]
+    B -->|No| D[Record the release and queue enforcement]
+    D --> E[Read and clear expiry subscriptions]
+    E --> F{Any subscribed recipients?}
+    F -->|Yes| G[Queue expiry notification]
+    F -->|No| H[Commit after all destinations]
     G --> H
-    H -->|Pending work| J[Deliver update]
+    C --> H
 ```
+
+For example, if a firewall ban expires while a webhook destination still requires a ban, Warden queues a release for the firewall and notifies only its subscribers. The IP remains banned at the webhook destination. A manual release clears subscriptions for the released destinations without sending an expiry notification.
 
 ## Asynchronous enforcement and worker wake-ups
 

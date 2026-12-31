@@ -124,10 +124,11 @@ flowchart TD
     R --> V{Valid configuration?}
     V -->|No| X[Stop startup and report error]
     V -->|Yes| D[Match incoming events]
-    D -->|Threshold reached| I[Record incident]
-    I -->|Configured actions| A[Request a ban, send a notification or both]
+    D -->|Threshold met| A[Request a ban if eligible and configured]
+    D -->|New threshold crossing| I[Record incident]
+    I -->|Configured recipients| N[Queue incident notifications]
 ```
 
-At startup, Warden loads the strict YAML configuration, resolves enabled built-ins, and validates the resulting policy using the same checks as custom rules. Disabled rules are excluded before runtime policy validation. The ingestion service does not distinguish a built-in rule from a custom rule.
+Warden validates enabled built-in and custom rules together at startup. A single event can trigger both branches. Later matches can extend a ban while the count stays above the threshold without creating another incident. See [Ingestion and detection](architecture.md#ingestion-and-detection) for the order of writes.
 
 Changes to built-in defaults in future releases can affect detection policy. Review release notes before upgrading and override thresholds, windows or actions explicitly if you need to pin those settings. Use observe-only mode for testing new policies.
