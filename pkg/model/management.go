@@ -26,8 +26,10 @@ type BanSummary struct {
 	Enforcement string `json:"enforcement"`
 	// Reason is the latest retained nonempty source explanation.
 	Reason string `json:"reason,omitempty"`
-	// Incident is absent when no retained incident references this decision.
-	Incident *Incident `json:"incident,omitempty"`
+	// Rule names the last linked detection rule.
+	Rule string `json:"rule,omitempty"`
+	// RealmID identifies the realm of the last linked incident.
+	RealmID string `json:"realmId,omitempty"`
 }
 
 // BanDetails describes one current decision and its linked incident in a single snapshot.

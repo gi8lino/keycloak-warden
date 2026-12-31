@@ -82,6 +82,11 @@ func TestManagementIncidentContext(t *testing.T) {
 	page, err = svc.ManagedBans(ctx, f, "")
 	require.NoError(t, err)
 	require.Len(t, page.Items, 1)
-	require.NotNil(t, page.Items[0].Incident)
-	assert.Equal(t, "hq", page.Items[0].Incident.RealmID)
+	assert.Equal(t, "hq", page.Items[0].RealmID)
+
+	details, err := store.BanDetails(ctx, record.Decision.ID, time.Now())
+	require.NoError(t, err)
+	require.NotNil(t, details.Incident)
+	assert.Equal(t, "hq", details.Incident.RealmID)
+	assert.Equal(t, page.Items[0].Decision.ID, details.Decision.ID)
 }

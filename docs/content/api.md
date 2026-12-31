@@ -284,3 +284,4 @@ A delivered update means the destination accepted it. Search can match an older 
 Activity entries include identifiers and length-limited descriptions. Warden omits raw notification payloads.
 
 Directory rows omit source and acknowledgement lists. Read the individual ban for its active sources and current deliveries.
+The directory includes the latest linked rule and realm. Individual reads use one SQLite snapshot for decision state, sources, destination progress and incident context.
