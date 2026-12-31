@@ -28,7 +28,7 @@ Notification deliveries use `notification_completed`, `notification_failed` and 
 
 ## Worker status
 
-`GET /workers` is available on the **authenticated application listener** when an administrator token is configured; it is not exposed by the management listener. It reports the status of the background workers:
+`GET /system` is available on the **authenticated application listener** when an administrator token is configured; it is not exposed by the management listener. It reports the status of the background workers:
 
 - **Enforcement:** `idle`, `processing`, or `stopped`; start time; unexpired ban IP count; `pending`, `retrying`, and `exhausted` counts for each destination's **current** decision revision; the next persisted expiry/delivery deadline; and the most recent completed delivery attempt. The last attempt can predate the current process because it is read from SQLite.
 - **Notifications:** optional runtime state, retained pending/retrying/exhausted/delivered counts, the next eligible retry deadline and latest recorded attempt.
@@ -38,7 +38,7 @@ Example:
 
 ```sh
 curl -fsS -H "Authorization: Bearer $WARDEN_ADMIN_TOKEN" \
-  http://127.0.0.1:8080/workers
+  http://127.0.0.1:8080/system
 ```
 
 The endpoint is observational only. A healthy worker can coexist with exhausted delivery revisions: `exhausted` means that destination has not acknowledged the current revision, and an exhausted unban may leave a remote block in place. Queue counts and the deadline are snapshots, not an atomic view of concurrent changes.
@@ -61,7 +61,7 @@ Pruning runs at startup and then on schedule. Counting observations are retained
 
 Historical decision revisions, superseded delivery groups (including attempts and retries), and source-change entries also use `--incident-retention`. Active decisions and unacknowledged releases (including exhausted releases) remain protected. Fully released, acknowledged decisions are removed only after their audit history has aged out and no retained observations, incidents, notifications or expiry subscriptions reference them. A later ban of a pruned IP creates a new decision ID and starts at revision 1. Recent delivery attempts, acknowledgements and explicit retries extend retention. Scoped counting cutoffs are removed only when no retained observation predates them.
 
-Manual maintenance is available through the authenticated application API (`GET /maintenance`, `POST /maintenance/prune`, and `POST /maintenance/optimize`). Scheduled tasks continue unchanged, and operations are serialized to avoid overlapping housekeeping. These actions apply the same retention and incremental compaction policy as scheduled operations.
+Manual maintenance is available through the authenticated application API (`GET /system`, `POST /maintenance/prune`, and `POST /maintenance/optimize`). Scheduled tasks continue unchanged, and operations are serialized to avoid overlapping housekeeping. These actions apply the same retention and incremental compaction policy as scheduled operations.
 
 ## Migration baselines
 

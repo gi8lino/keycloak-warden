@@ -235,17 +235,17 @@ func TestExplicitDeliveryRetry(t *testing.T) {
 		operations, err = overview.NewService(store)
 		require.NoError(t, err)
 
-		timeline, err := operations.Timeline(ctx, released.Decision.ID, 1)
+		timeline, err := operations.Activity(ctx, released.Decision.ID, 1)
 		require.NoError(t, err)
-		assert.Equal(t, "203.0.113.1", timeline.IP)
-		assert.Contains(t, timeline.Items, model.TimelineEvent{
+		require.NotEmpty(t, timeline.Items)
+		assert.Contains(t, timeline.Items, model.ActivityEvent{IP: "203.0.113.1", DecisionID: released.Decision.ID, TimelineEvent: model.TimelineEvent{
 			Kind:        "retry",
 			Action:      "requested",
 			Revision:    released.Decision.Revision,
 			Destination: "edge",
 			Actor:       "operator",
 			At:          now.Add(time.Second),
-		})
+		}})
 
 		health, err = operations.Health(ctx)
 		require.NoError(t, err)

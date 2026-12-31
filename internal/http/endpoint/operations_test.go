@@ -206,12 +206,12 @@ func TestParseIncidentQuery(t *testing.T) {
 
 func TestInvalidUUIDBoundary(t *testing.T) {
 	t.Parallel()
-	t.Run("timeline rejects UUIDv4", func(t *testing.T) {
+	t.Run("activity rejects UUIDv4", func(t *testing.T) {
 		t.Parallel()
-		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-4000-8000-000000000001/timeline", nil)
+		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-4000-8000-000000000001/activity", nil)
 		request.SetPathValue("id", "018f1234-5678-4000-8000-000000000001")
 		response := httptest.NewRecorder()
-		DecisionTimeline(nil, slog.New(slog.NewTextHandler(io.Discard, nil)))(response, request)
+		Activity(nil, slog.New(slog.NewTextHandler(io.Discard, nil)))(response, request)
 		assert.Equal(t, http.StatusBadRequest, response.Code)
 	})
 	t.Run("retry rejects malformed ID", func(t *testing.T) {

@@ -19,13 +19,13 @@ type BanReader struct {
 
 // BanReaderStore reads the persisted bans data.
 type BanReaderStore interface {
-	ManagedBans(context.Context, model.BanFilter, string, query.Query, time.Time) (model.BanPage, error)
+	ManagedBans(context.Context, model.BanFilter, query.Query, time.Time) (model.BanPage, error)
 	BanDetails(context.Context, string, time.Time) (model.BanDetails, error)
 	ListRevisions(context.Context, query.Query, string, model.DecisionState) (model.RevisionPage, error)
 }
 
-// ManagedBans validates directory filters or selects a single retained decision.
-func (s *BanReader) ManagedBans(ctx context.Context, f model.BanFilter, id string) (model.BanPage, error) {
+// ManagedBans validates directory filters.
+func (s *BanReader) ManagedBans(ctx context.Context, f model.BanFilter) (model.BanPage, error) {
 	bounds, err := query.NewQuery(f.Page)
 	if err != nil {
 		return model.BanPage{}, err
@@ -33,14 +33,6 @@ func (s *BanReader) ManagedBans(ctx context.Context, f model.BanFilter, id strin
 
 	if f.State == "" {
 		f.State = "active"
-	}
-
-	if id != "" {
-		if !model.ValidID(id) {
-			return model.BanPage{}, query.ErrInvalid
-		}
-
-		f.State = "all"
 	}
 
 	switch f.State {
@@ -61,7 +53,7 @@ func (s *BanReader) ManagedBans(ctx context.Context, f model.BanFilter, id strin
 		return model.BanPage{}, query.ErrInvalid
 	}
 
-	return s.Store.ManagedBans(ctx, f, id, bounds, time.Now())
+	return s.Store.ManagedBans(ctx, f, bounds, time.Now())
 }
 
 // validEnforcementFilter accepts current delivery states and bans without a known status.

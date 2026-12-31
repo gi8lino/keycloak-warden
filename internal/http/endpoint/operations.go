@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/application/detection"
 	"github.com/gi8lino/keycloak-warden/internal/application/enforcement"
 	httpresponse "github.com/gi8lino/keycloak-warden/internal/http/response"
@@ -63,10 +62,10 @@ func RetryDelivery(service RetryOperations, logger *slog.Logger) http.HandlerFun
 
 // OperationalQueries exposes read-only operational projections.
 type OperationalQueries interface {
-	ManagedBans(context.Context, model.BanFilter, string) (model.BanPage, error)
+	Details(context.Context, string) (model.BanDetails, error)
+	ManagedBans(context.Context, model.BanFilter) (model.BanPage, error)
 	Activity(context.Context, string, int) (model.ActivityPage, error)
 	Health(context.Context) ([]model.DestinationHealth, error)
-	Timeline(context.Context, string, int) (model.TimelinePage, error)
 	Incidents(context.Context, detection.IncidentQuery) (model.IncidentPage, error)
 }
 
@@ -74,32 +73,6 @@ type OperationalQueries interface {
 func DeliveryHealth(service OperationalQueries, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		result, err := service.Health(r.Context())
-		if writeOverviewError(w, logger, err) {
-			return
-		}
-
-		httpresponse.Respond(w, http.StatusOK, result)
-	}
-}
-
-// DecisionTimeline returns persisted chronological decision activity.
-func DecisionTimeline(service OperationalQueries, logger *slog.Logger) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		_, page, ok := overviewQuery(w, r)
-		if !ok {
-			return
-		}
-
-		if !model.ValidID(r.PathValue("id")) {
-			httpresponse.Problem(w, http.StatusBadRequest, "Invalid decision ID.")
-			return
-		}
-
-		result, err := service.Timeline(r.Context(), r.PathValue("id"), page)
-		if errors.Is(err, bans.ErrNotFound) {
-			httpresponse.Problem(w, http.StatusNotFound, "Decision not found.")
-			return
-		}
 		if writeOverviewError(w, logger, err) {
 			return
 		}

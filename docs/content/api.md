@@ -118,7 +118,7 @@ For example, an active manual ban that has been acknowledged by a webhook might 
 }
 ```
 
-`GET /bans` returns `{ "items": [...], "nextAfterIp": "203.0.113.10" }` with at most 10 active records. Pass `after-ip` from `nextAfterIp` to read the next page; an absent cursor means the end. Pages are ordered lexically by canonical IP and reflect live state, so refresh to see new bans preceding the cursor. The CLI follows pages automatically. This replaces the previous unbounded array response; update API clients together with Warden. `GET /bans/{id}` returns one record. History uses numbered pages ordered by revision descending and destination ascending (up to 16 entries per request, with the latest 16 attempts per entry). The first page is returned by default. Request any one-based page directly with `GET /bans/{id}?history-page=100` (SQL `LIMIT/OFFSET`). To keep newer revisions from shifting page boundaries, pass the first response’s `decision.revision` as `history-through-revision` on subsequent requests. This bounds group membership; attempts and statuses can still update. The response includes `historyPage` and, when more entries exist, `historyNextPage`. Attempts omitted from an entry are indicated by `attemptsTruncated`. Completed attempts remain stored until eligible maintenance pruning; paging does not prune them. Compare `acknowledgedRevision` with that destination’s `desiredRevision`, not the aggregate IP revision. Destination state and expiry are independent. Only currently active sources are returned, and `sources` is empty for a released decision. Failed-login observation counts remain internal to detection, not part of the decision or webhook payload.
+`GET /bans?page=1` lists active decisions by default. Follow `nextPage` until it is absent or zero. `GET /bans/{id}` reads current details. Use `GET /bans/{id}/deliveries?history-page=1` to inspect delivery attempts. Set `history-through-revision` to the starting decision revision when paging through older attempts.
 
 ## Decision revision journal and current deliveries
 
@@ -128,7 +128,7 @@ Warden also exposes two authenticated, read-only cross-decision endpoints, using
 
 - `GET /decisions/history` lists **committed effective decision changes** (including extensions and releases), newest first. Each entry includes the stable decision ID, canonical IP, revision, desired state, expiry, UTC commit timestamp, cause (`automatic`, `manual`, `release`, `expiry`, or `reconciled`), and the active source snapshot (kind, reason, expiry) evaluated for that revision. Use `page=2`, `through-sequence=<first response throughSequence>` to pin subsequent pages against new inserts, `ip=203.0.113.42` (exact canonical IP), and `state=banned|unbanned` to filter.
 - `GET /deliveries` lists **only the current revision** for each persisted decision/destination, including released decisions whose unban delivery has not been acknowledged. Each row includes desired and acknowledged revision, state, status, attempt count, optional latest provider error and retry time. Use `page=2`, `status=pending|retrying|delivered|exhausted`, and `destination=edge` to filter.
-- `GET /workers` reports the enforcement, notification and maintenance worker lifecycles, current-revision delivery counts, active bans, the next source-expiry/delivery deadline, latest completed delivery attempt, and maintenance task outcomes. It is read-only and requires the same administrator token.
+- `GET /system` reports the enforcement, notification and maintenance worker lifecycles, current-revision delivery counts, active bans, the next source-expiry/delivery deadline, latest completed delivery attempt, and maintenance task outcomes. It is read-only and requires the same administrator token.
 
 Both responses use `{ "items": [...], "page": 1, "nextPage": 2 }`, with a maximum of 20 entries per page. `nextPage` is omitted for the last page. Filters are single-valued; invalid/duplicate parameters return HTTP 400. Navigation is ordered by revision commit time (and deterministic tie-breakers), with SQL LIMIT/OFFSET; new changes can shift page boundaries between requests. Use the decision detail endpoint for complete delivery attempts.
 
@@ -138,7 +138,7 @@ A `delivered` status confirms acceptance of a notification, not necessarily that
 
 ## Worker status
 
-`GET /workers` returns one read-only snapshot of the Warden background workers. It is authenticated with the same bearer token as bans and maintenance. The **enforcement** worker reports its runtime lifecycle (`idle`, `processing`, `stopped`) and persisted delivery counts for the current revision of each decision, plus the next persisted wake-up deadline and the last completed attempt. The **maintenance** worker reports its runtime state and the existing prune/optimize task statuses. The same maintenance snapshot, including `state` and `startedAt`, is also returned by `GET /maintenance`.
+`GET /system` returns one read-only snapshot of the Warden background workers. It is authenticated with the same bearer token as bans and maintenance. The **enforcement** worker reports its runtime lifecycle (`idle`, `processing`, `stopped`) and persisted delivery counts for the current revision of each decision, plus the next persisted wake-up deadline and the last completed attempt. The **maintenance** worker reports its runtime state and the existing prune/optimize task statuses. The same maintenance snapshot, including `state` and `startedAt`, is also returned by `GET /system`.
 
 The Go client provides `Client.WorkerStatus(ctx)` with typed results. The endpoint uses the application route prefix. The response has `enforcement`, `notifications`, and `maintenance` fields. Notifications include pending, retrying, delivered and exhausted counts, the next eligible deadline, the last recorded attempt time and an optional `runtime` object (absent if no worker is configured). Worker states and database counts are collected separately, so this is not a transactional snapshot.
 
@@ -176,7 +176,7 @@ Use [CLI](cli.md) for supported manual operations and [Configuration](configurat
 
 Authenticated administrator requests (the same bearer token as `/bans`) can inspect and trigger housekeeping:
 
-- `GET /maintenance` — worker lifecycle (`state`, `startedAt`) and in-process pruning/optimization task status, including last attempts and results, configured intervals (`pruneInterval`, `optimizeInterval`), and effective retention (`observationRetention`, `incidentRetention`) as Go duration strings.
+- `GET /system` — worker lifecycle (`state`, `startedAt`) and in-process pruning/optimization task status, including last attempts and results, configured intervals (`pruneInterval`, `optimizeInterval`), and effective retention (`observationRetention`, `incidentRetention`) as Go duration strings.
 - `POST /maintenance/prune` — remove expired observations, incidents, terminal notifications, historical audit records and eligible fully resolved decisions using Warden's retention settings.
 - `POST /maintenance/optimize` — invoke SQLite `PRAGMA optimize` and bounded incremental vacuum on supported databases (not a full `VACUUM`).
 
@@ -185,7 +185,7 @@ Manual operations run synchronously, return updated status, and are serialized w
 Example:
 
 ```sh
-curl -fsS -H "Authorization: Bearer $WARDEN_ADMIN_TOKEN" http://127.0.0.1:8080/maintenance
+curl -fsS -H "Authorization: Bearer $WARDEN_ADMIN_TOKEN" http://127.0.0.1:8080/system
 curl -fsS -X POST -H "Authorization: Bearer $WARDEN_ADMIN_TOKEN" http://127.0.0.1:8080/maintenance/prune
 ```
 
@@ -199,7 +199,7 @@ These authenticated application endpoints use the existing admin bearer token an
 | ------ | ---------------------------- | -------------------------------------------------------------------------------------------------- |
 | GET    | `/deliveries/health`         | Aggregate current-revision status counts per destination, including failed and exhausted releases. |
 | POST   | `/deliveries/retry`          | Requeue one exhausted current-revision delivery.                                                   |
-| GET    | `/bans/{id}/timeline?page=1` | Paginated newest-first source, revision, delivery attempt and retry activity.                      |
+| GET    | `/bans/{id}/activity?page=1` | Paginated newest-first source, revision, delivery attempt and retry activity.                      |
 
 A retry request contains `decisionId`, positive `revision`, `destination`, and nonblank `actor` (at most 512 bytes):
 
@@ -261,8 +261,8 @@ These authenticated GET routes are additive. Existing clients can continue using
 
 | Route                   | Result                                                                                    |
 | ----------------------- | ----------------------------------------------------------------------------------------- |
-| `/management/bans`      | One row per retained decision, newest change first                                        |
-| `/management/bans/{id}` | Decision, active sources, acknowledgements, enforcement status and latest linked incident |
+| `/bans`      | One row per retained decision, newest change first                                        |
+| `/bans/{id}` | Decision, active sources, acknowledgements, enforcement status and latest linked incident |
 | `/activity`             | Retained detection, source, decision, enforcement and notification events                 |
 | `/bans/{id}/activity`   | The same events scoped to one decision                                                    |
 | `/system`               | Worker state, maintenance and destination health                                          |

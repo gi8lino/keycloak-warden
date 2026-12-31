@@ -14,12 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/internal/http/endpoint"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // assertCreateBanStatus checks the response status for a request body sent to POST /bans.
@@ -243,12 +242,6 @@ func TestCreateBan(t *testing.T) {
 func TestBanAdministrationHandlers(t *testing.T) {
 	t.Parallel()
 
-	t.Run("list active", func(t *testing.T) {
-		t.Parallel()
-
-		assertBanAdministrationHandler(t, http.MethodGet, "/bans", endpoint.ListBans, "", false)
-	})
-
 	t.Run("inspect decision", func(t *testing.T) {
 		t.Parallel()
 
@@ -358,28 +351,6 @@ func TestBanAdministrationErrors(t *testing.T) {
 			t.Parallel()
 
 			assertBanAdministrationError(t, http.MethodPost, "/bans", "{\"ipAddress\":\"203.0.113.10\",\"duration\":\"1h\",\"reason\":\"test\"}", endpoint.CreateBan, errors.New("private database error"), http.StatusServiceUnavailable)
-		})
-	})
-
-	t.Run("list", func(t *testing.T) {
-		t.Parallel()
-
-		t.Run("invalid input", func(t *testing.T) {
-			t.Parallel()
-
-			assertBanAdministrationError(t, http.MethodGet, "/bans", "", endpoint.ListBans, bans.ErrInvalid, http.StatusBadRequest)
-		})
-
-		t.Run("missing decision", func(t *testing.T) {
-			t.Parallel()
-
-			assertBanAdministrationError(t, http.MethodGet, "/bans", "", endpoint.ListBans, bans.ErrNotFound, http.StatusNotFound)
-		})
-
-		t.Run("storage unavailable", func(t *testing.T) {
-			t.Parallel()
-
-			assertBanAdministrationError(t, http.MethodGet, "/bans", "", endpoint.ListBans, errors.New("private database error"), http.StatusServiceUnavailable)
 		})
 	})
 
@@ -581,17 +552,11 @@ func (s *scriptedAdministration) Destinations() model.DestinationCatalog {
 	return model.DestinationCatalog{}
 }
 
-// ListActivePage supplies an active page for HTTP adapter tests.
-func (s *scriptedAdministration) ListActivePage(ctx context.Context, now time.Time, after string) (model.ActiveBanPage, error) {
-	records, err := s.ListActive(ctx, now)
-	return model.ActiveBanPage{Items: records}, err
-}
-
 func TestListBansRejectsAmbiguousCursor(t *testing.T) {
 	t.Parallel()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	response := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/bans?after-ip=203.0.113.1&after-ip=203.0.113.2", nil)
-	endpoint.ListBans(nil, logger)(response, request)
+	endpoint.ManagedBans(nil, logger)(response, request)
 	assert.Equal(t, http.StatusBadRequest, response.Code)
 }

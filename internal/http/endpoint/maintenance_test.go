@@ -9,12 +9,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
 	"github.com/gi8lino/keycloak-warden/internal/http/endpoint"
 	"github.com/gi8lino/keycloak-warden/internal/maintenance"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // scriptedMaintenance implements maintenance operations for HTTP adapter tests.
@@ -44,20 +43,6 @@ func TestMaintenanceHandlers(t *testing.T) {
 	t.Parallel()
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-
-	t.Run("status", func(t *testing.T) {
-		t.Parallel()
-
-		service := &scriptedMaintenance{}
-		request := httptest.NewRequest(http.MethodGet, "/maintenance", nil)
-		response := httptest.NewRecorder()
-
-		endpoint.MaintenanceStatus(service)(response, request)
-
-		require.Equal(t, http.StatusOK, response.Code)
-		assert.Contains(t, response.Body.String(), `"pruneInterval":"1h0m0s"`)
-		assert.Contains(t, response.Body.String(), `"state":"idle"`)
-	})
 
 	t.Run("successful prune", func(t *testing.T) {
 		t.Parallel()

@@ -14,8 +14,23 @@ import (
 func ManagedBans(service OperationalQueries, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
-		if id != "" && r.URL.RawQuery != "" {
-			httpresponse.Problem(w, http.StatusBadRequest, "Unexpected decision filters.")
+		if id != "" {
+			if r.URL.RawQuery != "" {
+				httpresponse.Problem(w, http.StatusBadRequest, "Unexpected decision filters.")
+				return
+			}
+
+			details, err := service.Details(r.Context(), id)
+			if errors.Is(err, bans.ErrNotFound) {
+				httpresponse.Problem(w, http.StatusNotFound, "Decision not found.")
+				return
+			}
+
+			if writeOverviewError(w, logger, err) {
+				return
+			}
+
+			httpresponse.Respond(w, http.StatusOK, details)
 			return
 		}
 
@@ -33,22 +48,12 @@ func ManagedBans(service OperationalQueries, logger *slog.Logger) http.HandlerFu
 			Enforcement: v.Get("enforcement"),
 		}
 
-		result, err := service.ManagedBans(r.Context(), f, id)
+		result, err := service.ManagedBans(r.Context(), f)
 		if writeOverviewError(w, logger, err) {
 			return
 		}
 
-		if id == "" {
-			httpresponse.Respond(w, http.StatusOK, result)
-			return
-		}
-
-		if len(result.Items) == 0 {
-			httpresponse.Problem(w, http.StatusNotFound, "Decision not found.")
-			return
-		}
-
-		httpresponse.Respond(w, http.StatusOK, result.Items[0])
+		httpresponse.Respond(w, http.StatusOK, result)
 	}
 }
 
@@ -57,6 +62,12 @@ func Activity(service OperationalQueries, logger *slog.Logger) http.HandlerFunc 
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, page, ok := overviewQuery(w, r)
 		if !ok {
+			return
+		}
+
+		id := r.PathValue("id")
+		if id != "" && !model.ValidID(id) {
+			httpresponse.Problem(w, http.StatusBadRequest, "Invalid decision ID.")
 			return
 		}
 

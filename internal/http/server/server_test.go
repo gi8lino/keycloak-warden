@@ -13,14 +13,13 @@ import (
 	"time"
 
 	"github.com/containeroo/tinyflags"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
 	"github.com/gi8lino/keycloak-warden/internal/application/events"
 	"github.com/gi8lino/keycloak-warden/internal/application/ingestion"
 	"github.com/gi8lino/keycloak-warden/internal/http/server"
 	"github.com/gi8lino/keycloak-warden/internal/metrics"
 	"github.com/gi8lino/keycloak-warden/internal/signing"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // noopProcessor accepts events without generating decisions in HTTP tests.
@@ -268,6 +267,7 @@ func TestNew(t *testing.T) {
 			Secret:         tinyflags.NewSecret("keycloak-secret"),
 			AdminToken:     tinyflags.NewSecret("admin-secret"),
 			BanAdmin:       noOpBanAdministration{},
+			Operations:     testOperations{},
 			MetricsEnabled: true,
 			Metrics:        registry,
 			RoutePrefix:    "/warden",

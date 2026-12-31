@@ -8,11 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
 	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // fakeStore implements an in-memory transaction for administration service tests.
@@ -408,10 +407,4 @@ func (r *fakeStore) RememberExpiryRecipients(context.Context, string, []string, 
 // TakeExpiryRecipients reports no subscriptions in this fake.
 func (r *fakeStore) TakeExpiryRecipients(context.Context, string, string) ([]string, error) {
 	return nil, nil
-}
-
-// ListActivePage returns the fake store's active records in a bounded response.
-func (r *fakeStore) ListActivePage(ctx context.Context, now time.Time, after string) (model.ActiveBanPage, error) {
-	records, err := r.ListActive(ctx, now)
-	return model.ActiveBanPage{Items: records}, err
 }

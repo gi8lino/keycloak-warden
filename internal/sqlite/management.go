@@ -20,7 +20,7 @@ const decisionStatusSQL = ` CASE WHEN d.state='banned' AND d.expires>?1 THEN 'ac
  FROM deliveries t LEFT JOIN delivery_history h USING(ip,destination,revision) WHERE t.ip=d.ip) AS enforcement`
 
 // ManagedBans selects one page and its latest rule labels in one query.
-func (s *Store) ManagedBans(ctx context.Context, f model.BanFilter, id string, b query.Query, now time.Time) (model.BanPage, error) {
+func (s *Store) ManagedBans(ctx context.Context, f model.BanFilter, b query.Query, now time.Time) (model.BanPage, error) {
 	out := model.BanPage{Page: b.Page, Items: []model.BanSummary{}}
 
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
@@ -35,21 +35,20 @@ WITH directory AS (
  `+decisionStatusSQL+`,
  coalesce((SELECT substr(reason,1,512) FROM source_changes WHERE ip=d.ip AND reason<>'' ORDER BY id DESC LIMIT 1),'') AS reason
  FROM decisions d LEFT JOIN decision_revisions r ON r.ip=d.ip AND r.revision=d.revision
- WHERE (?2='' OR d.id=?2)
- AND (?3='' OR EXISTS(SELECT 1 FROM source_changes WHERE ip=d.ip AND kind=?3))
- AND (?4='' OR EXISTS(SELECT 1 FROM deliveries WHERE ip=d.ip AND destination=?4))
- AND (?5='' OR instr(lower(d.ip),lower(?5)) OR EXISTS(
- SELECT 1 FROM source_changes WHERE ip=d.ip AND instr(lower(reason),lower(?5)))
+ WHERE (?2='' OR EXISTS(SELECT 1 FROM source_changes WHERE ip=d.ip AND kind=?2))
+ AND (?3='' OR EXISTS(SELECT 1 FROM deliveries WHERE ip=d.ip AND destination=?3))
+ AND (?4='' OR instr(lower(d.ip),lower(?4)) OR EXISTS(
+ SELECT 1 FROM source_changes WHERE ip=d.ip AND instr(lower(reason),lower(?4)))
  OR EXISTS(SELECT 1 FROM incidents WHERE decision_id=d.id AND
- (instr(lower(rule),lower(?5)) OR instr(lower(realm_id),lower(?5)) OR instr(lower(client_id),lower(?5)) OR instr(lower(user_id),lower(?5)))))
+ (instr(lower(rule),lower(?4)) OR instr(lower(realm_id),lower(?4)) OR instr(lower(client_id),lower(?4)) OR instr(lower(user_id),lower(?4)))))
 )
 SELECT d.id,d.ip,d.revision,d.state,d.expires,lifecycle,enforcement,reason,
  coalesce(i.rule,''),coalesce(i.realm_id,'')
 FROM directory d LEFT JOIN incidents i ON i.id=(
  SELECT id FROM incidents WHERE decision_id=d.id ORDER BY id DESC LIMIT 1
 )
-WHERE (?6='all' OR lifecycle=?6) AND (?7='' OR enforcement=?7)
-ORDER BY d.changed_at DESC,d.id DESC LIMIT ?8 OFFSET ?9`, now.UnixMilli(), id, f.Source, f.Destination, f.Search, f.State, f.Enforcement, b.Limit+1, b.Offset)
+WHERE (?5='all' OR lifecycle=?5) AND (?6='' OR enforcement=?6)
+ORDER BY d.changed_at DESC,d.id DESC LIMIT ?7 OFFSET ?8`, now.UnixMilli(), f.Source, f.Destination, f.Search, f.State, f.Enforcement, b.Limit+1, b.Offset)
 	if err != nil {
 		return out, err
 	}

@@ -135,9 +135,9 @@ func (s failingOperationalQueries) Health(context.Context) ([]model.DestinationH
 	return nil, s.err
 }
 
-// Timeline returns the configured query failure.
-func (s failingOperationalQueries) Timeline(context.Context, string, int) (model.TimelinePage, error) {
-	return model.TimelinePage{}, s.err
+// Activity returns the configured query failure.
+func (s failingOperationalQueries) Activity(context.Context, string, int) (model.ActivityPage, error) {
+	return model.ActivityPage{}, s.err
 }
 
 func TestOperationalHTTPFailures(t *testing.T) {
@@ -153,12 +153,12 @@ func TestOperationalHTTPFailures(t *testing.T) {
 		assert.Contains(t, response.Body.String(), "Administrative overview unavailable.")
 		assert.NotContains(t, response.Body.String(), "private database path")
 	})
-	t.Run("missing decision timeline returns not found", func(t *testing.T) {
+	t.Run("missing decision activity returns not found", func(t *testing.T) {
 		t.Parallel()
-		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001/timeline", nil)
+		request := httptest.NewRequest(http.MethodGet, "/bans/018f1234-5678-7000-8000-000000000001/activity", nil)
 		request.SetPathValue("id", "018f1234-5678-7000-8000-000000000001")
 		response := httptest.NewRecorder()
-		DecisionTimeline(failingOperationalQueries{err: bans.ErrNotFound}, logger)(response, request)
+		Activity(failingOperationalQueries{err: bans.ErrNotFound}, logger)(response, request)
 
 		assert.Equal(t, http.StatusNotFound, response.Code)
 	})

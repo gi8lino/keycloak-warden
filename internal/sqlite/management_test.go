@@ -26,12 +26,12 @@ func TestManagementDirectory(t *testing.T) {
 		require.NoError(t, err)
 	}
 	f := model.BanFilter{Page: 1, Search: "REVIEW", Destination: "edge", Source: "manual", Enforcement: "pending"}
-	page, err := svc.ManagedBans(ctx, f, "")
+	page, err := svc.ManagedBans(ctx, f)
 	require.NoError(t, err)
 	require.Len(t, page.Items, 20)
 	require.Equal(t, 2, page.NextPage)
 	f.Page = page.NextPage
-	last, err := svc.ManagedBans(ctx, f, "")
+	last, err := svc.ManagedBans(ctx, f)
 	require.NoError(t, err)
 	require.Len(t, last.Items, 1)
 	assert.Zero(t, last.NextPage)
@@ -44,10 +44,10 @@ func TestManagementDirectory(t *testing.T) {
 	}
 	f.Page = 1
 	f.Search = "%"
-	literal, err := svc.ManagedBans(ctx, f, "")
+	literal, err := svc.ManagedBans(ctx, f)
 	require.NoError(t, err)
 	assert.Empty(t, literal.Items)
-	_, err = svc.ManagedBans(ctx, model.BanFilter{Page: 1, State: "other"}, "")
+	_, err = svc.ManagedBans(ctx, model.BanFilter{Page: 1, State: "other"})
 	assert.ErrorIs(t, err, query.ErrInvalid)
 	_, err = svc.Activity(ctx, "bad", 1)
 	assert.ErrorIs(t, err, query.ErrInvalid)
@@ -83,12 +83,12 @@ func TestManagementIncidentContext(t *testing.T) {
 	record, err := bans.ApplyManualBan(ctx, store, "203.0.113.1", now.Add(time.Hour), "review", now, []string{"edge"}, nil)
 	require.NoError(t, err)
 	f := model.BanFilter{Page: 1, Search: "hq"}
-	page, err := svc.ManagedBans(ctx, f, "")
+	page, err := svc.ManagedBans(ctx, f)
 	require.NoError(t, err)
 	assert.Empty(t, page.Items, "an unrelated incident shares this IP")
 	_, err = store.db.ExecContext(ctx, "UPDATE incidents SET decision_id=?", record.Decision.ID)
 	require.NoError(t, err)
-	page, err = svc.ManagedBans(ctx, f, "")
+	page, err = svc.ManagedBans(ctx, f)
 	require.NoError(t, err)
 	require.Len(t, page.Items, 1)
 	assert.Equal(t, "hq", page.Items[0].RealmID)

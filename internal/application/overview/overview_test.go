@@ -126,11 +126,6 @@ func (s *queryStore) DestinationHealth(context.Context) ([]model.DestinationHeal
 	return nil, nil
 }
 
-// Timeline supplies an empty timeline for unrelated tests.
-func (s *queryStore) Timeline(context.Context, string, query.Query) (model.TimelinePage, error) {
-	return model.TimelinePage{}, nil
-}
-
 // Incidents supplies an empty incident page for unrelated tests.
 func (s *queryStore) Incidents(context.Context, detection.IncidentQuery) (model.IncidentPage, error) {
 	return model.IncidentPage{}, nil

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/gi8lino/keycloak-warden/internal/application/bans"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 	"github.com/stretchr/testify/assert"
 )
@@ -19,9 +20,14 @@ type managementQueries struct {
 }
 
 // ManagedBans returns an empty directory.
-func (q *managementQueries) ManagedBans(_ context.Context, f model.BanFilter, _ string) (model.BanPage, error) {
+func (q *managementQueries) ManagedBans(_ context.Context, f model.BanFilter) (model.BanPage, error) {
 	q.filter = f
 	return model.BanPage{Items: []model.BanSummary{}, Page: f.Page}, nil
+}
+
+// Details simulates a missing retained decision.
+func (q *managementQueries) Details(context.Context, string) (model.BanDetails, error) {
+	return model.BanDetails{}, bans.ErrNotFound
 }
 
 func TestManagementRequests(t *testing.T) {
@@ -29,18 +35,18 @@ func TestManagementRequests(t *testing.T) {
 	q := &managementQueries{}
 	mux := http.NewServeMux()
 	h := ManagedBans(q, slog.Default())
-	mux.Handle("GET /management/bans", h)
-	mux.Handle("GET /management/bans/{id}", h)
+	mux.Handle("GET /bans", h)
+	mux.Handle("GET /bans/{id}", h)
 	w := httptest.NewRecorder()
-	mux.ServeHTTP(w, httptest.NewRequest("GET", "/management/bans?page=2&state=all&q=portal&source=automatic&destination=edge&enforcement=exhausted", nil))
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/bans?page=2&state=all&q=portal&source=automatic&destination=edge&enforcement=exhausted", nil))
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, model.BanFilter{Page: 2, State: "all", Search: "portal", Source: "automatic", Destination: "edge", Enforcement: "exhausted"}, q.filter)
 	for _, suffix := range []string{"?page=0", "?q=a&q=b", "?unexpected=x"} {
 		w = httptest.NewRecorder()
-		mux.ServeHTTP(w, httptest.NewRequest("GET", "/management/bans"+suffix, nil))
+		mux.ServeHTTP(w, httptest.NewRequest("GET", "/bans"+suffix, nil))
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	}
 	w = httptest.NewRecorder()
-	mux.ServeHTTP(w, httptest.NewRequest("GET", "/management/bans/018f1234-5678-7000-8000-000000000001", nil))
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/bans/018f1234-5678-7000-8000-000000000001", nil))
 	assert.Equal(t, http.StatusNotFound, w.Code)
 }

@@ -82,11 +82,11 @@ The `bans` application package evaluates source extension and effective decision
 
 ## Worker observability
 
-The background workers run independently: the enforcement worker handles ban expiry, destination delivery and retries, the maintenance worker handles scheduled database pruning and optimization, and the optional notification worker handles incident delivery. All three runners expose concurrency-safe `Snapshot()` methods. The maintenance snapshot also backs `GET /maintenance`; enforcement queue statistics and deadlines remain in SQLite, not in the runner. The authenticated `GET /workers` endpoint combines these snapshots with persisted queue counts and deadlines.
+The background workers run independently: the enforcement worker handles ban expiry, destination delivery and retries, the maintenance worker handles scheduled database pruning and optimization, and the optional notification worker handles incident delivery. All three runners expose concurrency-safe `Snapshot()` methods. The maintenance snapshot also backs `GET /system`; enforcement queue statistics and deadlines remain in SQLite, not in the runner. The authenticated `GET /system` endpoint combines these snapshots with persisted queue counts and deadlines.
 
 ```mermaid
 flowchart TD
-    UI["Authenticated GET /workers"] --> S["Worker status service"]
+    UI["Authenticated GET /system"] --> S["Worker status service"]
     S --> A["Enforcement runner"]
     S --> N["Notification runner"]
     S --> DBN["SQLite notification counts and deadline"]

@@ -25,6 +25,7 @@ import (
 	"github.com/gi8lino/keycloak-warden/internal/application/ingestion"
 	"github.com/gi8lino/keycloak-warden/internal/application/notifications"
 	"github.com/gi8lino/keycloak-warden/internal/application/overview"
+	"github.com/gi8lino/keycloak-warden/internal/http/endpoint"
 	"github.com/gi8lino/keycloak-warden/internal/http/server"
 	"github.com/gi8lino/keycloak-warden/internal/maintenance"
 	"github.com/gi8lino/keycloak-warden/internal/metrics"
@@ -104,6 +105,7 @@ func liveBanHandlers(t *testing.T) (http.Handler, http.Handler) {
 		Readiness:  store,
 		Processor:  noopProcessor{},
 		BanAdmin:   service,
+		Operations: testReaders(t, store),
 	})
 
 	return h.Application, h.Management
@@ -192,8 +194,8 @@ func TestNewApplication(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, listed.Code)
 
-		var active model.ActiveBanPage
-		var all []model.Record
+		var active model.BanPage
+		var all []model.BanSummary
 
 		require.NoError(t, json.Unmarshal(listed.Body.Bytes(), &active))
 		all = active.Items
@@ -276,6 +278,7 @@ func TestNewApplication(t *testing.T) {
 			AdminToken: tinyflags.NewSecret("admin-token"),
 			Logger:     slog.Default(),
 			BanAdmin:   service,
+			Operations: testReaders(t, store),
 			Processor:  ingest,
 			Readiness:  store,
 		}).Application
@@ -284,14 +287,17 @@ func TestNewApplication(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, listed.Code, listed.Body.String())
 
-		var active model.ActiveBanPage
-		var all []model.Record
+		var active model.BanPage
+		var all []model.BanSummary
 
 		require.NoError(t, json.Unmarshal(listed.Body.Bytes(), &active))
 		all = active.Items
 		require.Len(t, all, 1)
-		require.Len(t, all[0].Sources, 1)
-		assert.Equal(t, model.SourceAutomatic, all[0].Sources[0].Kind)
+		detail := adminRequest(application, http.MethodGet, "/bans/"+all[0].Decision.ID, "admin-token", "")
+		var details model.BanDetails
+		require.NoError(t, json.Unmarshal(detail.Body.Bytes(), &details))
+		require.Len(t, details.Sources, 1)
+		assert.Equal(t, model.SourceAutomatic, details.Sources[0].Kind)
 
 		removed := adminRequest(application, http.MethodPost, "/bans/"+auto.ID+"/release", "admin-token", "{}")
 
@@ -336,6 +342,7 @@ func TestNewApplication(t *testing.T) {
 			Readiness:  readiness(true),
 			AdminToken: tinyflags.NewSecret("admin"),
 			BanAdmin:   noOpBanAdministration{},
+			Operations: testOperations{},
 		})
 		req := httptest.NewRequest(http.MethodPost, "/bans", nil)
 		req.Header.Add("Authorization", "Bearer admin")
@@ -356,6 +363,7 @@ func TestNewApplication(t *testing.T) {
 			Readiness:  readiness(true),
 			AdminToken: tinyflags.NewSecret("admin"),
 			BanAdmin:   noOpBanAdministration{},
+			Operations: testOperations{},
 		})
 		req := httptest.NewRequest(http.MethodGet, "/bans", nil)
 		req.Header.Set("Authorization", "Basic admin")
@@ -375,6 +383,7 @@ func TestNewApplication(t *testing.T) {
 			Readiness:  readiness(true),
 			AdminToken: tinyflags.NewSecret("admin"),
 			BanAdmin:   noOpBanAdministration{},
+			Operations: testOperations{},
 		})
 
 		assert.Equal(t, http.StatusUnauthorized, adminRequest(h.Application, http.MethodGet, "/bans", "secret", "").Code)
@@ -649,6 +658,8 @@ func assertMaintenanceRoute(t *testing.T, method, path, token, provided string, 
 	handlers := server.New(server.Config{
 		AdminToken:  tinyflags.NewSecret(token),
 		Maintenance: testMaintenance{},
+		Operations:  testOperations{},
+		Workers:     testWorkerStatus{},
 		Logger:      slog.Default(),
 	})
 
@@ -670,7 +681,7 @@ func TestMaintenanceRouteAuth(t *testing.T) {
 	t.Run("status route disabled without admin token", func(t *testing.T) {
 		t.Parallel()
 
-		assertMaintenanceRoute(t, http.MethodGet, "/maintenance", "", "", http.StatusNotFound)
+		assertMaintenanceRoute(t, http.MethodGet, "/system", "", "", http.StatusNotFound)
 	})
 
 	t.Run("prune route disabled without admin token", func(t *testing.T) {
@@ -688,7 +699,7 @@ func TestMaintenanceRouteAuth(t *testing.T) {
 	t.Run("status rejects missing credential", func(t *testing.T) {
 		t.Parallel()
 
-		assertMaintenanceRoute(t, http.MethodGet, "/maintenance", "admin", "", http.StatusUnauthorized)
+		assertMaintenanceRoute(t, http.MethodGet, "/system", "admin", "", http.StatusUnauthorized)
 	})
 
 	t.Run("prune rejects missing credential", func(t *testing.T) {
@@ -706,7 +717,7 @@ func TestMaintenanceRouteAuth(t *testing.T) {
 	t.Run("status rejects invalid credential", func(t *testing.T) {
 		t.Parallel()
 
-		assertMaintenanceRoute(t, http.MethodGet, "/maintenance", "admin", "wrong", http.StatusUnauthorized)
+		assertMaintenanceRoute(t, http.MethodGet, "/system", "admin", "wrong", http.StatusUnauthorized)
 	})
 
 	t.Run("prune rejects invalid credential", func(t *testing.T) {
@@ -724,7 +735,7 @@ func TestMaintenanceRouteAuth(t *testing.T) {
 	t.Run("status accepts valid credential", func(t *testing.T) {
 		t.Parallel()
 
-		assertMaintenanceRoute(t, http.MethodGet, "/maintenance", "admin", "admin", http.StatusOK)
+		assertMaintenanceRoute(t, http.MethodGet, "/system", "admin", "admin", http.StatusOK)
 	})
 
 	t.Run("prune accepts valid credential", func(t *testing.T) {
@@ -863,11 +874,13 @@ func TestWorkersRoute(t *testing.T) {
 		t.Parallel()
 
 		handlers := newTestServer(server.Config{
-			Workers: testWorkerStatus{},
-			Logger:  slog.Default(),
+			Operations:  testOperations{},
+			Maintenance: testMaintenance{},
+			Workers:     testWorkerStatus{},
+			Logger:      slog.Default(),
 		})
 		response := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/workers", nil))
+		handlers.Application.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/system", nil))
 
 		assert.Equal(t, http.StatusNotFound, response.Code)
 	})
@@ -876,12 +889,14 @@ func TestWorkersRoute(t *testing.T) {
 		t.Parallel()
 
 		handlers := newTestServer(server.Config{
-			AdminToken: tinyflags.NewSecret("secret"),
-			Workers:    testWorkerStatus{},
-			Logger:     slog.Default(),
+			AdminToken:  tinyflags.NewSecret("secret"),
+			Operations:  testOperations{},
+			Maintenance: testMaintenance{},
+			Workers:     testWorkerStatus{},
+			Logger:      slog.Default(),
 		})
 		response := httptest.NewRecorder()
-		handlers.Application.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/workers", nil))
+		handlers.Application.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/system", nil))
 
 		assert.Equal(t, http.StatusUnauthorized, response.Code)
 	})
@@ -890,11 +905,13 @@ func TestWorkersRoute(t *testing.T) {
 		t.Parallel()
 
 		handlers := newTestServer(server.Config{
-			AdminToken: tinyflags.NewSecret("secret"),
-			Workers:    testWorkerStatus{},
-			Logger:     slog.Default(),
+			AdminToken:  tinyflags.NewSecret("secret"),
+			Operations:  testOperations{},
+			Maintenance: testMaintenance{},
+			Workers:     testWorkerStatus{},
+			Logger:      slog.Default(),
 		})
-		request := httptest.NewRequest(http.MethodGet, "/workers", nil)
+		request := httptest.NewRequest(http.MethodGet, "/system", nil)
 		request.Header.Set("Authorization", "Bearer secret")
 		response := httptest.NewRecorder()
 		handlers.Application.ServeHTTP(response, request)
@@ -913,10 +930,12 @@ func TestWorkersRoute(t *testing.T) {
 		handlers := newTestServer(server.Config{
 			AdminToken:  tinyflags.NewSecret("secret"),
 			RoutePrefix: "/warden",
+			Operations:  testOperations{},
+			Maintenance: testMaintenance{},
 			Workers:     testWorkerStatus{},
 			Logger:      slog.Default(),
 		})
-		request := httptest.NewRequest(http.MethodGet, "/warden/workers", nil)
+		request := httptest.NewRequest(http.MethodGet, "/warden/system", nil)
 		request.Header.Set("Authorization", "Bearer secret")
 		response := httptest.NewRecorder()
 		handlers.Application.ServeHTTP(response, request)
@@ -928,16 +947,18 @@ func TestWorkersRoute(t *testing.T) {
 		t.Parallel()
 
 		handlers := newTestServer(server.Config{
-			AdminToken: tinyflags.NewSecret("secret"),
-			Workers:    testWorkerStatus{err: errors.New("private database diagnostic")},
-			Logger:     slog.Default(),
+			AdminToken:  tinyflags.NewSecret("secret"),
+			Operations:  testOperations{},
+			Maintenance: testMaintenance{},
+			Workers:     testWorkerStatus{err: errors.New("private database diagnostic")},
+			Logger:      slog.Default(),
 		})
-		request := httptest.NewRequest(http.MethodGet, "/workers", nil)
+		request := httptest.NewRequest(http.MethodGet, "/system", nil)
 		request.Header.Set("Authorization", "Bearer secret")
 		response := httptest.NewRecorder()
 		handlers.Application.ServeHTTP(response, request)
 
-		assert.Equal(t, http.StatusInternalServerError, response.Code)
+		assert.Equal(t, http.StatusServiceUnavailable, response.Code)
 		assert.NotContains(t, response.Body.String(), "private database diagnostic")
 	})
 }
@@ -956,8 +977,21 @@ func (noOpBanAdministration) Destinations() model.DestinationCatalog {
 	return model.DestinationCatalog{}
 }
 
-// ListActivePage supplies an active page for HTTP adapter tests.
-func (s noOpBanAdministration) ListActivePage(ctx context.Context, now time.Time, after string) (model.ActiveBanPage, error) {
-	records, err := s.ListActive(ctx, now)
-	return model.ActiveBanPage{Items: records}, err
+// testOperations supplies the system page with empty destination health.
+type testOperations struct{ endpoint.OperationalQueries }
+
+// Health returns an empty catalog.
+func (testOperations) Health(context.Context) ([]model.DestinationHealth, error) { return nil, nil }
+
+// testReaders wires live ban queries to the test database.
+func testReaders(t *testing.T, store *sqlite.Store) *overview.Service {
+	t.Helper()
+	svc, err := overview.NewService(store)
+	require.NoError(t, err)
+	return svc
+}
+
+// ManagedBans supplies an empty directory for route and metrics tests.
+func (testOperations) ManagedBans(context.Context, model.BanFilter) (model.BanPage, error) {
+	return model.BanPage{Page: 1, Items: []model.BanSummary{}}, nil
 }

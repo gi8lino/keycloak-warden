@@ -68,7 +68,7 @@ warden maintenance prune --admin-token="$WARDEN_ADMIN_TOKEN"
 warden maintenance optimize --admin-token="$WARDEN_ADMIN_TOKEN"
 ```
 
-All three commands call the running application's authenticated HTTP API; they do **not** open the SQLite database directly. `status` uses `GET /maintenance`; `prune` and `optimize` use `POST /maintenance/prune` and `POST /maintenance/optimize` respectively. They print the updated maintenance status in the selected output format.
+All three commands call the running application's authenticated HTTP API; they do **not** open the SQLite database directly. `status` uses `GET /system`; `prune` and `optimize` use `POST /maintenance/prune` and `POST /maintenance/optimize` respectively. They print the updated maintenance status in the selected output format.
 
 As with the ban commands, specify `--application-url` for remote Warden instances, e.g. `--application-url=https://warden.example/warden`. If another maintenance run is already in progress, the API returns `409 Conflict`, and the CLI reports the error.
 

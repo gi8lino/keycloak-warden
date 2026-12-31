@@ -4,7 +4,6 @@ import (
 	"net/http"
 
 	httpkitmiddleware "github.com/containeroo/httpkit/middleware"
-
 	"github.com/gi8lino/keycloak-warden/internal/http/endpoint"
 	"github.com/gi8lino/keycloak-warden/internal/http/middleware"
 	"github.com/gi8lino/keycloak-warden/internal/maintenance"
@@ -36,11 +35,7 @@ func registerBanRoutes(mux *http.ServeMux, config Config, guard httpkitmiddlewar
 		endpoint.CreateBan(config.BanAdmin, config.Logger),
 		guard,
 	))
-	mux.Handle("GET /bans", httpkitmiddleware.Chain(
-		endpoint.ListBans(config.BanAdmin, config.Logger),
-		guard,
-	))
-	mux.Handle("GET /bans/{id}", httpkitmiddleware.Chain(
+	mux.Handle("GET /bans/{id}/deliveries", httpkitmiddleware.Chain(
 		endpoint.GetBan(config.BanAdmin, config.Logger),
 		guard,
 	))
@@ -95,7 +90,7 @@ func registerNotificationRoutes(mux *http.ServeMux, config Config, guard httpkit
 // registerOperationalRoutes registers incident, maintenance and worker diagnostics.
 func registerOperationalRoutes(mux *http.ServeMux, config Config, guard httpkitmiddleware.Middleware) {
 	if config.Operations != nil {
-		for _, path := range []string{"GET /management/bans", "GET /management/bans/{id}"} {
+		for _, path := range []string{"GET /bans", "GET /bans/{id}"} {
 			mux.Handle(path, httpkitmiddleware.Chain(endpoint.ManagedBans(config.Operations, config.Logger), guard))
 		}
 		for _, path := range []string{"GET /activity", "GET /bans/{id}/activity"} {
@@ -108,10 +103,6 @@ func registerOperationalRoutes(mux *http.ServeMux, config Config, guard httpkitm
 			endpoint.DeliveryHealth(config.Operations, config.Logger),
 			guard,
 		))
-		mux.Handle("GET /bans/{id}/timeline", httpkitmiddleware.Chain(
-			endpoint.DecisionTimeline(config.Operations, config.Logger),
-			guard,
-		))
 		mux.Handle("GET /incidents", httpkitmiddleware.Chain(
 			endpoint.Incidents(config.Operations, config.Logger),
 			guard,
@@ -119,10 +110,6 @@ func registerOperationalRoutes(mux *http.ServeMux, config Config, guard httpkitm
 	}
 
 	if config.Maintenance != nil {
-		mux.Handle("GET /maintenance", httpkitmiddleware.Chain(
-			endpoint.MaintenanceStatus(config.Maintenance),
-			guard,
-		))
 		mux.Handle("POST /maintenance/prune", httpkitmiddleware.Chain(
 			endpoint.RunMaintenance(config.Maintenance, config.Logger, maintenance.OperationPrune),
 			guard,
@@ -133,10 +120,4 @@ func registerOperationalRoutes(mux *http.ServeMux, config Config, guard httpkitm
 		))
 	}
 
-	if config.Workers != nil {
-		mux.Handle("GET /workers", httpkitmiddleware.Chain(
-			endpoint.Workers(config.Workers, config.Logger),
-			guard,
-		))
-	}
 }

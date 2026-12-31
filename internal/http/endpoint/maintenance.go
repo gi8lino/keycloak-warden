@@ -23,13 +23,6 @@ type MaintenanceOperations interface {
 	Trigger(context.Context, maintenance.Operation) error
 }
 
-// MaintenanceStatus returns scheduler state to authenticated administrators.
-func MaintenanceStatus(operations MaintenanceOperations) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		httpresponse.Respond(w, http.StatusOK, operations.Snapshot())
-	}
-}
-
 // RunMaintenance manually runs a supported cleanup or optimization operation.
 func RunMaintenance(
 	operations MaintenanceOperations,

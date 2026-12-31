@@ -11,10 +11,10 @@ import (
 func TestOperationalQueryValidation(t *testing.T) {
 	t.Parallel()
 
-	t.Run("rejects invalid timeline pages without persistence", func(t *testing.T) {
+	t.Run("rejects invalid activity pages without persistence", func(t *testing.T) {
 		t.Parallel()
 		service := &Service{}
-		_, err := service.Timeline(t.Context(), "decision", 0)
+		_, err := service.Activity(t.Context(), "decision", 0)
 		require.ErrorIs(t, err, query.ErrInvalid)
 	})
 

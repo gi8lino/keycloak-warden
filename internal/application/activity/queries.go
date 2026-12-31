@@ -16,7 +16,6 @@ type ActivityReader struct {
 // ActivityReaderStore reads the persisted activity data.
 type ActivityReaderStore interface {
 	Activity(context.Context, string, query.Query) (model.ActivityPage, error)
-	Timeline(context.Context, string, query.Query) (model.TimelinePage, error)
 }
 
 // Activity selects one bounded chronological page, optionally scoped by decision ID.
@@ -31,14 +30,4 @@ func (s *ActivityReader) Activity(ctx context.Context, id string, page int) (mod
 	}
 
 	return s.Store.Activity(ctx, id, bounds)
-}
-
-// Timeline returns a bounded chronology for a stable decision identifier.
-func (s *ActivityReader) Timeline(ctx context.Context, id string, page int) (model.TimelinePage, error) {
-	bounds, err := query.NewQuery(page)
-	if err != nil {
-		return model.TimelinePage{}, err
-	}
-
-	return s.Store.Timeline(ctx, id, bounds)
 }
