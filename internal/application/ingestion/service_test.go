@@ -77,7 +77,7 @@ func (tx *fakeTx) CountMatches(_ context.Context, q detection.MatchQuery) (int, 
 }
 
 // RecordIncident accepts named threshold hits.
-func (tx *fakeTx) RecordIncident(context.Context, model.Incident, []string) (string, error) {
+func (tx *fakeTx) RecordIncident(context.Context, model.Incident) (string, error) {
 	return "018f1234-5678-7000-8000-000000000001", nil
 }
 

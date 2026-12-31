@@ -8,8 +8,8 @@ import (
 	"github.com/gi8lino/keycloak-warden/pkg/model"
 )
 
-// RecordIncident persists a threshold hit and its notification jobs atomically.
-func (t *transaction) RecordIncident(ctx context.Context, item model.Incident, destinations []string) (string, error) {
+// RecordIncident persists a threshold hit.
+func (t *transaction) RecordIncident(ctx context.Context, item model.Incident) (string, error) {
 	item.ID = uuid.NewV7().String()
 	var banUntil, effectiveBanUntil any
 	if item.BanUntil != nil {
@@ -125,15 +125,6 @@ VALUES (
 		item.DecisionRevision,
 	)
 	if err != nil {
-		return "", err
-	}
-
-	if err := t.EnqueueNotification(ctx, model.Notification{
-		ID:       item.ID,
-		Kind:     model.NotificationIncident,
-		At:       item.At,
-		Incident: &item,
-	}, destinations); err != nil {
 		return "", err
 	}
 

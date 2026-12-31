@@ -20,8 +20,8 @@ type Transaction interface {
 	RecordEvent(context.Context, events.Envelope, time.Time, bool) (bool, error)
 	// CountMatches returns observations matching a rule within its window.
 	CountMatches(context.Context, detection.MatchQuery) (int, error)
-	// RecordIncident stores a named threshold hit and queues selected notifications.
-	RecordIncident(context.Context, model.Incident, []string) (string, error)
+	// RecordIncident stores a named threshold hit.
+	RecordIncident(context.Context, model.Incident) (string, error)
 	// Ban policy reads and writes share this observation transaction.
 	bans.Transaction
 }
@@ -255,12 +255,23 @@ func persistIncidents(
 		attachBanOutcome(incident, now, requested, effective)
 		recipients := notificationDestinations[incident.Rule]
 
-		id, err := tx.RecordIncident(ctx, *incident, recipients)
+		id, err := tx.RecordIncident(ctx, *incident)
 		if err != nil {
 			return err
 		}
 
 		incident.ID = id
+
+		if len(recipients) > 0 {
+			if err := tx.EnqueueNotification(ctx, model.Notification{
+				ID:       incident.ID,
+				Kind:     model.NotificationIncident,
+				At:       incident.At,
+				Incident: incident,
+			}, recipients); err != nil {
+				return err
+			}
+		}
 
 		if effective != nil && incident.BanUntil != nil {
 			if err := tx.RememberExpiryRecipients(ctx, result.IP, incident.BanDestinations, recipients); err != nil {

@@ -792,3 +792,87 @@ func TestIncidentReferencesExistingDecision(t *testing.T) {
 	assert.Equal(t, existing.Decision.ID, page.Items[0].DecisionID)
 	assert.Equal(t, existing.Decision.Revision, page.Items[0].DecisionRevision)
 }
+
+func TestIncidentNotificationRollback(t *testing.T) {
+	t.Parallel()
+
+	store := openAtomicityStore(t)
+	ctx := t.Context()
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	ip := "203.0.113.41"
+	require.NoError(t, store.BindNotificationIdentities(ctx, map[string]string{"ops": "one"}))
+
+	rule := ipRule(t, "notify", 1, time.Minute)
+	rule.Actions.Notify = []string{"ops"}
+	service, err := ingestion.New(store, withTestDestinations([]detection.Rule{rule}, []string{"edge"}), bans.Policy{})
+	require.NoError(t, err)
+
+	_, err = store.db.Exec(`
+CREATE TRIGGER reject_notification BEFORE INSERT ON notification_deliveries
+BEGIN
+    SELECT RAISE(ABORT, 'injected notification failure');
+END
+`)
+	require.NoError(t, err)
+
+	event := namedLogin(t, "one", "hq", "user", ip, now)
+	clock := func() time.Time { return now }
+	_, err = service.Process(ctx, event, clock)
+	require.ErrorContains(t, err, "injected notification failure")
+
+	var incidents, observations, decisions, sources, deliveries, notifications int
+	require.NoError(t, store.db.QueryRowContext(ctx, `
+SELECT
+    (SELECT COUNT(*) FROM incidents),
+    (SELECT COUNT(*) FROM event_observations),
+    (SELECT COUNT(*) FROM decisions),
+    (SELECT COUNT(*) FROM ban_sources),
+    (SELECT COUNT(*) FROM deliveries),
+    (SELECT COUNT(*) FROM notification_deliveries)
+`).Scan(&incidents, &observations, &decisions, &sources, &deliveries, &notifications))
+	assert.Zero(t, incidents)
+	assert.Zero(t, observations)
+	assert.Zero(t, decisions)
+	assert.Zero(t, sources)
+	assert.Zero(t, deliveries)
+	assert.Zero(t, notifications)
+
+	select {
+	case <-store.NotificationWakeup():
+		t.Fatal("failed transaction must not wake the notification worker")
+	default:
+	}
+
+	select {
+	case <-store.EnforcementWakeup():
+		t.Fatal("failed transaction must not wake the enforcement worker")
+	default:
+	}
+
+	_, err = store.db.Exec("DROP TRIGGER reject_notification")
+	require.NoError(t, err)
+
+	result, err := service.Process(ctx, event, clock)
+	require.NoError(t, err)
+	require.Len(t, result.Incidents, 1)
+
+	job, err := store.NextNotification(ctx, now)
+	require.NoError(t, err)
+	require.NotNil(t, job)
+	require.NotNil(t, job.Notification.Incident)
+	assert.Equal(t, result.Incidents[0].ID, job.Notification.ID)
+	assert.Equal(t, result.Incidents[0].ID, job.Notification.Incident.ID)
+	assert.Equal(t, "ops", job.Destination)
+
+	select {
+	case <-store.NotificationWakeup():
+	default:
+		t.Fatal("committed transaction must wake the notification worker")
+	}
+
+	select {
+	case <-store.EnforcementWakeup():
+	default:
+		t.Fatal("committed transaction must wake the enforcement worker")
+	}
+}
