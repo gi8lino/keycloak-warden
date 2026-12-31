@@ -61,6 +61,10 @@ func TestManagementIncidentContext(t *testing.T) {
 	require.NoError(t, store.FinishNotification(ctx, job, notifications.Complete(job, nil, 1, now, time.Second)))
 	svc, err := overview.NewService(store)
 	require.NoError(t, err)
+	// Activity must not depend on the outbound webhook representation.
+	_, err = store.db.ExecContext(ctx, "UPDATE notification_deliveries SET payload='{}' WHERE id=?", job.ID)
+	require.NoError(t, err)
+
 	global, err := svc.Activity(ctx, "", 1)
 	require.NoError(t, err)
 	var actions []string
@@ -68,6 +72,10 @@ func TestManagementIncidentContext(t *testing.T) {
 		if e.Kind == model.TimelineNotification {
 			actions = append(actions, e.Action)
 			assert.Equal(t, job.ID, e.Reference)
+			assert.Equal(t, job.Notification.Incident.IP, e.IP)
+			if e.Action == "queued" {
+				assert.Equal(t, job.Notification.At.UnixMilli(), e.At.UnixMilli())
+			}
 		}
 	}
 	assert.ElementsMatch(t, []string{"queued", "delivered"}, actions)

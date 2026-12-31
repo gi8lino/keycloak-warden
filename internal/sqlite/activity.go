@@ -4,18 +4,17 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
+
 	"github.com/gi8lino/keycloak-warden/internal/application/overview"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
-	"time"
 )
 
 // activitySQL joins IP-keyed child records to their owning decision. Incidents
 // and notifications carry their own decision IDs and can outlive a ban.
 const activitySQL = `
 WITH notices AS (
- SELECT id,destination,kind,payload,sequence,
- coalesce(json_extract(payload,'$.incident.decisionId'),json_extract(payload,'$.manual.decision.id'),json_extract(payload,'$.expiry.decision.id'),'') AS owner,
- coalesce(json_extract(payload,'$.incident.ipAddress'),json_extract(payload,'$.manual.decision.ipAddress'),json_extract(payload,'$.expiry.decision.ipAddress'),'') AS ip
+ SELECT id,destination,kind,occurred_at,sequence,decision_id AS owner,ip
  FROM notification_deliveries
 ), events(at,kind,action,owner,ip,revision,destination,detail,actor,attempt,reference,seq,expires,state,source) AS (
  SELECT changed_at,'source',action,d.id,s.ip,0,destination,reason,'',0,'',s.id,s.expires,'',s.kind
@@ -33,7 +32,7 @@ WITH notices AS (
  SELECT observed_at,'incident',rule,decision_id,ip,decision_revision,'',trim(event_type||' '||operation_type||' '||resource_type)||' · '||realm_id,'',0,id,id,ban_until,'',''
  FROM incidents
  UNION ALL
- SELECT cast(round(unixepoch(json_extract(payload,'$.at'),'subsec')*1000) AS INTEGER),'notification','queued',owner,ip,0,destination,kind,'',0,id,sequence,NULL,'',''
+ SELECT occurred_at,'notification','queued',owner,ip,0,destination,kind,'',0,id,sequence,NULL,'',''
  FROM notices
  UNION ALL
  SELECT completed_at,'notification',iif(error IS NULL,'delivered','failed'),owner,ip,0,destination,coalesce(error,kind),'',number,n.id,sequence,NULL,'',''

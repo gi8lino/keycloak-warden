@@ -30,11 +30,21 @@ func (t *transaction) EnqueueNotification(ctx context.Context, occurrence model.
 		return err
 	}
 
+	decisionID, incidentID, ip := notificationReferences(occurrence)
+	at := occurrence.At.UnixMilli()
+	const insert = `
+INSERT INTO notification_deliveries (
+ id, occurrence_id, kind, destination, payload, next_at, identity,
+ decision_id, incident_id, ip, occurred_at
+) VALUES (?1, ?2, ?3, ?4, ?5, ?6,
+ (SELECT identity FROM notification_identities WHERE name = ?4), ?7, ?8, ?9, ?6)`
+
 	for _, destination := range destinations {
-		if _, err := t.tx.ExecContext(ctx, `
-INSERT INTO notification_deliveries (id, occurrence_id, kind, destination, payload, next_at, identity)
-VALUES (?, ?, ?, ?, ?, ?, (SELECT identity FROM notification_identities WHERE name = ?))
-`, uuid.NewV7().String(), occurrence.ID, occurrence.Kind, destination, string(payload), occurrence.At.UnixMilli(), destination); err != nil {
+		_, err := t.tx.ExecContext(ctx, insert,
+			uuid.NewV7().String(), occurrence.ID, occurrence.Kind, destination,
+			string(payload), at, decisionID, incidentID, ip,
+		)
+		if err != nil {
 			return err
 		}
 	}
@@ -42,6 +52,20 @@ VALUES (?, ?, ?, ?, ?, ?, (SELECT identity FROM notification_identities WHERE na
 	t.notificationChanged = true
 
 	return nil
+}
+
+// notificationReferences preserves the original links even after decision cleanup.
+func notificationReferences(n model.Notification) (decisionID, incidentID, ip string) {
+	switch {
+	case n.Incident != nil:
+		return n.Incident.DecisionID, n.Incident.ID, n.Incident.IP
+	case n.Manual != nil:
+		return n.Manual.Decision.ID, "", n.Manual.Decision.IP
+	case n.Expiry != nil:
+		return n.Expiry.Decision.ID, "", n.Expiry.Decision.IP
+	}
+
+	return "", "", ""
 }
 
 // ManagedNotificationTargets returns destinations with unfinished occurrence work or expiry subscriptions.
