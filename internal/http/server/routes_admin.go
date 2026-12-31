@@ -29,6 +29,7 @@ func registerBanRoutes(mux *http.ServeMux, config Config, guard httpkitmiddlewar
 		return
 	}
 
+	mux.Handle("GET /configuration", httpkitmiddleware.Chain(endpoint.Configuration(config.BanAdmin, config.Rules), guard))
 	mux.Handle("GET /destinations", httpkitmiddleware.Chain(endpoint.Destinations(config.BanAdmin), guard))
 
 	mux.Handle("POST /bans", httpkitmiddleware.Chain(

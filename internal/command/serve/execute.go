@@ -33,7 +33,8 @@ func execute(
 ) (err error) {
 	logger := options.Logger
 
-	processor, err := ingestion.New(store, options.Config.Rules.Ordered(), policy)
+	rules := options.Config.Rules.Ordered()
+	processor, err := ingestion.New(store, rules, policy)
 	if err != nil {
 		return err
 	}
@@ -102,6 +103,7 @@ func execute(
 		Secret:            options.SnitchSecret,
 		AdminToken:        options.AdminToken,
 		BanAdmin:          banAdmin,
+		Rules:             rules,
 		Overview:          overviewService,
 		Retry:             retryService,
 		Operations:        overviewService,

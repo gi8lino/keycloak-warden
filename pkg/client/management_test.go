@@ -55,6 +55,9 @@ func TestManagementClient(t *testing.T) {
 	_, err = c.SystemStatus(ctx)
 	require.NoError(t, err)
 
+	_, err = c.Configuration(ctx)
+	require.NoError(t, err)
+
 	_, err = c.Activity(ctx, "bad", 1)
 	require.Error(t, err)
 
@@ -65,5 +68,6 @@ func TestManagementClient(t *testing.T) {
 		"/admin/bans/" + id + "/activity?page=2",
 		"/admin/activity?page=1",
 		"/admin/system",
+		"/admin/configuration",
 	}, paths)
 }

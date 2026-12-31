@@ -7,6 +7,7 @@ import (
 	appkithttpserver "github.com/containeroo/appkit/httpserver"
 
 	"github.com/containeroo/tinyflags"
+	"github.com/gi8lino/keycloak-warden/internal/application/detection"
 	"github.com/gi8lino/keycloak-warden/internal/http/endpoint"
 )
 
@@ -24,6 +25,8 @@ type Config struct {
 	Secret tinyflags.Secret
 	// AdminToken enables and authenticates the administrative API.
 	AdminToken tinyflags.Secret
+	// Rules contains the enabled rules passed to ingestion.
+	Rules []detection.Rule
 	// BanAdmin performs validated ban administration.
 	BanAdmin endpoint.BanAdministration
 	// Overview exposes authenticated cross-decision read-only listings.

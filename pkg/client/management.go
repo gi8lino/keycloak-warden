@@ -73,3 +73,11 @@ func (c *Client) SystemStatus(ctx context.Context) (model.SystemStatus, error) {
 	err := c.do(ctx, http.MethodGet, "/system", nil, &out)
 	return out, err
 }
+
+// Configuration reads enabled rules and public destination settings.
+func (c *Client) Configuration(ctx context.Context) (model.Configuration, error) {
+	var out model.Configuration
+
+	err := c.do(ctx, http.MethodGet, "/configuration", nil, &out)
+	return out, err
+}

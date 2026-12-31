@@ -246,29 +246,38 @@ Decision, incident and notification delivery IDs are canonical lowercase RFC 956
 
 `POST /bans` accepts optional `destinations` and `notify` arrays alongside `ipAddress`, `duration` and `reason`. Missing or null arrays inherit `manual` defaults. `POST /bans/{id}/release` accepts a JSON object with the same arrays; `{}` releases all active persisted destinations and uses default notifications. Explicit `destinations: []` is invalid; `notify: []` suppresses notifications. Unknown names, duplicate names and role mismatches are rejected. A scoped release does not clear sources or reset counting for unrelated destinations. `GET /destinations` exposes only `{items, defaults, observeOnly}`. Each item has `name`, `provider`, and `role`; credentials and templates are never returned.
 
+## Effective configuration
+
+`GET /configuration` requires the administrator token. It returns the active policy loaded at startup.
+
+- `rules` lists enabled rules in evaluation order after Warden applies built-in defaults and overrides. Each entry includes event selectors, grouping, threshold, window and routing. A missing `banDuration` means the rule requests no ban.
+- `destinations` has the same shape as `GET /destinations`. Check `observeOnly` before interpreting the configured ban actions.
+
+The response excludes raw YAML, provider credentials, webhook URLs, headers and templates.
+
 ## Ban management
 
 These authenticated GET routes are additive. Existing clients can continue using the active IP cursor, revision history and delivery endpoints.
 
-| Route | Result |
-| --- | --- |
-| `/management/bans` | One row per retained decision, newest change first |
+| Route                   | Result                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `/management/bans`      | One row per retained decision, newest change first                                        |
 | `/management/bans/{id}` | Decision, active sources, acknowledgements, enforcement status and latest linked incident |
-| `/activity` | Retained detection, source, decision, enforcement and notification events |
-| `/bans/{id}/activity` | The same events scoped to one decision |
-| `/system` | Worker state, maintenance and destination health |
+| `/activity`             | Retained detection, source, decision, enforcement and notification events                 |
+| `/bans/{id}/activity`   | The same events scoped to one decision                                                    |
+| `/system`               | Worker state, maintenance and destination health                                          |
 
 Lists accept a positive `page` (default 1) and return `items`, `page` and an optional `nextPage`. Each page contains up to 20 rows. These are live results. Changes can move rows between requests.
 
 Each result must match every supplied filter.
 
-| Filter | Matches |
-| --- | --- |
-| `state` | `active` (default), `expired`, `released` or `all`. Expired includes bans past their deadline that still await reconciliation. Released covers other resolved decisions. |
-| `q` | A literal substring of the IP, source reason, linked rule, realm, client or user ID. |
-| `source` | Any retained `automatic` or `manual` source for the decision. |
-| `destination` | A current enforcement target. |
-| `enforcement` | The first state that applies to any current target, checked in this order. `exhausted`, `retrying`, `pending`, `delivered`, `unknown`. |
+| Filter        | Matches                                                                                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `state`       | `active` (default), `expired`, `released` or `all`. Expired includes bans past their deadline that still await reconciliation. Released covers other resolved decisions. |
+| `q`           | A literal substring of the IP, source reason, linked rule, realm, client or user ID.                                                                                     |
+| `source`      | Any retained `automatic` or `manual` source for the decision.                                                                                                            |
+| `destination` | A current enforcement target.                                                                                                                                            |
+| `enforcement` | The first state that applies to any current target, checked in this order. `exhausted`, `retrying`, `pending`, `delivered`, `unknown`.                                   |
 
 A delivered update means the destination accepted it. Search can match an older incident even when the latest incident names a different user. Several users can share an IP.
 
