@@ -71,7 +71,7 @@ ORDER BY changed_at DESC,id DESC LIMIT ?8 OFFSET ?9`, now.UnixMilli(), id, f.Sou
 	}
 
 	for i := range out.Items {
-		if err := loadBanContext(ctx, tx, &out.Items[i], now); err != nil {
+		if err := loadBanContext(ctx, tx, &out.Items[i]); err != nil {
 			return out, err
 		}
 	}
@@ -80,18 +80,7 @@ ORDER BY changed_at DESC,id DESC LIMIT ?8 OFFSET ?9`, now.UnixMilli(), id, f.Sou
 }
 
 // loadBanContext links only explicit decision references, including on shared addresses.
-func loadBanContext(ctx context.Context, tx *sql.Tx, item *model.BanSummary, now time.Time) error {
-	var err error
-	item.Sources, err = readBanSources(ctx, tx, item.Decision.IP, now)
-	if err != nil {
-		return err
-	}
-
-	item.Deliveries, err = readDeliveries(ctx, tx, item.Decision.IP)
-	if err != nil {
-		return err
-	}
-
+func loadBanContext(ctx context.Context, tx *sql.Tx, item *model.BanSummary) error {
 	const latestIncident = incidentSelect + " WHERE decision_id=? ORDER BY id DESC LIMIT 1"
 	incident, err := scanIncident(tx.QueryRowContext(ctx, latestIncident, item.Decision.ID))
 	if errors.Is(err, sql.ErrNoRows) {

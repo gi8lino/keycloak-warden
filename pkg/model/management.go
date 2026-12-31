@@ -28,10 +28,18 @@ type BanSummary struct {
 	Reason string `json:"reason,omitempty"`
 	// Incident is absent when no retained incident references this decision.
 	Incident *Incident `json:"incident,omitempty"`
-	// Sources contains the unexpired ban sources.
-	Sources []Source `json:"sources"`
-	// Deliveries contains the current destination acknowledgements.
-	Deliveries []Acknowledgement `json:"deliveries"`
+}
+
+// BanDetails describes one current decision and its linked incident in a single snapshot.
+type BanDetails struct {
+	// Record contains the active sources, acknowledgements and current deliveries.
+	Record
+	// State distinguishes expired and released decisions.
+	State string `json:"state"`
+	// Enforcement summarizes the current destinations.
+	Enforcement string `json:"enforcement"`
+	// Incident is the latest retained incident linked by decision ID.
+	Incident *Incident `json:"incident,omitempty"`
 }
 
 // BanPage is ordered by last decision change and stable ID.

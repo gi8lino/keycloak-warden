@@ -282,3 +282,5 @@ Each result must match every supplied filter.
 A delivered update means the destination accepted it. Search can match an older incident even when the latest incident names a different user. Several users can share an IP.
 
 Activity entries include identifiers and length-limited descriptions. Warden omits raw notification payloads.
+
+Directory rows omit source and acknowledgement lists. Read the individual ban for its active sources and current deliveries.
