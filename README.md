@@ -12,6 +12,8 @@ Warden stores bans and delivery attempts in SQLite. If a destination stops respo
 
 ## How it works
 
+The following overview omits storage and asynchronous delivery.
+
 ```mermaid
 flowchart LR
     K[Keycloak] --> S[Snitch]

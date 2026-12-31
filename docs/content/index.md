@@ -15,6 +15,8 @@ A rule that counts five failed logins from one IP in a minute records an inciden
 
 See [Detection rules](detection-rules.md) for thresholds and actions.
 
+The following overview omits storage and asynchronous delivery.
+
 ```mermaid
 flowchart LR
     K[Keycloak] --> S[Snitch]

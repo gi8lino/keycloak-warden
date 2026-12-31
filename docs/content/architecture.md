@@ -2,22 +2,44 @@
 
 Warden records what Keycloak reported, decides which addresses to block and sends updates to each destination. SQLite holds pending work across restarts.
 
+This simplified overview shows the external interfaces and the two delivery paths. It omits transactions, rule evaluation, expiry and maintenance.
+
+```mermaid
+flowchart LR
+    S[Snitch] -->|Signed events| W[Warden]
+    A[Web UI or CLI] -->|Admin API| W
+    W --> DB[(SQLite)]
+    DB --> E[Enforcement worker]
+    DB --> N[Notification worker]
+    E --> F[Cloudflare or enforcement webhook]
+    N --> H[Slack, Teams or notification webhook]
+```
+
+## Application and storage boundaries
+
+The HTTP handlers and workers call application services. The application layer evaluates rules, reconciles bans and selects notifications. SQLite implements the transaction and queue interfaces. Providers receive requests from workers, not from ingestion or ban transactions.
+
 ```mermaid
 flowchart TD
-    S[Snitch] -->|Signed POST /events| R[Evaluate rules]
-    R -->|Threshold reached| I[Record incident]
-    R -->|Enforceable IP ban| B[Reconcile ban sources]
-    M[Manual ban or release] --> B
-    X[Source expiry] --> B
-    B -->|Changed destination| E[(SQLite enforcement queue)]
-    I -->|Configured recipients| N[(SQLite notification queue)]
-    M -->|Selected recipients| N
-    X -->|Subscribed recipients| N
-    E --> EW[Enforcement worker]
-    N --> NW[Notification worker]
-    EW --> F[Cloudflare or enforcement webhook]
-    NW --> H[Slack, Teams or notification webhook]
+    S[Snitch] --> H[Event HTTP handler]
+    A[Web UI or CLI] --> M[Admin HTTP handlers]
+    H --> I[application/ingestion]
+    M --> B[application/bans]
+    I --> D[application/detection]
+    I -->|Automatic ban| B
+    E[Enforcement runner] -->|Check expired sources| B
+    I -->|Observation transaction| T[SQLite adapter]
+    B -->|Decision transaction or existing transaction| T
+    T --> DB[(SQLite)]
+    E -->|Read jobs and record attempts| T
+    N[Notification runner] -->|Read jobs and record attempts| T
+    T -.->|Wake after commit| E
+    T -.->|Wake after commit| N
+    E --> F[Enforcement providers]
+    N --> P[Notification providers]
 ```
+
+The diagram covers ingestion, ban mutations and delivery. Read-only queries, management endpoints, bootstrap and housekeeping are omitted.
 
 ## Ingestion and detection
 
@@ -25,7 +47,26 @@ Snitch snapshots native user and opt-in administrative event metadata and submit
 
 At startup, Warden merges [built-in rules](builtin-rules.md) with configuration overrides and validates the enabled rules. For each incoming event, it checks for duplicates, selects matching rules and counts observations in each rule’s time window.
 
-A threshold crossing creates an incident. A rule can request a ban when the event supplies an eligible IP and enforcement is enabled. Warden commits the observation, incidents, source changes, revisions and queued work in one transaction. A rollback leaves neither worker with a job from that transaction.
+A threshold crossing creates an incident. Later qualifying events can extend a ban without creating another incident. Ingestion combines ban requests per destination and delegates reconciliation to the ban application layer before persisting incidents. It then explicitly enqueues notifications for the selected recipients and records eligible expiry subscriptions.
+
+```mermaid
+flowchart TD
+    A[Normalize event and select rules] --> B[Begin observation transaction]
+    B --> C[Record event]
+    C --> D{New event?}
+    D -->|No| Z[Commit]
+    D -->|Yes| E[Evaluate matching rules]
+    E --> F{Enforceable ban requested?}
+    F -->|Yes| G[Reconcile automatic sources and decisions]
+    G --> H[Save changed revisions and enforcement work]
+    F -->|No| I[Persist threshold-crossing incidents]
+    H --> I
+    I --> J[Enqueue notifications for selected recipients]
+    J --> K[Remember eligible expiry recipients]
+    K --> Z
+```
+
+The observation, incidents, source changes, revisions and queued work commit in one transaction. The incident write does not enqueue notifications itself. Any error rolls back the transaction; workers are signaled only after a successful commit.
 
 ## Desired versus delivered state
 
@@ -89,7 +130,9 @@ The notification worker has its own queue and attempt counts. A manual retry pre
 
 ## Expiry and release workflows
 
-The enforcement worker checks for expired sources before delivering pending updates. A manual release removes sources at the selected destinations and resets counting for those targets. Both operations recalculate the remaining ban for each affected destination. See [Ban lifecycle](ban-lifecycle.md).
+The enforcement worker calls `ExpiryService.Expire` before delivering pending updates. The ban application layer opens a decision transaction, finds affected IPs, removes expired sources and reconciles each decision. When the final source at a destination expires, reconciliation consumes its expiry subscriptions and queues a notification if recipients remain. The SQLite adapter persists these changes; it does not decide when to notify.
+
+A manual release removes sources at the selected destinations and resets counting for those targets. Both operations recalculate the remaining ban for each affected destination. See [Ban lifecycle](ban-lifecycle.md).
 
 ## Decision revision audit trail
 
@@ -105,16 +148,16 @@ Observe-only mode validates enforcement settings but skips provider construction
 
 ## Policy and persistence boundaries
 
-| Package under `internal/`                                 | Responsibility                                                                     |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `application/events` and `application/detection`          | Validate incoming events, match rules and evaluate thresholds.                     |
-| `application/ingestion`                                   | Coordinate observation, incident and ban writes in one transaction.                |
-| `application/bans`                                        | Apply source and expiry rules, reconcile destinations and validate review queries. |
-| `application/enforcement` and `application/notifications` | Run the two delivery queues and decide when to retry.                              |
-| `application/activity` and `application/system`           | Read event history and collect worker snapshots.                                   |
-| `application/overview` and `application/query`            | Connect the domain readers and validate shared pagination bounds.                  |
-| `sqlite`                                                  | Store policy results, supply read snapshots and wake workers after commit.         |
-| `bootstrap` and `command/serve`                           | Construct providers and manage the database, workers and listeners.                |
+| Package under `internal/`                                 | Responsibility                                                                                                  |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `application/events` and `application/detection`          | Validate incoming events, match rules and evaluate thresholds.                                                  |
+| `application/ingestion`                                   | Coordinate observation, ban reconciliation, incident writes and notification enqueueing in one transaction.     |
+| `application/bans`                                        | Apply source and expiry rules, reconcile destinations, select expiry notifications and validate review queries. |
+| `application/enforcement` and `application/notifications` | Run the two delivery queues and decide when to retry.                                                           |
+| `application/activity` and `application/system`           | Read event history and collect worker snapshots.                                                                |
+| `application/overview` and `application/query`            | Connect the domain readers and validate shared pagination bounds.                                               |
+| `sqlite`                                                  | Store policy results, supply read snapshots and wake workers after commit.                                      |
+| `bootstrap` and `command/serve`                           | Construct providers and manage the database, workers and listeners.                                             |
 
 ## Managing Keycloak bans
 

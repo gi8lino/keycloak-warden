@@ -51,7 +51,7 @@ The source mutation, effective decision, revision journal and delivery synchroni
 
 Within an observation transaction, Warden deduplicates the event and counts matching observations in each rule's configured window. When a rule meets its threshold, its configured ban duration becomes eligible. If several rules qualify, the longest requested duration is used independently for each selected destination.
 
-`ApplyAutomaticBan` extends the automatic source and reconciles the decision within the same observation transaction. Incidents and their notification jobs are also persisted atomically. A threshold crossing creates an incident; later qualifying events may extend the ban without creating another incident.
+`ApplyAutomaticBan` extends the automatic source and reconciles the decision within the same observation transaction. The ingestion service persists incidents, then explicitly enqueues notifications for their configured recipients within the same transaction. A threshold crossing creates an incident; later qualifying events may extend the ban without creating another incident.
 
 Observe-only mode records hypothetical automatic bans and incidents without creating enforcement decisions or delivery work.
 
@@ -65,7 +65,7 @@ With no active sources remaining, the effective state becomes `unbanned`. The re
 
 ### Automatic expiration
 
-The enforcement worker calls `ExpiryService.Expire` before processing pending deliveries. `ExpireSources` removes elapsed sources and reconciles the affected decisions in a transaction.
+The enforcement worker calls `ExpiryService.Expire` before processing pending deliveries. `ExpireSources` opens a decision transaction, removes elapsed sources and reconciles the affected decisions. Reconciliation consumes expiry subscriptions and explicitly enqueues notifications for eligible recipients before committing.
 
 A destination remains banned while another source for that destination is active. Expiration of its final source creates an `unbanned` revision for that destination alone. The IP-wide decision remains banned while any destination is banned.
 
@@ -125,7 +125,7 @@ The SQLite store owns two independent buffered channels, each with capacity one:
 | Channel              | Receiver               | Purpose                                   |
 | -------------------- | ---------------------- | ----------------------------------------- |
 | `enforcementWakeup`  | `EnforcementWakeup()`  | Enforcement work or source expiry changes |
-| `notificationWakeup` | `NotificationWakeup()` | Incident notification queue changes       |
+| `notificationWakeup` | `NotificationWakeup()` | Notification queue changes                |
 
 The store records transaction changes in `enforcementChanged` and `notificationChanged`. After a successful commit, it signals the corresponding worker:
 
