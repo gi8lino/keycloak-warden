@@ -56,10 +56,15 @@ wait_for_active_ban() {
   attempt=0
   while [ "$attempt" -lt 30 ]; do
     bans=$(active_bans)
-    if printf '%s' "$bans" | grep -Eq '"state"[[:space:]]*:[[:space:]]*"banned"' &&
-      printf '%s' "$bans" | grep -Eq '"kind"[[:space:]]*:[[:space:]]*"automatic"'; then
-      printf '%s\n' "$bans"
-      return 0
+    id=$(printf '%s' "$bans" | jq -r '.[] | select(.decision.state == "banned") | .decision.id')
+    if [ -n "$id" ]; then
+      record=$(compose exec -T warden /warden inspect "$id" \
+        --admin-token development-admin-token -o json)
+      printf '%s' "$record" | jq -er --arg id "$id" '
+        .[] | select(.decision.id == $id and .decision.state == "banned")
+        | select(any(.sources[]; .kind == "automatic"))
+        | .decision.ipAddress | select(length > 0)'
+      return
     fi
     attempt=$((attempt + 1))
     sleep 1
@@ -136,12 +141,7 @@ for attempt in 1 2; do
   printf 'Verified real failed login %s/2\n' "$attempt"
 done
 
-bans=$(wait_for_active_ban)
-ip=$(printf '%s' "$bans" | sed -n 's/.*"ipAddress"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
-if [ -z "$ip" ]; then
-  printf 'Could not find banned IP in Warden response: %s\n' "$bans" >&2
-  exit 1
-fi
+ip=$(wait_for_active_ban)
 printf 'Automatic ban: %s\n' "$ip"
 
 wait_for_webhook banned
@@ -153,7 +153,8 @@ compose exec -T warden /warden unban "$ip" \
   --output json
 
 wait_for_webhook unbanned
-if active_bans | grep -Eq '"state"[[:space:]]*:[[:space:]]*"banned"'; then
+bans=$(active_bans)
+if ! printf '%s' "$bans" | jq -e '. == []' >/dev/null; then
   printf 'Warden still reports an active ban after unban\n' >&2
   exit 1
 fi

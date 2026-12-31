@@ -21,17 +21,17 @@ func TestRun(t *testing.T) {
 
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, http.MethodGet, r.Method)
-			assert.Equal(t, "/warden/bans", r.URL.Path)
+			assert.Equal(t, "/warden/bans?page=1", r.URL.RequestURI())
 			assert.Equal(t, "Bearer admin-secret", r.Header.Get("Authorization"))
 
-			_, _ = w.Write([]byte(`{"items":[{"decision":{"id":"id-one"},"sources":[],"deliveries":[]}]}`))
+			_, _ = w.Write([]byte(`{"items":[{"decision":{"id":"id-one"},"state":"active","rule":"builtin.brute-force"}]}`))
 		}))
 		defer server.Close()
 
-		var records []model.Record
+		var records []model.BanSummary
 		err := Run(t.Context(), server.URL+"/warden", "admin-secret", func(value any) error {
 			var ok bool
-			records, ok = value.([]model.Record)
+			records, ok = value.([]model.BanSummary)
 			require.True(t, ok)
 
 			return nil
@@ -40,6 +40,7 @@ func TestRun(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, records, 1)
 		assert.Equal(t, "id-one", records[0].Decision.ID)
+		assert.Equal(t, "builtin.brute-force", records[0].Rule)
 	})
 
 	t.Run("does not write unsuccessful API responses", func(t *testing.T) {

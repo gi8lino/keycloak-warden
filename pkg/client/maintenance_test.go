@@ -115,6 +115,15 @@ func maintenanceTimeoutClient(t *testing.T, method, path string) *Client {
 func TestMaintenanceTimeout(t *testing.T) {
 	t.Parallel()
 
+	t.Run("status uses maintenance timeout", func(t *testing.T) {
+		t.Parallel()
+
+		client := maintenanceTimeoutClient(t, http.MethodGet, "/system")
+
+		_, err := client.SystemStatus(t.Context())
+		require.NoError(t, err)
+	})
+
 	t.Run("prune uses maintenance timeout", func(t *testing.T) {
 		t.Parallel()
 

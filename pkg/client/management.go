@@ -70,7 +70,7 @@ func (c *Client) Activity(ctx context.Context, id string, page int) (model.Activ
 func (c *Client) SystemStatus(ctx context.Context) (model.SystemStatus, error) {
 	var out model.SystemStatus
 
-	err := c.do(ctx, http.MethodGet, "/system", nil, &out)
+	err := c.doWithTimeout(ctx, http.MethodGet, "/system", nil, &out, c.options.maintenanceClientTimeout)
 	return out, err
 }
 

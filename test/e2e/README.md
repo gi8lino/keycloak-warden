@@ -2,7 +2,7 @@
 
 This is a **development-only** Docker Compose setup. It exercises real Keycloak logins, the actual [Keycloak Snitch](https://github.com/gi8lino/keycloak-snitch) JAR, Warden's detection engine, and [Hookglass](https://github.com/gi8lino/hookglass), which verifies Warden's configurable outbound `X-API-Key` header and logs accepted requests.
 
-A schema-version-2 Snitch JAR is required. No fake event injection or Python smoke harness is needed.
+The test requires jq and a schema-version-2 Snitch JAR. No fake event injection or Python smoke harness is needed.
 
 ## Start
 
@@ -66,7 +66,7 @@ docker compose -p keycloak-warden-e2e -f test/e2e/compose.yaml exec warden \
 1. Starts the actual Compose services with a fresh E2E-only SQLite volume.
 2. Waits for Warden and Hookglass, checks that `/header` rejects requests missing the API key, and waits for Keycloak.
 3. Sends two **real invalid password grants** to Keycloak's token endpoint.
-4. Confirms Snitch's signed events caused Warden to ban the originating IP.
+4. Finds the active decision with `list-active` and verifies its automatic source and IP with `inspect`.
 5. Confirms Hookglass accepted and logged Warden's header-authenticated banned-state webhook.
 6. Unbans the recorded IP through Warden's authenticated API.
 7. Confirms the release webhook, empty active-ban list, and Prometheus metrics.
