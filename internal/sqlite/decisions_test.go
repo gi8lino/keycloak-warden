@@ -88,7 +88,11 @@ func TestDecisionStatePersistence(t *testing.T) {
 		t.Cleanup(func() { assert.NoError(t, db.Close()) })
 
 		var stored model.DecisionState
-		require.NoError(t, db.QueryRowContext(ctx, "SELECT state FROM decisions WHERE ip = ?", created.Decision.IP).Scan(&stored))
+		require.NoError(t, db.QueryRowContext(ctx, `
+SELECT state
+FROM decisions
+WHERE ip = ?
+`, created.Decision.IP).Scan(&stored))
 		assert.Equal(t, model.DecisionBanned, stored)
 
 		record, err := store.GetDecision(ctx, created.Decision.ID, now)
@@ -121,7 +125,11 @@ func TestDecisionStatePersistence(t *testing.T) {
 		t.Cleanup(func() { assert.NoError(t, db.Close()) })
 
 		var stored model.DecisionState
-		require.NoError(t, db.QueryRowContext(ctx, "SELECT state FROM decisions WHERE ip = ?", created.Decision.IP).Scan(&stored))
+		require.NoError(t, db.QueryRowContext(ctx, `
+SELECT state
+FROM decisions
+WHERE ip = ?
+`, created.Decision.IP).Scan(&stored))
 		assert.Equal(t, model.DecisionUnbanned, stored)
 
 		record, err := store.GetDecision(ctx, created.Decision.ID, now.Add(time.Second))

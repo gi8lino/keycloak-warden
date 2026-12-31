@@ -12,13 +12,33 @@ import (
 )
 
 // decisionStatusSQL calculates lifecycle and delivery status for both list and detail reads.
-const decisionStatusSQL = ` CASE WHEN d.state='banned' AND d.expires>?1 THEN 'active'
-      WHEN d.state='banned' OR r.cause='expiry' THEN 'expired' ELSE 'released' END AS lifecycle,
- (SELECT CASE max(CASE h.status WHEN 'exhausted' THEN 4 WHEN 'retrying' THEN 3
- WHEN 'pending' THEN 2 WHEN 'delivered' THEN 1 ELSE 0 END)
- WHEN 4 THEN 'exhausted' WHEN 3 THEN 'retrying' WHEN 2 THEN 'pending'
- WHEN 1 THEN 'delivered' ELSE 'unknown' END
- FROM deliveries t LEFT JOIN delivery_history h USING(ip,destination,revision) WHERE t.ip=d.ip) AS enforcement`
+const decisionStatusSQL = `
+CASE
+    WHEN d.state = 'banned' AND d.expires > ?1 THEN 'active'
+    WHEN d.state = 'banned' OR r.cause = 'expiry' THEN 'expired'
+    ELSE 'released'
+END AS lifecycle,
+(
+    SELECT CASE MAX(
+        CASE h.status
+            WHEN 'exhausted' THEN 4
+            WHEN 'retrying' THEN 3
+            WHEN 'pending' THEN 2
+            WHEN 'delivered' THEN 1
+            ELSE 0
+        END
+    )
+        WHEN 4 THEN 'exhausted'
+        WHEN 3 THEN 'retrying'
+        WHEN 2 THEN 'pending'
+        WHEN 1 THEN 'delivered'
+        ELSE 'unknown'
+    END
+    FROM deliveries t
+    LEFT JOIN delivery_history h USING (ip, destination, revision)
+    WHERE t.ip = d.ip
+) AS enforcement
+`
 
 // ManagedBans selects one page and its latest rule labels in one query.
 func (s *Store) ManagedBans(ctx context.Context, f model.BanFilter, b query.Query, now time.Time) (model.BanPage, error) {
@@ -32,32 +52,119 @@ func (s *Store) ManagedBans(ctx context.Context, f model.BanFilter, b query.Quer
 
 	rows, err := tx.QueryContext(ctx, `
 WITH directory AS (
- SELECT d.id,d.ip,d.revision,d.state,d.expires,r.changed_at,
- `+decisionStatusSQL+`,
- coalesce((SELECT substr(reason,1,512) FROM source_changes WHERE ip=d.ip AND reason<>'' ORDER BY id DESC LIMIT 1),'') AS reason
- FROM decisions d LEFT JOIN decision_revisions r ON r.ip=d.ip AND r.revision=d.revision
- WHERE (?2='' OR EXISTS(SELECT 1 FROM source_changes WHERE ip=d.ip AND kind=?2))
- AND (?3='' OR EXISTS(SELECT 1 FROM deliveries WHERE ip=d.ip AND destination=?3))
- AND (?4='' OR instr(lower(d.ip),lower(?4)) OR EXISTS(
- SELECT 1 FROM source_changes WHERE ip=d.ip AND instr(lower(reason),lower(?4)))
- OR EXISTS(SELECT 1 FROM incidents WHERE decision_id=d.id AND
- (instr(lower(rule),lower(?4)) OR instr(lower(realm_id),lower(?4)) OR instr(lower(client_id),lower(?4)) OR instr(lower(user_id),lower(?4)))))
+    SELECT
+        d.id,
+        d.ip,
+        d.revision,
+        d.state,
+        d.expires,
+        r.changed_at,
+        `+decisionStatusSQL+`,
+        COALESCE((
+            SELECT SUBSTR(reason, 1, 512)
+            FROM source_changes
+            WHERE ip = d.ip AND reason <> ''
+            ORDER BY id DESC
+            LIMIT 1
+        ), '') AS reason
+    FROM decisions d
+    LEFT JOIN decision_revisions r ON r.ip = d.ip AND r.revision = d.revision
+    WHERE (
+        ?2 = ''
+        OR EXISTS (
+            SELECT 1
+            FROM source_changes
+            WHERE ip = d.ip AND kind = ?2
+        )
+    )
+    AND (
+        ?3 = ''
+        OR EXISTS (
+            SELECT 1
+            FROM deliveries
+            WHERE ip = d.ip AND destination = ?3
+        )
+    )
+    AND (
+        ?4 = ''
+        OR INSTR(LOWER(d.ip), LOWER(?4))
+        OR EXISTS (
+            SELECT 1
+            FROM source_changes
+            WHERE ip = d.ip AND INSTR(LOWER(reason), LOWER(?4))
+        )
+        OR EXISTS (
+            SELECT 1
+            FROM incidents
+            WHERE decision_id = d.id
+                AND (
+                    INSTR(LOWER(rule), LOWER(?4))
+                    OR INSTR(LOWER(realm_id), LOWER(?4))
+                    OR INSTR(LOWER(client_id), LOWER(?4))
+                    OR INSTR(LOWER(user_id), LOWER(?4))
+                )
+        )
+    )
 )
-SELECT d.id AS record_id,d.ip,d.revision,d.state,d.expires,lifecycle,enforcement,reason,
- coalesce(i.rule,''),coalesce(i.realm_id,''),max(coalesce(d.changed_at,0),coalesce(i.observed_at,0)) AS changed
-FROM directory d LEFT JOIN incidents i ON i.id=(
- SELECT id FROM incidents WHERE decision_id=d.id ORDER BY id DESC LIMIT 1
+SELECT
+    d.id AS record_id,
+    d.ip,
+    d.revision,
+    d.state,
+    d.expires,
+    lifecycle,
+    enforcement,
+    reason,
+    COALESCE(i.rule, ''),
+    COALESCE(i.realm_id, ''),
+    MAX(COALESCE(d.changed_at, 0), COALESCE(i.observed_at, 0)) AS changed
+FROM directory d
+LEFT JOIN incidents i ON i.id = (
+    SELECT id
+    FROM incidents
+    WHERE decision_id = d.id
+    ORDER BY id DESC
+    LIMIT 1
 )
-WHERE (?5 IN ('all','overview') OR lifecycle=?5) AND (?6='' OR enforcement=?6)
+WHERE (?5 IN ('all', 'overview') OR lifecycle = ?5)
+    AND (?6 = '' OR enforcement = ?6)
+
 UNION ALL
-SELECT id,coalesce(nullif(ip,''),group_key),0,'',0,'recorded','','',rule,realm_id,observed_at
+
+SELECT
+    id,
+    COALESCE(NULLIF(ip, ''), group_key),
+    0,
+    '',
+    0,
+    'recorded',
+    '',
+    '',
+    rule,
+    realm_id,
+    observed_at
 FROM incidents i
-WHERE ?5 IN ('overview','recorded') AND ?2='' AND ?3='' AND ?6=''
- AND NOT EXISTS(SELECT 1 FROM decisions WHERE id=i.decision_id)
- AND (?4='' OR instr(lower(ip),lower(?4)) OR instr(lower(group_key),lower(?4))
- OR instr(lower(rule),lower(?4)) OR instr(lower(realm_id),lower(?4))
- OR instr(lower(client_id),lower(?4)) OR instr(lower(user_id),lower(?4)))
-ORDER BY changed DESC,record_id DESC LIMIT ?7 OFFSET ?8`, now.UnixMilli(), f.Source, f.Destination, f.Search, f.State, f.Enforcement, b.Limit+1, b.Offset)
+WHERE ?5 IN ('overview', 'recorded')
+    AND ?2 = ''
+    AND ?3 = ''
+    AND ?6 = ''
+    AND NOT EXISTS (
+        SELECT 1
+        FROM decisions
+        WHERE id = i.decision_id
+    )
+    AND (
+        ?4 = ''
+        OR INSTR(LOWER(ip), LOWER(?4))
+        OR INSTR(LOWER(group_key), LOWER(?4))
+        OR INSTR(LOWER(rule), LOWER(?4))
+        OR INSTR(LOWER(realm_id), LOWER(?4))
+        OR INSTR(LOWER(client_id), LOWER(?4))
+        OR INSTR(LOWER(user_id), LOWER(?4))
+    )
+ORDER BY changed DESC, record_id DESC
+LIMIT ?7 OFFSET ?8
+`, now.UnixMilli(), f.Source, f.Destination, f.Search, f.State, f.Enforcement, b.Limit+1, b.Offset)
 	if err != nil {
 		return out, err
 	}
@@ -110,16 +217,23 @@ func readDetails(ctx context.Context, tx *sql.Tx, id string, now time.Time) (mod
 		return model.BanDetails{}, err
 	}
 
-	const statusQuery = `SELECT ` + decisionStatusSQL + `
- FROM decisions d LEFT JOIN decision_revisions r ON r.ip=d.ip AND r.revision=d.revision
- WHERE d.id=?2`
+	const statusQuery = `
+SELECT` + decisionStatusSQL + `
+FROM decisions d
+LEFT JOIN decision_revisions r ON r.ip = d.ip AND r.revision = d.revision
+WHERE d.id = ?2
+`
 	details := model.BanDetails{Record: record}
 	err = tx.QueryRowContext(ctx, statusQuery, now.UnixMilli(), id).Scan(&details.State, &details.Enforcement)
 	if err != nil {
 		return model.BanDetails{}, err
 	}
 
-	const latestIncident = incidentSelect + " WHERE decision_id=? ORDER BY id DESC LIMIT 1"
+	const latestIncident = incidentSelect + `
+WHERE decision_id = ?
+ORDER BY id DESC
+LIMIT 1
+`
 	incident, err := scanIncident(tx.QueryRowContext(ctx, latestIncident, id))
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return model.BanDetails{}, err
@@ -170,7 +284,14 @@ func (s *Store) Review(ctx context.Context, id string, b query.Query, now time.T
 	details, err := readDetails(ctx, tx, id, now)
 	switch {
 	case errors.Is(err, bans.ErrNotFound):
-		incident, err := scanIncident(tx.QueryRowContext(ctx, incidentSelect+" WHERE id=? AND NOT EXISTS (SELECT 1 FROM decisions WHERE id=incidents.decision_id)", id))
+		incident, err := scanIncident(tx.QueryRowContext(ctx, incidentSelect+`
+WHERE id = ?
+    AND NOT EXISTS (
+        SELECT 1
+        FROM decisions
+        WHERE id = incidents.decision_id
+    )
+`, id))
 		if errors.Is(err, sql.ErrNoRows) {
 			return out, bans.ErrNotFound
 		}

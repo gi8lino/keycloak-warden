@@ -225,13 +225,24 @@ func TestExpiryNotifications(t *testing.T) {
 		_, err := bans.ApplyManualBan(ctx, store, "203.0.113.47", now.Add(time.Minute), "test", now, []string{"edge"}, []string{"ops"})
 		require.NoError(t, err)
 		completeOccurrence(t, store, now)
-		_, err = store.db.ExecContext(ctx, `CREATE TRIGGER fail_expiry BEFORE INSERT ON notification_deliveries WHEN NEW.kind = 'ban-expired' BEGIN SELECT RAISE(ABORT, 'expiry failure'); END`)
+		_, err = store.db.ExecContext(ctx, `
+CREATE TRIGGER fail_expiry
+BEFORE INSERT ON notification_deliveries
+WHEN NEW.kind = 'ban-expired'
+BEGIN
+    SELECT RAISE(ABORT, 'expiry failure');
+END
+`)
 		require.NoError(t, err)
 
 		_, err = bans.ExpireSources(ctx, store, now.Add(time.Minute))
 		require.ErrorContains(t, err, "expiry failure")
 		var state model.DecisionState
-		require.NoError(t, store.db.QueryRowContext(ctx, `SELECT state FROM deliveries WHERE destination = 'edge'`).Scan(&state))
+		require.NoError(t, store.db.QueryRowContext(ctx, `
+SELECT state
+FROM deliveries
+WHERE destination = 'edge'
+`).Scan(&state))
 		assert.Equal(t, model.DecisionBanned, state)
 		var count int
 		require.NoError(t, store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM expiry_recipients`).Scan(&count))

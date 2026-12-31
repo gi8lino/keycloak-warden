@@ -135,6 +135,10 @@ func TestCorruptedBanRowsReturnErrors(t *testing.T) {
 	t.Run("delivery acknowledgement is not an integer", func(t *testing.T) {
 		t.Parallel()
 
-		assertCorruptedBanRow(t, "UPDATE deliveries SET acknowledged = 'corrupt' WHERE ip = ?")
+		assertCorruptedBanRow(t, `
+UPDATE deliveries
+SET acknowledged = 'corrupt'
+WHERE ip = ?
+`)
 	})
 }

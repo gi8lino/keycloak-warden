@@ -140,7 +140,8 @@ func TestOpen(t *testing.T) {
 		require.NoError(t, err)
 		futureVersion := latestMigrationVersion(t) + 1
 		_, err = store.db.ExecContext(t.Context(), `
-INSERT INTO schema_migrations (version, applied_at) VALUES (?, 1)
+INSERT INTO schema_migrations (version, applied_at)
+VALUES (?, 1)
 `, futureVersion)
 		require.NoError(t, err)
 		require.NoError(t, store.Close())
@@ -210,7 +211,11 @@ func TestDatabaseFilenameEscapesQueryCharacters(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	var actual string
-	require.NoError(t, store.db.QueryRowContext(t.Context(), "SELECT file FROM pragma_database_list WHERE name = 'main'").Scan(&actual))
+	require.NoError(t, store.db.QueryRowContext(t.Context(), `
+SELECT file
+FROM pragma_database_list
+WHERE name = 'main'
+`).Scan(&actual))
 	canonical, err := filepath.EvalSymlinks(filename)
 	require.NoError(t, err)
 	require.Equal(t, canonical, actual)

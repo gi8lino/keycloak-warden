@@ -193,7 +193,11 @@ func TestDeliveryStatusConstraint(t *testing.T) {
 	db, err := sql.Open("sqlite", path)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
-	_, err = db.ExecContext(t.Context(), "UPDATE delivery_history SET status = ? WHERE ip = ?", "unknown", created.Decision.IP)
+	_, err = db.ExecContext(t.Context(), `
+UPDATE delivery_history
+SET status = ?
+WHERE ip = ?
+`, "unknown", created.Decision.IP)
 
 	require.Error(t, err)
 

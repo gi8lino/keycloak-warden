@@ -8,12 +8,20 @@ import (
 
 // configureResolved records the startup policy used when admitting new subscriptions.
 func configureResolved(ctx context.Context, tx *sql.Tx, names []string) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE notification_identities SET send_resolved = 0 WHERE send_resolved <> 0`); err != nil {
+	if _, err := tx.ExecContext(ctx, `
+UPDATE notification_identities
+SET send_resolved = 0
+WHERE send_resolved <> 0
+`); err != nil {
 		return err
 	}
 
 	for _, name := range names {
-		result, err := tx.ExecContext(ctx, `UPDATE notification_identities SET send_resolved = 1 WHERE name = ?`, name)
+		result, err := tx.ExecContext(ctx, `
+UPDATE notification_identities
+SET send_resolved = 1
+WHERE name = ?
+`, name)
 		if err != nil {
 			return err
 		}
@@ -53,7 +61,11 @@ ON CONFLICT (ip, destination, recipient) DO NOTHING
 // TakeExpiryRecipients consumes a destination's subscriptions within the release transaction.
 func (t *transaction) TakeExpiryRecipients(ctx context.Context, ip, destination string) ([]string, error) {
 	rows, err := t.tx.QueryContext(ctx, `
-SELECT recipient FROM expiry_recipients WHERE ip = ? AND destination = ? ORDER BY recipient
+SELECT recipient
+FROM expiry_recipients
+WHERE ip = ?
+    AND destination = ?
+ORDER BY recipient
 `, ip, destination)
 	if err != nil {
 		return nil, err
@@ -81,7 +93,11 @@ SELECT recipient FROM expiry_recipients WHERE ip = ? AND destination = ? ORDER B
 	}
 
 	if len(recipients) > 0 {
-		if _, err := t.tx.ExecContext(ctx, `DELETE FROM expiry_recipients WHERE ip = ? AND destination = ?`, ip, destination); err != nil {
+		if _, err := t.tx.ExecContext(ctx, `
+DELETE FROM expiry_recipients
+WHERE ip = ?
+    AND destination = ?
+`, ip, destination); err != nil {
 			return nil, err
 		}
 	}

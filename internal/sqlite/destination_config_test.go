@@ -38,7 +38,11 @@ func TestConfigureDestinations(t *testing.T) {
 		require.ErrorContains(t, err, "pending deliveries")
 
 		var identity string
-		require.NoError(t, store.db.QueryRowContext(ctx, "SELECT identity FROM target_identities WHERE name = 'edge'").Scan(&identity))
+		require.NoError(t, store.db.QueryRowContext(ctx, `
+SELECT identity
+FROM target_identities
+WHERE name = 'edge'
+`).Scan(&identity))
 		assert.Equal(t, "old", identity)
 	})
 
@@ -57,8 +61,16 @@ func TestConfigureDestinations(t *testing.T) {
 		require.ErrorContains(t, err, "max-attempts")
 
 		var edge, audit string
-		require.NoError(t, store.db.QueryRowContext(ctx, "SELECT identity FROM target_identities WHERE name = 'edge'").Scan(&edge))
-		require.NoError(t, store.db.QueryRowContext(ctx, "SELECT identity FROM notification_identities WHERE name = 'audit'").Scan(&audit))
+		require.NoError(t, store.db.QueryRowContext(ctx, `
+SELECT identity
+FROM target_identities
+WHERE name = 'edge'
+`).Scan(&edge))
+		require.NoError(t, store.db.QueryRowContext(ctx, `
+SELECT identity
+FROM notification_identities
+WHERE name = 'audit'
+`).Scan(&audit))
 		assert.Equal(t, "old", edge)
 		assert.Equal(t, "original", audit)
 	})
@@ -73,8 +85,16 @@ func TestConfigureDestinations(t *testing.T) {
 		}))
 
 		var edge, audit string
-		require.NoError(t, store.db.QueryRowContext(ctx, "SELECT identity FROM target_identities WHERE name = 'edge'").Scan(&edge))
-		require.NoError(t, store.db.QueryRowContext(ctx, "SELECT identity FROM notification_identities WHERE name = 'audit'").Scan(&audit))
+		require.NoError(t, store.db.QueryRowContext(ctx, `
+SELECT identity
+FROM target_identities
+WHERE name = 'edge'
+`).Scan(&edge))
+		require.NoError(t, store.db.QueryRowContext(ctx, `
+SELECT identity
+FROM notification_identities
+WHERE name = 'audit'
+`).Scan(&audit))
 		assert.Equal(t, "zone", edge)
 		assert.Equal(t, "receiver", audit)
 	})

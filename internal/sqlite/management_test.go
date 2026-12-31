@@ -63,7 +63,11 @@ func TestManagementIncidentContext(t *testing.T) {
 	svc, err := overview.NewService(store)
 	require.NoError(t, err)
 	// Activity must not depend on the outbound webhook representation.
-	_, err = store.db.ExecContext(ctx, "UPDATE notification_deliveries SET payload='{}' WHERE id=?", job.ID)
+	_, err = store.db.ExecContext(ctx, `
+UPDATE notification_deliveries
+SET payload = '{}'
+WHERE id = ?
+`, job.ID)
 	require.NoError(t, err)
 
 	global, err := svc.Activity(ctx, "", 1)
@@ -86,7 +90,7 @@ func TestManagementIncidentContext(t *testing.T) {
 	page, err := svc.ManagedBans(ctx, f)
 	require.NoError(t, err)
 	assert.Empty(t, page.Items, "an unrelated incident shares this IP")
-	_, err = store.db.ExecContext(ctx, "UPDATE incidents SET decision_id=?", record.Decision.ID)
+	_, err = store.db.ExecContext(ctx, "UPDATE incidents SET decision_id = ?", record.Decision.ID)
 	require.NoError(t, err)
 	page, err = svc.ManagedBans(ctx, f)
 	require.NoError(t, err)

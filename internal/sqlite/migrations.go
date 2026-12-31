@@ -47,7 +47,10 @@ SELECT EXISTS (
 	if exists {
 		var version int
 
-		if err := db.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&version); err != nil {
+		if err := db.QueryRowContext(ctx, `
+SELECT COALESCE(MAX(version), 0)
+FROM schema_migrations
+`).Scan(&version); err != nil {
 			return err
 		}
 
@@ -188,7 +191,10 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 
 	var databaseVersion int64
 
-	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(version), 0) FROM schema_migrations").Scan(&databaseVersion); err != nil {
+	if err := tx.QueryRowContext(ctx, `
+SELECT COALESCE(MAX(version), 0)
+FROM schema_migrations
+`).Scan(&databaseVersion); err != nil {
 		return err
 	}
 

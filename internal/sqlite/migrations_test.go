@@ -67,7 +67,11 @@ func TestMigrate(t *testing.T) {
 		require.Error(t, migrateFrom(t.Context(), db, files))
 
 		var count int
-		require.NoError(t, db.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'").Scan(&count))
+		require.NoError(t, db.QueryRowContext(t.Context(), `
+SELECT COUNT(*)
+FROM sqlite_master
+WHERE type = 'table'
+`).Scan(&count))
 		assert.Zero(t, count)
 	})
 
@@ -83,7 +87,11 @@ func TestMigrate(t *testing.T) {
 		require.ErrorContains(t, migrateFrom(t.Context(), db, files), "duplicate migration")
 
 		var count int
-		require.NoError(t, db.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'").Scan(&count))
+		require.NoError(t, db.QueryRowContext(t.Context(), `
+SELECT COUNT(*)
+FROM sqlite_master
+WHERE type = 'table'
+`).Scan(&count))
 		assert.Zero(t, count)
 	})
 
@@ -303,7 +311,10 @@ func TestEmbeddedBaseline(t *testing.T) {
 
 	// A consolidated schema represents the historical version it replaces.
 	_, err = db.ExecContext(t.Context(), `
-UPDATE schema_migrations SET version = ?, applied_at = 1 WHERE version = ?
+UPDATE schema_migrations
+SET version = ?,
+    applied_at = 1
+WHERE version = ?
 `, baseline.replacesThrough, baseline.version)
 	require.NoError(t, err)
 
@@ -330,7 +341,12 @@ func databaseSchema(t *testing.T, db *sql.DB) map[string]string {
 	t.Helper()
 
 	rows, err := db.QueryContext(t.Context(), `
-SELECT type || ':' || name, sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'
+SELECT
+    type || ':' || name,
+    sql
+FROM sqlite_schema
+WHERE sql IS NOT NULL
+    AND name NOT LIKE 'sqlite_%'
 `)
 	require.NoError(t, err)
 	defer func() { _ = rows.Close() }()
@@ -352,7 +368,14 @@ func TestInitialUUIDSchema(t *testing.T) {
 	t.Run("rejects incompatible schema with same migration version", func(t *testing.T) {
 		t.Parallel()
 		db := baselineDatabase(t)
-		_, err := db.ExecContext(t.Context(), `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL); INSERT INTO schema_migrations VALUES (1,1); CREATE TABLE notification_deliveries (id INTEGER PRIMARY KEY)`)
+		_, err := db.ExecContext(t.Context(), `
+CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
+
+INSERT INTO schema_migrations
+VALUES (1, 1);
+
+CREATE TABLE notification_deliveries (id INTEGER PRIMARY KEY)
+`)
 		require.NoError(t, err)
 		require.ErrorContains(t, migrate(t.Context(), db), "incompatible Warden database schema")
 	})
@@ -361,9 +384,17 @@ func TestInitialUUIDSchema(t *testing.T) {
 		db := baselineDatabase(t)
 		require.NoError(t, migrate(t.Context(), db))
 		var kind string
-		require.NoError(t, db.QueryRowContext(t.Context(), `SELECT type FROM pragma_table_info('incidents') WHERE name = 'id'`).Scan(&kind))
+		require.NoError(t, db.QueryRowContext(t.Context(), `
+SELECT type
+FROM pragma_table_info('incidents')
+WHERE name = 'id'
+`).Scan(&kind))
 		assert.Equal(t, "TEXT", kind)
-		require.NoError(t, db.QueryRowContext(t.Context(), `SELECT type FROM pragma_table_info('notification_deliveries') WHERE name = 'id'`).Scan(&kind))
+		require.NoError(t, db.QueryRowContext(t.Context(), `
+SELECT type
+FROM pragma_table_info('notification_deliveries')
+WHERE name = 'id'
+`).Scan(&kind))
 		assert.Equal(t, "TEXT", kind)
 		var count int
 		require.NoError(t, db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM pragma_foreign_key_check`).Scan(&count))
@@ -386,26 +417,72 @@ func TestExpiryNotificationMigration(t *testing.T) {
 		"migrations/0001_initial.sql": {Data: initial},
 	}))
 	_, err = db.ExecContext(ctx, `
-INSERT INTO notification_identities (name, identity) VALUES ('ops', 'one');
-INSERT INTO notification_deliveries (id, occurrence_id, kind, destination, payload, attempts, next_at, completed_at, state, identity)
-VALUES ('delivery', 'occurrence', 'incident', 'ops', '{}', 1, 0, 1, 'delivered', 'one');
-INSERT INTO notification_attempts (delivery_id, number, completed_at) VALUES ('delivery', 1, 1);
-INSERT INTO notification_retries (delivery_id, previous_attempts, requested_at, actor) VALUES ('delivery', 1, 1, 'operator');
+INSERT INTO notification_identities (name, identity)
+VALUES ('ops', 'one');
+
+INSERT INTO notification_deliveries (
+        id,
+        occurrence_id,
+        kind,
+        destination,
+        payload,
+        attempts,
+        next_at,
+        completed_at,
+        state,
+        identity
+    )
+VALUES (
+        'delivery',
+        'occurrence',
+        'incident',
+        'ops',
+        '{}',
+        1,
+        0,
+        1,
+        'delivered',
+        'one'
+    );
+
+INSERT INTO notification_attempts (delivery_id, number, completed_at)
+VALUES ('delivery', 1, 1);
+
+INSERT INTO notification_retries (delivery_id, previous_attempts, requested_at, actor)
+VALUES ('delivery', 1, 1, 'operator');
 `)
 	require.NoError(t, err)
 	require.NoError(t, migrate(ctx, db))
 
 	var kind, identity string
-	require.NoError(t, db.QueryRowContext(ctx, `SELECT kind, identity FROM notification_deliveries WHERE id = 'delivery'`).Scan(&kind, &identity))
+	require.NoError(t, db.QueryRowContext(ctx, `
+SELECT
+    kind,
+    identity
+FROM notification_deliveries
+WHERE id = 'delivery'
+`).Scan(&kind, &identity))
 	assert.Equal(t, "incident", kind)
 	assert.Equal(t, "one", identity)
 	var count int
-	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM notification_attempts WHERE delivery_id = 'delivery'`).Scan(&count))
+	require.NoError(t, db.QueryRowContext(ctx, `
+SELECT COUNT(*)
+FROM notification_attempts
+WHERE delivery_id = 'delivery'
+`).Scan(&count))
 	assert.Equal(t, 1, count)
-	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM notification_retries WHERE delivery_id = 'delivery' AND actor = 'operator'`).Scan(&count))
+	require.NoError(t, db.QueryRowContext(ctx, `
+SELECT COUNT(*)
+FROM notification_retries
+WHERE delivery_id = 'delivery'
+    AND actor = 'operator'
+`).Scan(&count))
 	assert.Equal(t, 1, count)
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_foreign_key_check`).Scan(&count))
 	assert.Zero(t, count)
-	_, err = db.ExecContext(ctx, `INSERT INTO notification_deliveries (id, occurrence_id, kind, destination, payload, next_at) VALUES ('expiry', 'next', 'ban-expired', 'ops', '{}', 2)`)
+	_, err = db.ExecContext(ctx, `
+INSERT INTO notification_deliveries (id, occurrence_id, kind, destination, payload, next_at)
+VALUES ('expiry', 'next', 'ban-expired', 'ops', '{}', 2)
+`)
 	require.NoError(t, err)
 }

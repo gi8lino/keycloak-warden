@@ -54,7 +54,13 @@ WHERE d.id = ?
 	if errors.Is(err, sql.ErrNoRows) {
 		var exists bool
 
-		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM decisions WHERE id = ?)", request.DecisionID).Scan(&exists); err != nil {
+		if err := tx.QueryRowContext(ctx, `
+SELECT EXISTS (
+    SELECT 1
+    FROM decisions
+    WHERE id = ?
+)
+`, request.DecisionID).Scan(&exists); err != nil {
 			return err
 		}
 
@@ -114,7 +120,12 @@ WHERE ip = ?
 		return err
 	}
 
-	if _, err := tx.ExecContext(ctx, `UPDATE deliveries SET retry_at = 0 WHERE ip = ? AND destination = ?`, ip, request.Destination); err != nil {
+	if _, err := tx.ExecContext(ctx, `
+UPDATE deliveries
+SET retry_at = 0
+WHERE ip = ?
+    AND destination = ?
+`, ip, request.Destination); err != nil {
 		return err
 	}
 	// Preserve the shared destination backoff: a retry must not defeat rate limiting for unrelated work.

@@ -30,7 +30,10 @@ func (s *Store) ListRevisions(ctx context.Context, bounds query.Query, ip string
 
 	result.ThroughSequence = bounds.ThroughSequence
 	if result.ThroughSequence == 0 {
-		if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(sequence), 0) FROM decision_revisions").Scan(&result.ThroughSequence); err != nil {
+		if err := tx.QueryRowContext(ctx, `
+SELECT COALESCE(MAX(sequence), 0)
+FROM decision_revisions
+`).Scan(&result.ThroughSequence); err != nil {
 			return result, err
 		}
 	}
@@ -100,7 +103,10 @@ SELECT
     h.expires,
     h.destination,
     h.status,
-    CASE WHEN h.status = 'delivered' THEN h.revision ELSE COALESCE(q.acknowledged, 0) END,
+    CASE
+        WHEN h.status = 'delivered' THEN h.revision
+        ELSE COALESCE(q.acknowledged, 0)
+    END,
     (
         SELECT COUNT(*)
         FROM delivery_attempts a
@@ -116,7 +122,9 @@ SELECT
             AND a.revision = h.revision
             AND a.destination = h.destination
     ),
-    CASE WHEN h.status = 'retrying' THEN MAX(COALESCE(q.retry_at, 0), COALESCE(b.retry_at, 0)) END,
+    CASE
+        WHEN h.status = 'retrying' THEN MAX(COALESCE(q.retry_at, 0), COALESCE(b.retry_at, 0))
+    END,
     (
         SELECT SUBSTR(a.error, 1, 512)
         FROM delivery_attempts a
@@ -136,7 +144,9 @@ LEFT JOIN destination_backoff AS b ON b.destination = h.destination
 WHERE h.revision = q.revision
     AND (? = '' OR h.status = ?)
     AND (? = '' OR h.destination = ?)
-ORDER BY COALESCE(r.changed_at, 0) DESC, h.ip, h.destination
+ORDER BY COALESCE(r.changed_at, 0) DESC,
+    h.ip,
+    h.destination
 LIMIT ? OFFSET ?
 `,
 		status,

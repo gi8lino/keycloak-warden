@@ -49,11 +49,23 @@ FROM notification_deliveries
 func (s *Store) ListNotifications(ctx context.Context, before string, limit int) ([]model.NotificationDelivery, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT
-    d.id, d.occurrence_id, d.kind, d.destination,
-    CASE WHEN d.state = 'pending' AND d.attempts > d.retry_baseline THEN 'retrying' ELSE d.state END,
-    d.attempts, d.next_at, d.completed_at, a.completed_at, COALESCE(a.error, '')
+    d.id,
+    d.occurrence_id,
+    d.kind,
+    d.destination,
+    CASE
+        WHEN d.state = 'pending'
+        AND d.attempts > d.retry_baseline THEN 'retrying'
+        ELSE d.state
+    END,
+    d.attempts,
+    d.next_at,
+    d.completed_at,
+    a.completed_at,
+    COALESCE(a.error, '')
 FROM notification_deliveries AS d
-LEFT JOIN notification_attempts AS a ON a.delivery_id = d.id AND a.number = d.attempts
+LEFT JOIN notification_attempts AS a ON a.delivery_id = d.id
+    AND a.number = d.attempts
 WHERE (? = '' OR d.id < ?)
 ORDER BY d.id DESC
 LIMIT ?
@@ -103,7 +115,14 @@ func (s *Store) ListNotificationAttempts(ctx context.Context, id string, before 
 	defer func() { _ = tx.Rollback() }()
 	var exists bool
 
-	if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM notification_deliveries WHERE id = ?)", id).Scan(&exists); err != nil {
+	if err := tx.QueryRowContext(ctx, `
+SELECT
+    EXISTS (
+        SELECT 1
+        FROM notification_deliveries
+        WHERE id = ?
+    )
+`, id).Scan(&exists); err != nil {
 		return nil, err
 	}
 

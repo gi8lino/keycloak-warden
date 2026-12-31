@@ -50,9 +50,21 @@ END
 	require.ErrorContains(t, err, "injected reconciliation failure")
 
 	var decisionsCount, sourcesCount, deliveriesCount int
-	require.NoError(t, store.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM decisions WHERE ip = ?", ip).Scan(&decisionsCount))
-	require.NoError(t, store.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM ban_sources WHERE ip = ?", ip).Scan(&sourcesCount))
-	require.NoError(t, store.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM deliveries WHERE ip = ?", ip).Scan(&deliveriesCount))
+	require.NoError(t, store.db.QueryRowContext(ctx, `
+SELECT COUNT(*)
+FROM decisions
+WHERE ip = ?
+`, ip).Scan(&decisionsCount))
+	require.NoError(t, store.db.QueryRowContext(ctx, `
+SELECT COUNT(*)
+FROM ban_sources
+WHERE ip = ?
+`, ip).Scan(&sourcesCount))
+	require.NoError(t, store.db.QueryRowContext(ctx, `
+SELECT COUNT(*)
+FROM deliveries
+WHERE ip = ?
+`, ip).Scan(&deliveriesCount))
 	assert.Zero(t, decisionsCount)
 	assert.Zero(t, sourcesCount)
 	assert.Zero(t, deliveriesCount)
@@ -252,7 +264,11 @@ END
 		var backoffs int
 		require.NoError(t, store.db.QueryRowContext(
 			ctx,
-			"SELECT COUNT(*) FROM destination_backoff WHERE destination = ?", job.Destination,
+			`
+SELECT COUNT(*)
+FROM destination_backoff
+WHERE destination = ?
+`, job.Destination,
 		).Scan(&backoffs))
 		assert.Zero(t, backoffs, "failed retry must not leave a destination-wide pause")
 

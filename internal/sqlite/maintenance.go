@@ -84,34 +84,105 @@ func pruneResolvedDecisions(ctx context.Context, tx *sql.Tx, cutoff time.Time) e
 	// The temporary table and all deletions share the caller's transaction.
 	if _, err := tx.ExecContext(ctx, `
 CREATE TEMP TABLE prune_decisions AS
-SELECT d.ip FROM decisions d
+SELECT d.ip
+FROM decisions d
 WHERE d.state = 'unbanned'
-AND EXISTS (SELECT 1 FROM decision_revisions r WHERE r.ip = d.ip AND r.revision = d.revision AND r.changed_at <= ?)
-AND NOT EXISTS (SELECT 1 FROM decision_revisions r WHERE r.ip = d.ip AND r.changed_at > ?)
-AND NOT EXISTS (SELECT 1 FROM ban_sources s WHERE s.ip = d.ip)
-AND NOT EXISTS (SELECT 1 FROM expiry_recipients e WHERE e.ip = d.ip)
-AND NOT EXISTS (SELECT 1 FROM deliveries q WHERE q.ip = d.ip AND (q.state <> 'unbanned' OR q.acknowledged < q.revision))
-AND NOT EXISTS (SELECT 1 FROM event_observations o WHERE o.ip = d.ip)
-AND NOT EXISTS (SELECT 1 FROM source_changes s WHERE s.ip = d.ip)
-AND NOT EXISTS (SELECT 1 FROM delivery_history h WHERE h.ip = d.ip AND h.acknowledged_at > ?)
-AND NOT EXISTS (SELECT 1 FROM delivery_attempts a WHERE a.ip = d.ip AND a.completed_at > ?)
-AND NOT EXISTS (SELECT 1 FROM delivery_retries r WHERE r.ip = d.ip AND r.requested_at > ?)
-AND d.id NOT IN (SELECT decision_id FROM incidents WHERE decision_id <> '')
-AND d.id NOT IN (
-    SELECT COALESCE(json_extract(payload, '$.incident.decisionId'),
-                    json_extract(payload, '$.manual.decision.id'),
-                    json_extract(payload, '$.expiry.decision.id'), '')
-    FROM notification_deliveries
-)
+    AND EXISTS (
+        SELECT 1
+        FROM decision_revisions r
+        WHERE r.ip = d.ip
+            AND r.revision = d.revision
+            AND r.changed_at <= ?
+    )
+    AND NOT EXISTS (
+        SELECT 1
+        FROM decision_revisions r
+        WHERE r.ip = d.ip
+            AND r.changed_at > ?
+    )
+    AND NOT EXISTS (
+        SELECT 1
+        FROM ban_sources s
+        WHERE s.ip = d.ip
+    )
+    AND NOT EXISTS (
+        SELECT 1
+        FROM expiry_recipients e
+        WHERE e.ip = d.ip
+    )
+    AND NOT EXISTS (
+        SELECT 1
+        FROM deliveries q
+        WHERE q.ip = d.ip
+            AND (
+                q.state <> 'unbanned'
+                OR q.acknowledged < q.revision
+            )
+    )
+    AND NOT EXISTS (
+        SELECT 1
+        FROM event_observations o
+        WHERE o.ip = d.ip
+    )
+    AND NOT EXISTS (
+        SELECT 1
+        FROM source_changes s
+        WHERE s.ip = d.ip
+    )
+    AND NOT EXISTS (
+        SELECT 1
+        FROM delivery_history h
+        WHERE h.ip = d.ip
+            AND h.acknowledged_at > ?
+    )
+    AND NOT EXISTS (
+        SELECT 1
+        FROM delivery_attempts a
+        WHERE a.ip = d.ip
+            AND a.completed_at > ?
+    )
+    AND NOT EXISTS (
+        SELECT 1
+        FROM delivery_retries r
+        WHERE r.ip = d.ip
+            AND r.requested_at > ?
+    )
+    AND d.id NOT IN (
+        SELECT decision_id
+        FROM incidents
+        WHERE decision_id <> ''
+    )
+    AND d.id NOT IN (
+        SELECT
+            COALESCE(
+                json_extract(payload, '$.incident.decisionId'),
+                json_extract(payload, '$.manual.decision.id'),
+                json_extract(payload, '$.expiry.decision.id'),
+                ''
+            )
+        FROM notification_deliveries
+    )
 `, cutoff.UnixMilli(), cutoff.UnixMilli(), cutoff.UnixMilli(), cutoff.UnixMilli(), cutoff.UnixMilli()); err != nil {
 		return fmt.Errorf("select resolved decisions: %w", err)
 	}
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM deliveries WHERE ip IN (SELECT ip FROM prune_decisions)`); err != nil {
+	if _, err := tx.ExecContext(ctx, `
+DELETE FROM deliveries
+WHERE ip IN (
+        SELECT ip
+        FROM prune_decisions
+    )
+`); err != nil {
 		return err
 	}
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM decisions WHERE ip IN (SELECT ip FROM prune_decisions)`); err != nil {
+	if _, err := tx.ExecContext(ctx, `
+DELETE FROM decisions
+WHERE ip IN (
+        SELECT ip
+        FROM prune_decisions
+    )
+`); err != nil {
 		return err
 	}
 
@@ -172,17 +243,17 @@ WHERE EXISTS (
     SELECT 1 FROM decision_revisions r
     WHERE r.ip = h.ip AND r.revision = h.revision AND r.changed_at <= ?
 )
-AND (h.acknowledged_at IS NULL OR h.acknowledged_at <= ?)
-AND NOT EXISTS (
+    AND (h.acknowledged_at IS NULL OR h.acknowledged_at <= ?)
+    AND NOT EXISTS (
     SELECT 1 FROM deliveries d
     WHERE d.ip = h.ip AND d.destination = h.destination AND d.revision = h.revision
 )
-AND NOT EXISTS (
+    AND NOT EXISTS (
     SELECT 1 FROM delivery_attempts a
     WHERE a.ip = h.ip AND a.destination = h.destination AND a.revision = h.revision
       AND a.completed_at > ?
 )
-AND NOT EXISTS (
+    AND NOT EXISTS (
     SELECT 1 FROM delivery_retries r
     WHERE r.ip = h.ip AND r.destination = h.destination AND r.revision = h.revision
       AND r.requested_at > ?
@@ -195,8 +266,8 @@ AND NOT EXISTS (
 	if _, err := tx.ExecContext(ctx, `
 DELETE FROM decision_revisions AS r
 WHERE changed_at <= ?
-AND NOT EXISTS (SELECT 1 FROM decisions d WHERE d.ip = r.ip AND d.revision = r.revision)
-AND NOT EXISTS (SELECT 1 FROM delivery_history h WHERE h.ip = r.ip AND h.revision = r.revision)
+    AND NOT EXISTS (SELECT 1 FROM decisions d WHERE d.ip = r.ip AND d.revision = r.revision)
+    AND NOT EXISTS (SELECT 1 FROM delivery_history h WHERE h.ip = r.ip AND h.revision = r.revision)
 `, cutoff.UnixMilli()); err != nil {
 		return err
 	}
@@ -214,7 +285,10 @@ func pruneIncidentsAndNotifications(ctx context.Context, tx *sql.Tx, incidentCut
 		return err
 	}
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM incidents WHERE observed_at <= ?`, incidentCutoff.UnixMilli()); err != nil {
+	if _, err := tx.ExecContext(ctx, `
+DELETE FROM incidents
+WHERE observed_at <= ?
+`, incidentCutoff.UnixMilli()); err != nil {
 		return err
 	}
 
@@ -230,7 +304,10 @@ WHERE state <> 'pending' AND completed_at <= ?
 
 // pruneObservations removes expired observations and obsolete generation fences.
 func pruneObservations(ctx context.Context, tx *sql.Tx, observationCutoff time.Time) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM event_observations WHERE received <= ?`, observationCutoff.UnixMilli()); err != nil {
+	if _, err := tx.ExecContext(ctx, `
+DELETE FROM event_observations
+WHERE received <= ?
+`, observationCutoff.UnixMilli()); err != nil {
 		return err
 	}
 
@@ -238,7 +315,10 @@ func pruneObservations(ctx context.Context, tx *sql.Tx, observationCutoff time.T
 	if _, err := tx.ExecContext(ctx, `
 DELETE FROM ban_generations AS g
 WHERE NOT EXISTS (
-    SELECT 1 FROM event_observations o WHERE o.ip = g.ip AND o.generation < g.generation
+    SELECT 1
+    FROM event_observations o
+    WHERE o.ip = g.ip
+        AND o.generation < g.generation
 )
 `); err != nil {
 		return err
@@ -256,7 +336,12 @@ func pruneEnforcement(ctx context.Context, tx *sql.Tx, incidentCutoff time.Time)
 	// Backoff is needed only while a destination owns an unacknowledged revision.
 	if _, err := tx.ExecContext(ctx, `
 DELETE FROM destination_backoff AS b
-WHERE NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.destination = b.destination AND d.acknowledged < d.revision)
+WHERE NOT EXISTS (
+        SELECT 1
+        FROM deliveries d
+        WHERE d.destination = b.destination
+            AND d.acknowledged < d.revision
+    )
 `); err != nil {
 		return err
 	}

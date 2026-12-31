@@ -25,9 +25,20 @@ func TestAuditRetention(t *testing.T) {
 		require.NoError(t, store.Finish(t.Context(), *job, nil, enforcement.AttemptLimit(3), old, time.Second))
 		_, err = bans.ApplyManualBan(t.Context(), store, "203.0.113.1", now.Add(2*time.Hour), "second", now, []string{"edge"}, nil)
 		require.NoError(t, err)
-		_, err = store.db.Exec("UPDATE decision_revisions SET changed_at = ? WHERE revision = 1", old.UnixMilli())
+		_, err = store.db.Exec(`
+UPDATE decision_revisions
+SET changed_at = ?
+WHERE revision = 1
+`, old.UnixMilli())
 		require.NoError(t, err)
-		_, err = store.db.Exec("UPDATE source_changes SET changed_at = ? WHERE id = (SELECT MIN(id) FROM source_changes)", old.UnixMilli())
+		_, err = store.db.Exec(`
+UPDATE source_changes
+SET changed_at = ?
+WHERE id = (
+        SELECT MIN(id)
+        FROM source_changes
+    )
+`, old.UnixMilli())
 		require.NoError(t, err)
 		_, pruneErr := store.Prune(t.Context(), now.Add(-24*time.Hour), now.Add(-24*time.Hour))
 		require.NoError(t, pruneErr)

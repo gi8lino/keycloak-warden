@@ -96,7 +96,12 @@ func (s *Store) Finish(ctx context.Context, job enforcement.Job, deliveryErr err
 	// acknowledgements, retry scheduling, backoff, or superseded history status.
 	var revision int64
 
-	if err := tx.QueryRowContext(ctx, "SELECT revision FROM deliveries WHERE ip = ? AND destination = ?", job.Decision.IP, job.Destination).Scan(&revision); err != nil {
+	if err := tx.QueryRowContext(ctx, `
+SELECT revision
+FROM deliveries
+WHERE ip = ?
+    AND destination = ?
+`, job.Decision.IP, job.Destination).Scan(&revision); err != nil {
 		return err
 	}
 
@@ -155,7 +160,12 @@ ON CONFLICT (destination) DO UPDATE SET
 		return err
 	}
 
-	_, err := tx.ExecContext(ctx, "UPDATE deliveries SET retry_at = ? WHERE ip = ? AND destination = ?", retryAt, job.Decision.IP, job.Destination)
+	_, err := tx.ExecContext(ctx, `
+UPDATE deliveries
+SET retry_at = ?
+WHERE ip = ?
+    AND destination = ?
+`, retryAt, job.Decision.IP, job.Destination)
 
 	return err
 }

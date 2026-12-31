@@ -76,12 +76,20 @@ ON CONFLICT DO NOTHING
 
 // AdvanceBanGeneration resets only selected targets, or all targets when omitted.
 func (t *transaction) AdvanceBanGeneration(ctx context.Context, ip string, targets []string) error {
-	if _, err := t.tx.ExecContext(ctx, "UPDATE decisions SET failure_generation = failure_generation + 1 WHERE ip = ?", ip); err != nil {
+	if _, err := t.tx.ExecContext(ctx, `
+UPDATE decisions
+SET failure_generation = failure_generation + 1
+WHERE ip = ?
+`, ip); err != nil {
 		return err
 	}
 
 	if targets == nil {
-		if _, err := t.tx.ExecContext(ctx, "UPDATE decisions SET release_generation = failure_generation WHERE ip = ?", ip); err != nil {
+		if _, err := t.tx.ExecContext(ctx, `
+UPDATE decisions
+SET release_generation = failure_generation
+WHERE ip = ?
+`, ip); err != nil {
 			return err
 		}
 
@@ -90,9 +98,17 @@ func (t *transaction) AdvanceBanGeneration(ctx context.Context, ip string, targe
 		}
 	} else {
 		for _, name := range targets {
-			if _, err := t.tx.ExecContext(ctx, `INSERT INTO ban_generations (ip, destination, generation)
-SELECT ip, ?, failure_generation FROM decisions WHERE ip = ?
-ON CONFLICT (ip, destination) DO UPDATE SET generation = excluded.generation`, name, ip); err != nil {
+			if _, err := t.tx.ExecContext(ctx, `
+INSERT INTO ban_generations (ip, destination, generation)
+SELECT
+    ip,
+    ?,
+    failure_generation
+FROM decisions
+WHERE ip = ?
+ON CONFLICT (ip, destination) DO UPDATE
+SET generation = excluded.generation
+`, name, ip); err != nil {
 				return err
 			}
 		}

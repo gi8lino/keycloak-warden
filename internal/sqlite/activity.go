@@ -15,42 +15,105 @@ import (
 // and notifications carry their own decision IDs and can outlive a ban.
 const activitySQL = `
 WITH notices AS (
- SELECT id,destination,kind,occurred_at,sequence,decision_id AS owner,ip
- FROM notification_deliveries
-), events(at,kind,action,owner,ip,revision,destination,detail,actor,attempt,reference,seq,expires,state,source) AS (
- SELECT changed_at,'source',action,d.id,s.ip,0,destination,reason,'',0,'',s.id,s.expires,'',s.kind
- FROM source_changes s JOIN decisions d USING(ip)
- UNION ALL
- SELECT changed_at,'decision',cause,d.id,r.ip,r.revision,'','','',0,'',sequence,r.expires,r.state,''
- FROM decision_revisions r JOIN decisions d USING(ip)
- UNION ALL
- SELECT completed_at,'attempt',iif(error IS NULL,'succeeded','failed'),d.id,a.ip,a.revision,destination,coalesce(error,''),'',number,'',number,NULL,'',''
- FROM delivery_attempts a JOIN decisions d USING(ip)
- UNION ALL
- SELECT requested_at,'retry','requested',d.id,r.ip,r.revision,destination,'',actor,0,'',r.id,NULL,'',''
- FROM delivery_retries r JOIN decisions d USING(ip)
- UNION ALL
- SELECT observed_at,'incident',rule,decision_id,ip,decision_revision,'',trim(event_type||' '||operation_type||' '||resource_type)||' · '||realm_id
- ||' · '||count||'/'||threshold||' in '||window
- ||iif(client_id='','',' · '||client_id)||iif(user_id='','',' · '||user_id),'',0,id,id,ban_until,'',''
- FROM incidents
- UNION ALL
- SELECT occurred_at,'notification','queued',owner,ip,0,destination,kind,'',0,id,sequence,NULL,'',''
- FROM notices
- UNION ALL
- SELECT completed_at,'notification',iif(error IS NULL,'delivered','failed'),owner,ip,0,destination,coalesce(error,kind),'',number,n.id,sequence,NULL,'',''
- FROM notification_attempts a JOIN notices n ON a.delivery_id=n.id
- UNION ALL
- SELECT requested_at,'notification','retry',owner,ip,0,destination,kind,actor,0,n.id,r.id,NULL,'',''
- FROM notification_retries r JOIN notices n ON r.delivery_id=n.id
+    SELECT id, destination, kind, occurred_at, sequence, decision_id AS owner, ip
+    FROM notification_deliveries
+),
+events (
+    at, kind, action, owner, ip, revision, destination, detail,
+    actor, attempt, reference, seq, expires, state, source
+) AS (
+    SELECT
+        changed_at, 'source', action, d.id, s.ip, 0, destination, reason,
+        '', 0, '', s.id, s.expires, '', s.kind
+    FROM source_changes s
+    JOIN decisions d USING (ip)
+
+    UNION ALL
+
+    SELECT
+        changed_at, 'decision', cause, d.id, r.ip, r.revision, '', '',
+        '', 0, '', sequence, r.expires, r.state, ''
+    FROM decision_revisions r
+    JOIN decisions d USING (ip)
+
+    UNION ALL
+
+    SELECT
+        completed_at, 'attempt', IIF(error IS NULL, 'succeeded', 'failed'),
+        d.id, a.ip, a.revision, destination, COALESCE(error, ''),
+        '', number, '', number, NULL, '', ''
+    FROM delivery_attempts a
+    JOIN decisions d USING (ip)
+
+    UNION ALL
+
+    SELECT
+        requested_at, 'retry', 'requested', d.id, r.ip, r.revision, destination, '',
+        actor, 0, '', r.id, NULL, '', ''
+    FROM delivery_retries r
+    JOIN decisions d USING (ip)
+
+    UNION ALL
+
+    SELECT
+        observed_at, 'incident', rule, decision_id, ip, decision_revision, '',
+        TRIM(event_type || ' ' || operation_type || ' ' || resource_type)
+            || ' · ' || realm_id
+            || ' · ' || count || '/' || threshold || ' in ' || window
+            || IIF(client_id = '', '', ' · ' || client_id)
+            || IIF(user_id = '', '', ' · ' || user_id),
+        '', 0, id, id, ban_until, '', ''
+    FROM incidents
+
+    UNION ALL
+
+    SELECT
+        occurred_at, 'notification', 'queued', owner, ip, 0, destination, kind,
+        '', 0, id, sequence, NULL, '', ''
+    FROM notices
+
+    UNION ALL
+
+    SELECT
+        completed_at, 'notification', IIF(error IS NULL, 'delivered', 'failed'),
+        owner, ip, 0, destination, COALESCE(error, kind),
+        '', number, n.id, sequence, NULL, '', ''
+    FROM notification_attempts a
+    JOIN notices n ON a.delivery_id = n.id
+
+    UNION ALL
+
+    SELECT
+        requested_at, 'notification', 'retry', owner, ip, 0, destination, kind,
+        actor, 0, n.id, r.id, NULL, '', ''
+    FROM notification_retries r
+    JOIN notices n ON r.delivery_id = n.id
 )
-SELECT at,kind,action,owner,ip,revision,destination,substr(detail,1,512),actor,attempt,reference,expires,state,source
-FROM events WHERE at IS NOT NULL AND (
- (?4=0 AND (?1='' OR owner=?1)) OR
- (?4=1 AND ((kind='incident' AND reference=?1) OR
- (kind='notification' AND reference IN (SELECT id FROM notification_deliveries WHERE incident_id=?1)))))
-ORDER BY at DESC,kind,owner,revision DESC,destination,seq DESC,action,attempt DESC,reference
-LIMIT ?2 OFFSET ?3`
+SELECT
+    at, kind, action, owner, ip, revision, destination, SUBSTR(detail, 1, 512),
+    actor, attempt, reference, expires, state, source
+FROM events
+WHERE at IS NOT NULL
+    AND (
+        (?4 = 0 AND (?1 = '' OR owner = ?1))
+        OR (
+            ?4 = 1
+            AND (
+                (kind = 'incident' AND reference = ?1)
+                OR (
+                    kind = 'notification'
+                    AND reference IN (
+                        SELECT id
+                        FROM notification_deliveries
+                        WHERE incident_id = ?1
+                    )
+                )
+            )
+        )
+    )
+ORDER BY at DESC, kind, owner, revision DESC, destination, seq DESC, action, attempt DESC, reference
+LIMIT ?2 OFFSET ?3
+`
 
 // Activity returns retained events in one snapshot with deterministic tie breaks.
 func (s *Store) Activity(ctx context.Context, id string, b query.Query) (model.ActivityPage, error) {
@@ -64,7 +127,7 @@ func (s *Store) Activity(ctx context.Context, id string, b query.Query) (model.A
 
 	if id != "" {
 		var found int
-		err = tx.QueryRowContext(ctx, "SELECT 1 FROM decisions WHERE id=?", id).Scan(&found)
+		err = tx.QueryRowContext(ctx, "SELECT 1 FROM decisions WHERE id = ?", id).Scan(&found)
 		if errors.Is(err, sql.ErrNoRows) {
 			return out, bans.ErrNotFound
 		}

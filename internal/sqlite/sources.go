@@ -87,7 +87,10 @@ func (t *transaction) Sources(ctx context.Context, ip string, now time.Time) ([]
 func (t *transaction) DeleteSources(ctx context.Context, ip string, targets []string) error {
 	if targets != nil {
 		for _, name := range targets {
-			if _, err := t.tx.ExecContext(ctx, "DELETE FROM ban_sources WHERE ip = ? AND destination = ?", ip, name); err != nil {
+			if _, err := t.tx.ExecContext(ctx, `
+DELETE FROM ban_sources
+WHERE ip = ? AND destination = ?
+`, ip, name); err != nil {
 				return err
 			}
 		}

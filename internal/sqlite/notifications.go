@@ -34,10 +34,15 @@ func (t *transaction) EnqueueNotification(ctx context.Context, occurrence model.
 	at := occurrence.At.UnixMilli()
 	const insert = `
 INSERT INTO notification_deliveries (
- id, occurrence_id, kind, destination, payload, next_at, identity,
- decision_id, incident_id, ip, occurred_at
-) VALUES (?1, ?2, ?3, ?4, ?5, ?6,
- (SELECT identity FROM notification_identities WHERE name = ?4), ?7, ?8, ?9, ?6)`
+    id, occurrence_id, kind, destination, payload, next_at, identity,
+    decision_id, incident_id, ip, occurred_at
+)
+VALUES (
+    ?1, ?2, ?3, ?4, ?5, ?6,
+    (SELECT identity FROM notification_identities WHERE name = ?4),
+    ?7, ?8, ?9, ?6
+)
+`
 
 	for _, destination := range destinations {
 		_, err := t.tx.ExecContext(ctx, insert,
@@ -71,9 +76,14 @@ func notificationReferences(n model.Notification) (decisionID, incidentID, ip st
 // ManagedNotificationTargets returns destinations with unfinished occurrence work or expiry subscriptions.
 func (s *Store) ManagedNotificationTargets(ctx context.Context) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT destination FROM notification_deliveries WHERE state = 'pending'
+SELECT destination
+FROM notification_deliveries
+WHERE state = 'pending'
+
 UNION
-SELECT recipient FROM expiry_recipients
+
+SELECT recipient
+FROM expiry_recipients
 ORDER BY 1
 `)
 	if err != nil {
@@ -115,10 +125,21 @@ func (s *Store) BindNotificationIdentities(ctx context.Context, identities map[s
 // bindNotificationIdentities checks and binds occurrence destinations in the caller's transaction.
 func bindNotificationIdentities(ctx context.Context, tx *sql.Tx, identities map[string]string) error {
 	rows, err := tx.QueryContext(ctx, `
-SELECT DISTINCT n.name, n.identity
+SELECT DISTINCT
+    n.name,
+    n.identity
 FROM notification_identities AS n
-WHERE EXISTS (SELECT 1 FROM notification_deliveries AS d WHERE d.destination = n.name AND d.state = 'pending')
-   OR EXISTS (SELECT 1 FROM expiry_recipients AS r WHERE r.recipient = n.name)
+WHERE EXISTS (
+        SELECT 1
+        FROM notification_deliveries AS d
+        WHERE d.destination = n.name
+            AND d.state = 'pending'
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM expiry_recipients AS r
+        WHERE r.recipient = n.name
+    )
 ORDER BY n.name
 `)
 	if err != nil {

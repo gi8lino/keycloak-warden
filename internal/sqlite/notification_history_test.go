@@ -94,7 +94,11 @@ func TestNotificationHistory(t *testing.T) {
 		assert.Equal(t, failure.Error(), attempts.Items[1].Error)
 
 		var actor string
-		require.NoError(t, store.db.QueryRowContext(ctx, "SELECT actor FROM notification_retries WHERE delivery_id = ?", job.ID).Scan(&actor))
+		require.NoError(t, store.db.QueryRowContext(ctx, `
+SELECT actor
+FROM notification_retries
+WHERE delivery_id = ?
+`, job.ID).Scan(&actor))
 		assert.Equal(t, "operator", actor)
 	})
 

@@ -102,9 +102,15 @@ func TestResolvedRetention(t *testing.T) {
 		now := time.Now().UTC()
 		id := releasedDecision(t, store, now, true)
 		ctx := t.Context()
-		_, err := store.db.ExecContext(ctx, `INSERT INTO ban_generations VALUES ('203.0.113.42', 'edge', 1)`)
+		_, err := store.db.ExecContext(ctx, `
+INSERT INTO ban_generations
+VALUES ('203.0.113.42', 'edge', 1)
+`)
 		require.NoError(t, err)
-		_, err = store.db.ExecContext(ctx, `INSERT INTO event_observations (source, event_id, ip, received, generation) VALUES ('keycloak', 'old', '203.0.113.42', ?, 0)`, now.UnixMilli())
+		_, err = store.db.ExecContext(ctx, `
+INSERT INTO event_observations (source, event_id, ip, received, generation)
+VALUES ('keycloak', 'old', '203.0.113.42', ?, 0)
+`, now.UnixMilli())
 		require.NoError(t, err)
 		cutoff := now.Add(-24 * time.Hour)
 
@@ -129,7 +135,17 @@ func TestResolvedRetention(t *testing.T) {
 		id := releasedDecision(t, store, now, true)
 		ctx := t.Context()
 		require.NoError(t, store.BindNotificationIdentities(ctx, map[string]string{"audit": "receiver"}))
-		_, err := store.db.ExecContext(ctx, `INSERT INTO notification_deliveries (id, occurrence_id, kind, destination, payload, next_at) VALUES ('delivery', 'occurrence', 'manual-release', 'audit', json_object('manual', json_object('decision', json_object('id', ?))), ?)`, id, now.UnixMilli())
+		_, err := store.db.ExecContext(ctx, `
+INSERT INTO notification_deliveries (id, occurrence_id, kind, destination, payload, next_at)
+VALUES (
+        'delivery',
+        'occurrence',
+        'manual-release',
+        'audit',
+        json_object('manual', json_object('decision', json_object('id', ?))),
+        ?
+    )
+`, id, now.UnixMilli())
 		require.NoError(t, err)
 		cutoff := now.Add(-24 * time.Hour)
 
@@ -171,7 +187,14 @@ func TestIncrementalVacuum(t *testing.T) {
 		var mode, before, after int
 		require.NoError(t, store.db.QueryRowContext(ctx, `PRAGMA auto_vacuum`).Scan(&mode))
 		require.Equal(t, 2, mode)
-		_, err := store.db.ExecContext(ctx, `CREATE TABLE vacuum_test (payload BLOB); INSERT INTO vacuum_test VALUES (zeroblob(1048576)); DELETE FROM vacuum_test`)
+		_, err := store.db.ExecContext(ctx, `
+CREATE TABLE vacuum_test (payload BLOB);
+
+INSERT INTO vacuum_test
+VALUES (zeroblob(1048576));
+
+DELETE FROM vacuum_test
+`)
 		require.NoError(t, err)
 		require.NoError(t, store.db.QueryRowContext(ctx, `PRAGMA freelist_count`).Scan(&before))
 		require.Positive(t, before)

@@ -77,11 +77,11 @@ func pruneDestinationIdentities(ctx context.Context, tx *sql.Tx, enforcement, no
 	if _, err := tx.ExecContext(ctx, `
 DELETE FROM target_identities AS t
 WHERE NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value = t.name)
-AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.destination = t.name)
-AND NOT EXISTS (SELECT 1 FROM delivery_history h WHERE h.destination = t.name)
-AND NOT EXISTS (SELECT 1 FROM ban_sources s WHERE s.destination = t.name)
-AND NOT EXISTS (SELECT 1 FROM expiry_recipients e WHERE e.destination = t.name)
-AND NOT EXISTS (SELECT 1 FROM source_changes s WHERE s.destination = t.name)
+    AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.destination = t.name)
+    AND NOT EXISTS (SELECT 1 FROM delivery_history h WHERE h.destination = t.name)
+    AND NOT EXISTS (SELECT 1 FROM ban_sources s WHERE s.destination = t.name)
+    AND NOT EXISTS (SELECT 1 FROM expiry_recipients e WHERE e.destination = t.name)
+    AND NOT EXISTS (SELECT 1 FROM source_changes s WHERE s.destination = t.name)
 `, string(targets)); err != nil {
 		return err
 	}
@@ -89,8 +89,8 @@ AND NOT EXISTS (SELECT 1 FROM source_changes s WHERE s.destination = t.name)
 	if _, err := tx.ExecContext(ctx, `
 DELETE FROM notification_identities AS n
 WHERE NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value = n.name)
-AND NOT EXISTS (SELECT 1 FROM notification_deliveries d WHERE d.destination = n.name)
-AND NOT EXISTS (SELECT 1 FROM expiry_recipients e WHERE e.recipient = n.name)
+    AND NOT EXISTS (SELECT 1 FROM notification_deliveries d WHERE d.destination = n.name)
+    AND NOT EXISTS (SELECT 1 FROM expiry_recipients e WHERE e.recipient = n.name)
 `, string(recipients)); err != nil {
 		return err
 	}

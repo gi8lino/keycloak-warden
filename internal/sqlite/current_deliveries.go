@@ -21,7 +21,9 @@ SELECT
     h.expires,
     h.status,
     h.acknowledged_at,
-    CASE WHEN h.status = 'retrying' THEN MAX(COALESCE(q.retry_at, 0), COALESCE(b.retry_at, 0)) END
+    CASE
+        WHEN h.status = 'retrying' THEN MAX(COALESCE(q.retry_at, 0), COALESCE(b.retry_at, 0))
+    END
 FROM delivery_history AS h
 JOIN deliveries AS q ON q.ip = h.ip
     AND q.destination = h.destination
