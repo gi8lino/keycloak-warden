@@ -119,11 +119,13 @@ Enabling a Warden built-in does not configure Keycloak Snitch. Configure Snitch 
 
 ```mermaid
 flowchart TD
-    Y["warden.yaml"] --> R["Resolve enabled rules and overrides"]
-    B["Embedded YAML catalog"] --> R
-    R --> V["Validate resolved policy"]
-    V --> D["Existing detection engine"]
-    D --> E["Existing ban and notification workflows"]
+    B[Embedded rule definitions] --> R[Resolve enabled rules and overrides]
+    Y[warden.yaml] --> R
+    R --> V{Valid configuration?}
+    V -->|No| X[Stop startup and report error]
+    V -->|Yes| D[Match incoming events]
+    D -->|Threshold reached| I[Record incident]
+    I -->|Configured actions| A[Request a ban, send a notification or both]
 ```
 
 At startup, Warden loads the strict YAML configuration, resolves enabled built-ins, and validates the resulting policy using the same checks as custom rules. Disabled rules are excluded before runtime policy validation. The ingestion service does not distinguish a built-in rule from a custom rule.

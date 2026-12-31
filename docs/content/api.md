@@ -126,23 +126,24 @@ Use `GET /bans?state=overview&page=1` to include events without a retained ban. 
 
 The effective decision revision journal records only revisions that change the desired decision. Source edits that leave the effective state and expiry unchanged are audited separately in `sourceChanges` on `GET /bans/{id}` without creating a delivery revision. Older source changes from before the journal migration cannot be reconstructed. The journal records source type and values, not a per-human actor identity (Warden uses a shared admin token).
 
-Warden also exposes two authenticated, read-only cross-decision endpoints, using the same bearer token and application route prefix as `/bans`:
+Use these authenticated endpoints to compare revisions and current deliveries.
 
 - `GET /decisions/history` lists **committed effective decision changes** (including extensions and releases), newest first. Each entry includes the stable decision ID, canonical IP, revision, desired state, expiry, UTC commit timestamp, cause (`automatic`, `manual`, `release`, `expiry`, or `reconciled`), and the active source snapshot (kind, reason, expiry) evaluated for that revision. Use `page=2`, `through-sequence=<first response throughSequence>` to pin subsequent pages against new inserts, `ip=203.0.113.42` (exact canonical IP), and `state=banned|unbanned` to filter.
 - `GET /deliveries` lists **only the current revision** for each persisted decision/destination, including released decisions whose unban delivery has not been acknowledged. Each row includes desired and acknowledged revision, state, status, attempt count, optional latest provider error and retry time. Use `page=2`, `status=pending|retrying|delivered|exhausted`, and `destination=edge` to filter.
-- `GET /system` reports the enforcement, notification and maintenance worker lifecycles, current-revision delivery counts, active bans, the next source-expiry/delivery deadline, latest completed delivery attempt, and maintenance task outcomes. It is read-only and requires the same administrator token.
 
-Both responses use `{ "items": [...], "page": 1, "nextPage": 2 }`, with a maximum of 20 entries per page. `nextPage` is omitted for the last page. Filters are single-valued; invalid/duplicate parameters return HTTP 400. Navigation is ordered by revision commit time (and deterministic tie-breakers), with SQL LIMIT/OFFSET; new changes can shift page boundaries between requests. Use the decision detail endpoint for complete delivery attempts.
+Both lists return up to 20 entries in `items`, the current `page` and an optional `nextPage`. Duplicate or invalid filters return HTTP 400. New writes can move rows between pages. Use `through-sequence` to keep the revision journal stable while paging.
 
-Decision revisions are written **in the same SQLite transaction as the state change**. The journal records effective changes from the initial schema. The aggregate journal advances whenever any destination’s desired state or expiry changes. No event is written when the effective revision is unchanged, even if the reason on a current source changes. Warden does not record a separate authenticated operator identity for administrative changes.
-
-A `delivered` status confirms acceptance of a notification, not necessarily that a remote firewall already reconciled it. In particular, an `exhausted` unban delivery may mean a destination still blocks an IP after Warden released the decision.
+Warden commits the revision with the state change. A delivery marked `delivered` means the destination accepted the update. If a release reaches `exhausted`, the destination may still block the IP.
 
 ## Worker status
 
-`GET /system` returns one read-only snapshot of the Warden background workers. It is authenticated with the same bearer token as bans and maintenance. The **enforcement** worker reports its runtime lifecycle (`idle`, `processing`, `stopped`) and persisted delivery counts for the current revision of each decision, plus the next persisted wake-up deadline and the last completed attempt. The **maintenance** worker reports its runtime state and the existing prune/optimize task statuses. The same maintenance snapshot, including `state` and `startedAt`, is also returned by `GET /system`.
+Call `GET /system` on the application listener with the administrator token, or use `Client.SystemStatus(ctx)` in Go. The response has three fields.
 
-The Go client provides `Client.WorkerStatus(ctx)` with typed results. The endpoint uses the application route prefix. The response has `enforcement`, `notifications`, and `maintenance` fields. Notifications include pending, retrying, delivered and exhausted counts, the next eligible deadline, the last recorded attempt time and an optional `runtime` object (absent if no worker is configured). Worker states and database counts are collected separately, so this is not a transactional snapshot.
+- `workers` reports worker state, enforcement and notification counts, deadlines and recent attempts.
+- `maintenance` reports cleanup and optimization schedules, attempts and results.
+- `destinations` reports enforcement progress for each destination.
+
+Warden reads runtime state and database counts separately. A delivery can finish between those reads.
 
 ## Go administration client
 
@@ -259,31 +260,31 @@ The response excludes raw YAML, provider credentials, webhook URLs, headers and 
 
 ## Ban management
 
-These authenticated GET routes are additive. Existing clients can continue using the active IP cursor, revision history and delivery endpoints.
+Use the administrator token on the application listener for these GET requests.
 
 | Route                 | Result                                                                                    |
 | --------------------- | ----------------------------------------------------------------------------------------- |
-| `/bans`               | One row per retained decision, newest change first                                        |
+| `/bans`               | Active bans by default, with optional history and recorded events                         |
 | `/bans/{id}`          | Decision, active sources, acknowledgements, enforcement status and latest linked incident |
+| `/reviews/{id}`       | A ban or standalone incident and its associated timeline                                  |
 | `/activity`           | Retained detection, source, decision, enforcement and notification events                 |
 | `/bans/{id}/activity` | The same events scoped to one decision                                                    |
 | `/system`             | Worker state, maintenance and destination health                                          |
 
 Lists accept a positive `page` (default 1) and return `items`, `page` and an optional `nextPage`. Each page contains up to 20 rows. These are live results. Changes can move rows between requests.
 
-Each result must match every supplied filter.
+Warden applies all supplied `/bans` filters before pagination. Filtering by source, destination or enforcement excludes standalone events. Expired bans include those past their deadline that await reconciliation.
 
-| Filter        | Matches                                                                                                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `state`       | `active` (default), `expired`, `released` or `all`. Expired includes bans past their deadline that still await reconciliation. Released covers other resolved decisions. |
-| `q`           | A literal substring of the IP, source reason, linked rule, realm, client or user ID.                                                                                     |
-| `source`      | Any retained `automatic` or `manual` source for the decision.                                                                                                            |
-| `destination` | A current enforcement target.                                                                                                                                            |
-| `enforcement` | The first state that applies to any current target, checked in this order. `exhausted`, `retrying`, `pending`, `delivered`, `unknown`.                                   |
+| Filter        | Matches                                                                                                                                |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `state`       | `active` (default), `expired`, `released`, `all` (all decisions), `recorded` (standalone incidents) or `overview` (both).              |
+| `q`           | A literal substring of the IP, source reason, linked rule, realm, client or user ID.                                                   |
+| `source`      | Any retained `automatic` or `manual` source for the decision.                                                                          |
+| `destination` | A current enforcement target.                                                                                                          |
+| `enforcement` | The first state that applies to any current target, checked in this order. `exhausted`, `retrying`, `pending`, `delivered`, `unknown`. |
 
 A delivered update means the destination accepted it. Search can match an older incident even when the latest incident names a different user. Several users can share an IP.
 
 Activity entries include identifiers and length-limited descriptions. Warden omits raw notification payloads.
 
-Directory rows omit source and acknowledgement lists. Read the individual ban for its active sources and current deliveries.
-The directory includes the latest linked rule and realm. Individual reads use one SQLite snapshot for decision state, sources, destination progress and incident context.
+Directory rows include the latest linked rule and realm. Use `GET /bans/{id}` for the current sources, acknowledgements and incident context. Use `GET /reviews/{id}` for the timeline. The review returns either `ban` or `recorded` alongside `timeline`, all from one SQLite snapshot.

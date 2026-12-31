@@ -4,22 +4,21 @@
   <img src="docs/assets/warden.svg" alt="Keycloak Warden" width="240" />
 </p>
 
-Warden checks user and administrative events from [Keycloak Snitch](https://github.com/gi8lino/keycloak-snitch) against your detection rules. When a rule reaches its threshold, Warden records an incident. Rules can block IPs through Cloudflare or HTTP webhooks. Rules can notify Slack, Teams or a webhook even when they don’t block an IP.
+Warden manages IP bans for Keycloak. [Snitch](https://github.com/gi8lino/keycloak-snitch) forwards user and admin events. When a rule reaches its threshold, Warden records an incident. A rule can block an IP, send a notification, or do both.
 
-Use observe-only mode to see which IPs Warden would ban. You can also ban addresses manually and protect individual IPs or CIDR ranges.
+Use observe-only mode to test rules before enabling enforcement. You can protect IP addresses and CIDR ranges, or ban an address manually through the [Web UI](https://github.com/gi8lino/keycloak-warden-webui), CLI or API.
 
-Warden stores decisions and revision history in SQLite. It retries failed deliveries automatically. If retries run out, you can retry the current revision without losing the previous attempts.
-
-Cloudflare and webhook requests always use `User-Agent: warden/<version>`. Destination settings cannot override this header.
+Warden stores bans and delivery attempts in SQLite. If a destination stops responding, Warden retries the update. Once retries run out, an administrator can retry the current revision without losing earlier attempts.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    K["Keycloak"] --> S["Snitch"]
-    S -->|"Signed events"| W["Warden"]
-    W --> C["Cloudflare"]
-    W --> H["Webhook receiver"]
+    K[Keycloak] --> S[Snitch]
+    S -->|Signed events| W[Warden]
+    U[Web UI or CLI] -->|Admin API| W
+    W -->|Ban or release| F[Cloudflare or enforcement webhook]
+    W -->|Notification| N[Slack, Teams or webhook]
 ```
 
 ## Quick start
@@ -33,9 +32,9 @@ make e2e-logs
 
 Open the [demo Keycloak realm](http://127.0.0.1:18080/realms/warden-e2e/account/) and attempt to sign in as `demo` with an incorrect password twice within one minute.
 
-Watch the logs to see Warden detect the failures, create a ban, and deliver the notification.
+Check the logs for the rule match and the ban request that Hookglass received.
 
-Stop the demo with:
+Stop the demo.
 
 ```sh
 make e2e-down

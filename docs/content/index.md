@@ -17,10 +17,11 @@ See [Detection rules](detection-rules.md) for thresholds and actions.
 
 ```mermaid
 flowchart LR
-    A[Keycloak] --> B[Snitch]
-    B --> C[Warden]
-    C --> D[Cloudflare]
-    C --> E[Webhook receiver]
+    K[Keycloak] --> S[Snitch]
+    S -->|Signed events| W[Warden]
+    U[Web UI or CLI] -->|Admin API| W
+    W -->|Ban or release| F[Cloudflare or enforcement webhook]
+    W -->|Notification| N[Slack, Teams or webhook]
 ```
 
 ## How Warden handles bans

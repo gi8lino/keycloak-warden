@@ -2,30 +2,30 @@
 
 [Warden Web UI](https://github.com/gi8lino/keycloak-warden-webui) lets administrators manage bans and investigate incidents in a browser. Warden runs independently of the Web UI.
 
-![Warden Web UI dashboard](https://gi8lino.github.io/keycloak-warden-webui/assets/screenshots/light/dashboard.png)
+## Review a ban
 
-## Features
+Search **Bans** by IP address or Keycloak context. Open a row to see the rule, timeline and delivery status. A **Recorded** row has no retained ban. An observe-only rule can show what it would have blocked.
 
-- View active bans, create manual bans and release IP addresses.
-- Inspect decision history, ban sources and delivery attempts.
-- Investigate user and administrative security incidents, including hypothetical bans in observe-only mode.
-- Monitor enforcement and notification deliveries and retry exhausted deliveries.
-- Inspect background workers and trigger database maintenance.
-- Manage administrators, external identity mappings and theme preferences.
+- **Manage ban** opens source, release and retry controls for a retained ban.
+- **System** shows workers, destination health, notifications and database maintenance tasks.
+- **Configuration** shows the active rules and destinations. Edit Warden’s configuration file to change them.
+- **Users** manages Web UI administrators and external identities.
 
 ## Architecture
 
-The Web UI calls Warden’s authenticated administrative API. It has no direct access to Warden’s SQLite database. To change detection rules or destinations, edit Warden’s configuration.
+The Web UI calls Warden’s administrative API on the application listener. The management listener serves operational checks.
 
 ```mermaid
-flowchart LR
-    B[Browser] -->|Authenticated session| UI[Warden Web UI]
-    UI -->|Administrative API| W[Keycloak Warden]
-    UI --> U[(Web UI SQLite)]
-    W --> D[(Warden SQLite)]
+flowchart TD
+    B[Browser] -->|Session cookie| U[Web UI]
+    U -->|Accounts and sessions| A[(Web UI SQLite)]
+    U -->|Bearer token| W[Warden application listener]
+    W -->|Bans and delivery history| D[(Warden SQLite)]
+    W -->|Ban or release| F[Enforcement destinations]
+    W -->|Alerts| N[Notification destinations]
 ```
 
-The Web UI maintains its own database for administrators, sessions and preferences. It supports local authentication, Keycloak OIDC and trusted-proxy authentication. Warden's administrator token remains on the server and is never exposed to the browser.
+The Web UI supports local accounts, Keycloak OIDC and trusted proxies. The administrator token stays on the Web UI server.
 
 ## Deployment
 

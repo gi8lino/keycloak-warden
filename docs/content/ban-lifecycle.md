@@ -18,25 +18,23 @@ Extending a source never shortens its existing expiry. The IP-wide revision adva
 
 ## Reconciliation workflows
 
-Manual bans, automatic bans, explicit releases and source expiration all converge on the same reconciliation logic in `application/bans`.
+Warden compares the remaining sources at each destination after every manual change, rule match or expiry.
 
 ```mermaid
 flowchart TD
-    M[Manual ban] --> MS[Extend manual source]
-    A[Automatic ban] --> AS[Extend automatic source]
-    R[Manual release] --> RS[Remove selected sources and reset scoped ban counting]
-    E[Source expiration] --> ES[Remove elapsed sources]
-    MS --> C[ReconcileDecisionWithCause]
-    AS --> C
-    RS --> C
-    ES --> C
-    C --> P[Reconcile desired state]
-    P --> D[SaveDecision]
-    D --> T[Commit SQLite transaction]
-    T --> W[Wake enforcement worker when needed]
-    W --> J[Read eligible delivery work]
-    J --> F[Deliver desired state]
-    F --> G[Cloudflare or webhook]
+    M[Manual ban] --> A[Add or extend a manual source]
+    R[Rule requests a ban] --> B[Add or extend an automatic source]
+    L[Manual release] --> C[Remove selected sources and reset counts]
+    E[Expiry deadline] --> D[Remove elapsed sources]
+    A --> Q{Any destination state or expiry changed?}
+    B --> Q
+    C --> Q
+    D --> Q
+    Q -->|Yes| V[Save revision and update affected destinations]
+    Q -->|No| S[Keep current revision]
+    V --> T[Commit transaction]
+    S --> T
+    T -->|New enforcement work| W[Wake enforcement worker]
 ```
 
 ### Manual ban
@@ -73,59 +71,50 @@ A destination remains banned while another source for that destination is active
 
 ```mermaid
 flowchart TD
-    A[Source expiry deadline reached] --> B[Delete expired sources]
-    B --> C[Reconcile each destination’s remaining sources]
-    C --> D{Any active source for destination?}
-    D -->|Yes| E[Remain banned until latest destination expiry]
-    D -->|No| F[Set state to unbanned]
-    E --> G[Persist any effective revision change]
-    F --> G
-    G --> H[Commit and process delivery work]
+    A[Remove expired sources] --> B{Any source left for this destination?}
+    B -->|Yes| C[Use the latest remaining expiry]
+    B -->|No| D[Request release]
+    C --> E{Desired state or expiry changed?}
+    D --> E
+    E -->|Yes| F[Queue destination update]
+    E -->|No| G[Keep current delivery state]
+    F --> H[Commit]
+    G --> H
+    H -->|Pending work| J[Deliver update]
 ```
 
 ## Asynchronous enforcement and worker wake-ups
 
 SQLite stores decisions and delivery jobs. Go channels wake workers when the work or its next deadline may have changed.
 
-The following sequence illustrates a successful manual ban or release that changes the effective decision and produces eligible delivery work. The HTTP response and external enforcement can proceed independently after commit.
+When a manual change creates a delivery job, the API can return as soon as SQLite commits. The administrator may receive a response before the firewall sees the update.
 
 ```mermaid
 sequenceDiagram
-    participant H as HTTP endpoint
-    participant B as Ban application
-    participant S as SQLite store
+    participant H as Admin API
+    participant B as Ban service
+    participant S as SQLite
     participant W as Enforcement worker
-    participant P as Provider
+    participant P as Destination
 
-    Note over W: Waiting for a wake-up or deadline
-    H->>B: BanManual or Release
-    B->>S: TransactDecision
-    activate S
-    S->>B: Execute transaction callback
-    B->>S: Modify sources
-    B->>S: Read decision and active sources
-    S-->>B: Previous state and sources
-    Note over B: Reconcile state, expiry and revision
-    B->>S: SaveDecision
-    S-->>B: Persistence completed
-    B-->>S: Return callback result
-    Note over S: COMMIT
-    S--)W: wake(enforcementWakeup)
-    S-->>B: Transaction completed
-    deactivate S
-
-    par HTTP response
-        B-->>H: Return committed record
-        Note over H: HTTP 200 OK
-    and External enforcement
-        W->>W: processReady (expire elapsed sources)
-        W->>S: Next
-        S-->>W: Eligible delivery job
-        W->>P: Deliver(decision)
-        P-->>W: Delivery result
-        W->>S: Finish
-        W->>S: Continue draining, then NextDeadline
-        Note over W: Wait for next wake-up or deadline
+    H->>B: Ban or release an IP
+    B->>S: Begin transaction and update sources
+    S-->>B: Current decision and remaining sources
+    B->>S: Save changed revision and queue delivery
+    opt Notification recipients selected
+        B->>S: Queue notification
+    end
+    B->>S: Commit
+    S--)W: Signal pending work
+    S-->>B: Commit succeeded
+    par Respond to the administrator
+        B-->>H: Committed record
+    and Deliver the update
+        W->>S: Check expirations and read eligible jobs
+        S-->>W: Current destination revision
+        W->>P: Send ban or release
+        P-->>W: Result
+        W->>S: Record attempt and acknowledgement or retry
     end
 ```
 

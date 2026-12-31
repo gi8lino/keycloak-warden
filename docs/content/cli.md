@@ -54,9 +54,17 @@ warden list-active --admin-token="$WARDEN_ADMIN_TOKEN" -o json
 warden inspect DECISION_ID --admin-token="$WARDEN_ADMIN_TOKEN" -o json
 ```
 
-Both commands query the running application server; `--database` belongs to `serve` only. Set `--application-url` for remote instances or a non-default address or route prefix.
+Both commands call the running server. Use `--application-url` for a remote instance or a custom route prefix. Only `serve` accepts `--database`.
 
-> Ban and unban print a concise confirmation for each successful IP by default, such as `Banned 203.0.113.10`. Other commands default to YAML. Use `--quiet` / `-q` to suppress command results; errors still go to stderr and failures return a nonzero exit code. `--quiet` and `--output` are mutually exclusive. Explicit output formats include the full result. Use `-o json` or `--output=json` for JSON, and `-o yaml` or `--output=yaml` for YAML. Both commands return `decision`, `sources`, and `deliveries`. In `inspect`, deliveries are grouped by revision (newest first) and destination. Each completed attempt records its number, UTC completion time, outcome and any provider error. A retrying delivery shows its next retry deadline; an acknowledged delivery retains previous failures and shows when it succeeded. A delivery that reaches its attempt limit is marked `exhausted` and retains its failed attempts. Unfinished revisions replaced by a later revision are marked `superseded`. Older databases retain known acknowledgements; attempt history starts at upgrade. Attempts are retained subject to historical audit retention. The default `inspect` view shows page 1 (16 entries per page). Use `warden inspect DECISION_ID --history-page=100` to request page 100 directly with SQL `LIMIT/OFFSET`, or `warden inspect DECISION_ID --history-all` to collect every page. The two flags cannot be combined. Each entry includes up to 16 recent attempts; attempts remain stored until eligible maintenance pruning. Numbered pages can shift if new history is written between requests.
+`list-active` follows the numbered pages of active bans and prints a list of summaries. Copy `decision.id` from a summary into `inspect` to see the current sources and delivery attempts grouped by revision and destination.
+
+`inspect` starts on page 1. Each page contains up to 16 delivery entries, with up to 16 recent attempts per entry. Use `--history-page=2` for a specific page or `--history-all` for every page. The flags are mutually exclusive. Cleanup limits how much history remains available.
+
+Each completed attempt shows its number, UTC time, outcome and any provider error. A retrying entry shows its next deadline. An exhausted entry has reached its attempt limit. A newer revision can supersede an unfinished delivery.
+
+### Output
+
+`ban` and `unban` print one confirmation per successful address. Other commands default to YAML. Use `-o json` or `-o yaml` to select the output format. Use `--quiet` (`-q`) to suppress results. Errors still go to stderr and failures return a nonzero exit code. You cannot combine `--quiet` and `--output`.
 
 ## Database maintenance
 
