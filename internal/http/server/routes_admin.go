@@ -25,26 +25,28 @@ func registerAdminRoutes(mux *http.ServeMux, config Config) {
 
 // registerBanRoutes registers decision inspection and manual ban operations.
 func registerBanRoutes(mux *http.ServeMux, config Config, guard httpkitmiddleware.Middleware) {
-	if config.BanAdmin != nil {
-		mux.Handle("GET /destinations", httpkitmiddleware.Chain(endpoint.Destinations(config.BanAdmin), guard))
-
-		mux.Handle("POST /bans", httpkitmiddleware.Chain(
-			endpoint.CreateBan(config.BanAdmin, config.Logger),
-			guard,
-		))
-		mux.Handle("GET /bans", httpkitmiddleware.Chain(
-			endpoint.ListBans(config.BanAdmin, config.Logger),
-			guard,
-		))
-		mux.Handle("GET /bans/{id}", httpkitmiddleware.Chain(
-			endpoint.GetBan(config.BanAdmin, config.Logger),
-			guard,
-		))
-		mux.Handle("POST /bans/{id}/release", httpkitmiddleware.Chain(
-			endpoint.ReleaseBan(config.BanAdmin, config.Logger),
-			guard,
-		))
+	if config.BanAdmin == nil {
+		return
 	}
+
+	mux.Handle("GET /destinations", httpkitmiddleware.Chain(endpoint.Destinations(config.BanAdmin), guard))
+
+	mux.Handle("POST /bans", httpkitmiddleware.Chain(
+		endpoint.CreateBan(config.BanAdmin, config.Logger),
+		guard,
+	))
+	mux.Handle("GET /bans", httpkitmiddleware.Chain(
+		endpoint.ListBans(config.BanAdmin, config.Logger),
+		guard,
+	))
+	mux.Handle("GET /bans/{id}", httpkitmiddleware.Chain(
+		endpoint.GetBan(config.BanAdmin, config.Logger),
+		guard,
+	))
+	mux.Handle("POST /bans/{id}/release", httpkitmiddleware.Chain(
+		endpoint.ReleaseBan(config.BanAdmin, config.Logger),
+		guard,
+	))
 }
 
 // registerDeliveryRoutes registers enforcement retry and cross-decision delivery queries.

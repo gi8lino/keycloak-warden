@@ -16,14 +16,23 @@ func (c *Client) ManagedBans(ctx context.Context, f model.BanFilter) (model.BanP
 	if f.Page < 0 {
 		return out, errors.New("invalid ban page")
 	}
+
 	q := url.Values{"page": {strconv.Itoa(max(1, f.Page))}}
-	for name, value := range map[string]string{"state": f.State, "source": f.Source, "destination": f.Destination, "enforcement": f.Enforcement, "q": f.Search} {
-		if value != "" {
-			q.Set(name, value)
-		}
-	}
+	setIfNotEmpty(q, "state", f.State)
+	setIfNotEmpty(q, "source", f.Source)
+	setIfNotEmpty(q, "destination", f.Destination)
+	setIfNotEmpty(q, "enforcement", f.Enforcement)
+	setIfNotEmpty(q, "q", f.Search)
+
 	err := c.do(ctx, http.MethodGet, "/management/bans?"+q.Encode(), nil, &out)
 	return out, err
+}
+
+// setIfNotEmpty leaves unspecified filters out of the request.
+func setIfNotEmpty(query url.Values, name, value string) {
+	if value != "" {
+		query.Set(name, value)
+	}
 }
 
 // ManagedBan returns the decision summary with its latest linked Keycloak incident.
@@ -32,6 +41,7 @@ func (c *Client) ManagedBan(ctx context.Context, id string) (model.BanSummary, e
 	if !model.ValidID(id) {
 		return out, errors.New("invalid decision ID")
 	}
+
 	err := c.do(ctx, http.MethodGet, "/management/bans/"+id, nil, &out)
 	return out, err
 }
@@ -42,13 +52,16 @@ func (c *Client) Activity(ctx context.Context, id string, page int) (model.Activ
 	if page < 1 {
 		return out, errors.New("invalid activity page")
 	}
+
 	path := "/activity"
 	if id != "" {
 		if !model.ValidID(id) {
 			return out, errors.New("invalid decision ID")
 		}
+
 		path = "/bans/" + id + path
 	}
+
 	err := c.do(ctx, http.MethodGet, path+"?page="+strconv.Itoa(page), nil, &out)
 	return out, err
 }
@@ -56,6 +69,7 @@ func (c *Client) Activity(ctx context.Context, id string, page int) (model.Activ
 // SystemStatus returns maintenance, worker state and destination health.
 func (c *Client) SystemStatus(ctx context.Context) (model.SystemStatus, error) {
 	var out model.SystemStatus
+
 	err := c.do(ctx, http.MethodGet, "/system", nil, &out)
 	return out, err
 }

@@ -260,6 +260,16 @@ These authenticated GET routes are additive. Existing clients can continue using
 
 Lists accept a positive `page` (default 1) and return `items`, `page` and an optional `nextPage`. Each page contains up to 20 rows. These are live results. Changes can move rows between requests.
 
-Ban filters combine with AND. Use `state=active` (default), `expired`, `released` or `all`. Use `q` for a literal substring of an IP, source explanation or linked rule, realm, client or user ID. Use `source=automatic` or `manual` for retained source history and `destination` for a current target. The `enforcement` filter takes the highest priority state across current targets in order of exhausted, retrying, pending, delivered, unknown. Delivery confirms destination acceptance only.
+Each result must match every supplied filter.
 
-The latest retained incident describes a rule hit, not ownership of the IP. Earlier incidents can match a search even if the latest incident describes a different identity. Expiry includes elapsed deadlines awaiting reconciliation. Released includes other resolved decisions. Activity contains bounded descriptions and identifiers, never raw notification payloads.
+| Filter | Matches |
+| --- | --- |
+| `state` | `active` (default), `expired`, `released` or `all`. Expired includes bans past their deadline that still await reconciliation. Released covers other resolved decisions. |
+| `q` | A literal substring of the IP, source reason, linked rule, realm, client or user ID. |
+| `source` | Any retained `automatic` or `manual` source for the decision. |
+| `destination` | A current enforcement target. |
+| `enforcement` | The first state that applies to any current target, checked in this order. `exhausted`, `retrying`, `pending`, `delivered`, `unknown`. |
+
+A delivered update means the destination accepted it. Search can match an older incident even when the latest incident names a different user. Several users can share an IP.
+
+Activity entries include identifiers and length-limited descriptions. Warden omits raw notification payloads.

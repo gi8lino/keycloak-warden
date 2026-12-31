@@ -2,11 +2,12 @@ package endpoint
 
 import (
 	"errors"
+	"log/slog"
+	"net/http"
+
 	"github.com/gi8lino/keycloak-warden/internal/application/overview"
 	httpresponse "github.com/gi8lino/keycloak-warden/internal/http/response"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
-	"log/slog"
-	"net/http"
 )
 
 // ManagedBans returns the directory or one decision with its Keycloak context.
@@ -17,23 +18,36 @@ func ManagedBans(service OperationalQueries, logger *slog.Logger) http.HandlerFu
 			httpresponse.Problem(w, http.StatusBadRequest, "Unexpected decision filters.")
 			return
 		}
+
 		v, page, ok := overviewQuery(w, r, "state", "q", "destination", "source", "enforcement")
 		if !ok {
 			return
 		}
-		f := model.BanFilter{Page: page, State: v.Get("state"), Search: v.Get("q"), Destination: v.Get("destination"), Source: v.Get("source"), Enforcement: v.Get("enforcement")}
+
+		f := model.BanFilter{
+			Page:        page,
+			State:       v.Get("state"),
+			Search:      v.Get("q"),
+			Destination: v.Get("destination"),
+			Source:      v.Get("source"),
+			Enforcement: v.Get("enforcement"),
+		}
+
 		result, err := service.ManagedBans(r.Context(), f, id)
 		if writeOverviewError(w, logger, err) {
 			return
 		}
+
 		if id == "" {
 			httpresponse.Respond(w, http.StatusOK, result)
 			return
 		}
+
 		if len(result.Items) == 0 {
 			httpresponse.Problem(w, http.StatusNotFound, "Decision not found.")
 			return
 		}
+
 		httpresponse.Respond(w, http.StatusOK, result.Items[0])
 	}
 }
@@ -45,14 +59,17 @@ func Activity(service OperationalQueries, logger *slog.Logger) http.HandlerFunc 
 		if !ok {
 			return
 		}
+
 		result, err := service.Activity(r.Context(), r.PathValue("id"), page)
 		if errors.Is(err, overview.ErrTimelineNotFound) {
 			httpresponse.Problem(w, http.StatusNotFound, "Decision not found.")
 			return
 		}
+
 		if writeOverviewError(w, logger, err) {
 			return
 		}
+
 		httpresponse.Respond(w, http.StatusOK, result)
 	}
 }
@@ -64,10 +81,16 @@ func System(service OperationalQueries, workers WorkerStatus, maintenance Mainte
 		if writeOverviewError(w, logger, err) {
 			return
 		}
+
 		status, err := workers.Snapshot(r.Context())
 		if writeOverviewError(w, logger, err) {
 			return
 		}
-		httpresponse.Respond(w, http.StatusOK, model.SystemStatus{Workers: status, Maintenance: maintenance.Snapshot(), Destinations: health})
+
+		httpresponse.Respond(w, http.StatusOK, model.SystemStatus{
+			Workers:      status,
+			Maintenance:  maintenance.Snapshot(),
+			Destinations: health,
+		})
 	}
 }

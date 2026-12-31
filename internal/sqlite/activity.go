@@ -50,46 +50,73 @@ LIMIT ?2 OFFSET ?3`
 // Activity returns retained events in one snapshot with deterministic tie breaks.
 func (s *Store) Activity(ctx context.Context, id string, b overview.Query) (model.ActivityPage, error) {
 	out := model.ActivityPage{Page: b.Page, Items: []model.ActivityEvent{}}
+
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return out, err
 	}
 	defer tx.Rollback() // nolint:errcheck
+
 	if id != "" {
 		var found int
 		err = tx.QueryRowContext(ctx, "SELECT 1 FROM decisions WHERE id=?", id).Scan(&found)
 		if errors.Is(err, sql.ErrNoRows) {
 			return out, overview.ErrTimelineNotFound
 		}
+
 		if err != nil {
 			return out, err
 		}
 	}
+
 	rows, err := tx.QueryContext(ctx, activitySQL, id, b.Limit+1, b.Offset)
 	if err != nil {
 		return out, err
 	}
 	defer rows.Close() // nolint:errcheck
+
 	for rows.Next() {
 		if len(out.Items) == b.Limit {
 			out.NextPage = b.Page + 1
 			break
 		}
-		var e model.ActivityEvent
-		var at int64
-		var expires sql.NullInt64
-		if err := rows.Scan(&at, &e.Kind, &e.Action, &e.DecisionID, &e.IP, &e.Revision, &e.Destination, &e.Detail, &e.Actor, &e.Attempt, &e.Reference, &expires, &e.State, &e.SourceKind); err != nil {
+
+		item, err := scanActivityEvent(rows)
+		if err != nil {
 			return out, err
 		}
-		e.At = time.UnixMilli(at).UTC()
-		e.ExpiresAt = optionalTime(expires)
-		out.Items = append(out.Items, e)
+
+		out.Items = append(out.Items, item)
 	}
+
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
+
 	if err := rows.Close(); err != nil {
 		return out, err
 	}
+
 	return out, tx.Commit()
+}
+
+// scanActivityEvent reads one activity event and converts stored timestamps to UTC.
+func scanActivityEvent(rows *sql.Rows) (model.ActivityEvent, error) {
+	var item model.ActivityEvent
+	var at int64
+	var expires sql.NullInt64
+
+	err := rows.Scan(
+		&at, &item.Kind, &item.Action, &item.DecisionID, &item.IP,
+		&item.Revision, &item.Destination, &item.Detail, &item.Actor,
+		&item.Attempt, &item.Reference, &expires, &item.State, &item.SourceKind,
+	)
+	if err != nil {
+		return model.ActivityEvent{}, err
+	}
+
+	item.At = time.UnixMilli(at).UTC()
+	item.ExpiresAt = optionalTime(expires)
+
+	return item, nil
 }

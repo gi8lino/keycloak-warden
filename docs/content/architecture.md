@@ -120,9 +120,9 @@ Strict YAML decoding loads named `cloudflare` and `webhook` definitions into the
 
 ## Managing Keycloak bans
 
-An operator investigates an IP address. A decision ID follows that address across revisions until cleanup removes the resolved decision. A later decision for the same IP can belong to a different person. Use the ID for links and audit correlation.
+Use the decision ID to link revisions, incidents and deliveries. Once cleanup removes a resolved decision, a later ban on the same IP gets a new ID.
 
-| Operator question | Authoritative records |
+| Question | Where to look |
 | --- | --- |
 | Why was this IP banned? | Active manual and automatic sources, retained source changes and linked incidents |
 | Is the IP still banned? | The current decision state and expiry time |
@@ -132,6 +132,4 @@ An operator investigates an IP address. A decision ID follows that address acros
 
 Snitch supplies the realm, client, user ID and IP for user events. Administrative events also distinguish the actor's realm from the target realm. Warden retains this context on incidents. A shared IP can represent multiple identities. An IP ban does not disable any Keycloak account.
 
-The active listing uses an IP cursor. Historical revisions and delivery status use numbered pages. The original decision timeline includes source changes, revisions, enforcement attempts and retries. Incident and notification reads have separate cursors. Filtering one browser page cannot answer questions across these lists.
-
-The management views read the retained records in SQLite. They leave rule evaluation, expiry, delivery retries, notification routing and retention with their existing owners. Missing context after cleanup must stay unknown. Matching on IP alone could attach unrelated Keycloak events to a decision.
+Warden searches retained records in SQLite before it paginates the results. After cleanup removes an incident, its details are unavailable. Looking up another incident by IP could show a different user's activity.

@@ -13,27 +13,57 @@ import (
 
 func TestManagementClient(t *testing.T) {
 	t.Parallel()
+
 	c, err := New("http://127.0.0.1:8080/admin", "secret")
 	require.NoError(t, err)
+
 	const id = "018f1234-5678-7000-8000-000000000001"
 	var paths []string
 	c.http.Transport = maintenanceTransport(func(r *http.Request) (*http.Response, error) {
 		assert.Equal(t, "Bearer secret", r.Header.Get("Authorization"))
 		paths = append(paths, r.URL.RequestURI())
-		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader("{}"))}, nil
+
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": {"application/json"}},
+			Body:       io.NopCloser(strings.NewReader("{}")),
+		}, nil
 	})
+
 	ctx := t.Context()
+
 	_, err = c.ManagedBans(ctx, model.BanFilter{Search: "a & b", State: "all"})
 	require.NoError(t, err)
+
+	_, err = c.ManagedBans(ctx, model.BanFilter{
+		Page:        2,
+		Source:      "manual",
+		Destination: "edge",
+		Enforcement: "pending",
+	})
+	require.NoError(t, err)
+
 	_, err = c.ManagedBan(ctx, id)
 	require.NoError(t, err)
+
 	_, err = c.Activity(ctx, id, 2)
 	require.NoError(t, err)
+
 	_, err = c.Activity(ctx, "", 1)
 	require.NoError(t, err)
+
 	_, err = c.SystemStatus(ctx)
 	require.NoError(t, err)
+
 	_, err = c.Activity(ctx, "bad", 1)
 	require.Error(t, err)
-	assert.Equal(t, []string{"/admin/management/bans?page=1&q=a+%26+b&state=all", "/admin/management/bans/" + id, "/admin/bans/" + id + "/activity?page=2", "/admin/activity?page=1", "/admin/system"}, paths)
+
+	assert.Equal(t, []string{
+		"/admin/management/bans?page=1&q=a+%26+b&state=all",
+		"/admin/management/bans?destination=edge&enforcement=pending&page=2&source=manual",
+		"/admin/management/bans/" + id,
+		"/admin/bans/" + id + "/activity?page=2",
+		"/admin/activity?page=1",
+		"/admin/system",
+	}, paths)
 }

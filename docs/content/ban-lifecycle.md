@@ -85,7 +85,7 @@ flowchart TD
 
 ## Asynchronous enforcement and worker wake-ups
 
-SQLite is the durable source of truth. Go channels do not carry decisions or delivery jobs; they only notify workers that persisted work or its next deadline may have changed.
+SQLite stores decisions and delivery jobs. Go channels wake workers when the work or its next deadline may have changed.
 
 The following sequence illustrates a successful manual ban or release that changes the effective decision and produces eligible delivery work. The HTTP response and external enforcement can proceed independently after commit.
 

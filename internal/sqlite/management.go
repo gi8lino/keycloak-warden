@@ -4,19 +4,22 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
+
 	"github.com/gi8lino/keycloak-warden/internal/application/overview"
 	"github.com/gi8lino/keycloak-warden/pkg/model"
-	"time"
 )
 
 // ManagedBans filters before pagination and hydrates only the selected page.
 func (s *Store) ManagedBans(ctx context.Context, f model.BanFilter, id string, b overview.Query, now time.Time) (model.BanPage, error) {
 	out := model.BanPage{Page: b.Page, Items: []model.BanSummary{}}
+
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return out, err
 	}
 	defer tx.Rollback() // nolint:errcheck
+
 	rows, err := tx.QueryContext(ctx, `
 WITH directory AS (
  SELECT d.id,d.ip,d.revision,d.state,d.expires,r.changed_at,
@@ -44,31 +47,35 @@ ORDER BY changed_at DESC,id DESC LIMIT ?8 OFFSET ?9`, now.UnixMilli(), id, f.Sou
 		return out, err
 	}
 	defer rows.Close() // nolint:errcheck
+
 	for rows.Next() {
 		if len(out.Items) == b.Limit {
 			out.NextPage = b.Page + 1
 			break
 		}
-		var item model.BanSummary
-		var expires int64
-		d := &item.Decision
-		if err := rows.Scan(&d.ID, &d.IP, &d.Revision, &d.State, &expires, &item.State, &item.Enforcement, &item.Reason); err != nil {
+
+		item, err := scanBanSummary(rows)
+		if err != nil {
 			return out, err
 		}
-		d.ExpiresAt = time.UnixMilli(expires).UTC()
+
 		out.Items = append(out.Items, item)
 	}
+
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
+
 	if err := rows.Close(); err != nil {
 		return out, err
 	}
+
 	for i := range out.Items {
 		if err := loadBanContext(ctx, tx, &out.Items[i], now); err != nil {
 			return out, err
 		}
 	}
+
 	return out, tx.Commit()
 }
 
@@ -79,17 +86,42 @@ func loadBanContext(ctx context.Context, tx *sql.Tx, item *model.BanSummary, now
 	if err != nil {
 		return err
 	}
+
 	item.Deliveries, err = readDeliveries(ctx, tx, item.Decision.IP)
 	if err != nil {
 		return err
 	}
-	incident, err := scanIncident(tx.QueryRowContext(ctx, incidentSelect+" WHERE decision_id=? ORDER BY id DESC LIMIT 1", item.Decision.ID))
+
+	const latestIncident = incidentSelect + " WHERE decision_id=? ORDER BY id DESC LIMIT 1"
+	incident, err := scanIncident(tx.QueryRowContext(ctx, latestIncident, item.Decision.ID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
+
 	if err != nil {
 		return err
 	}
+
 	item.Incident = &incident
+
 	return nil
+}
+
+// scanBanSummary reads one ban summary and converts stored timestamps to UTC.
+func scanBanSummary(rows *sql.Rows) (model.BanSummary, error) {
+	var item model.BanSummary
+	d := &item.Decision
+	var expires int64
+
+	err := rows.Scan(
+		&d.ID, &d.IP, &d.Revision, &d.State, &expires,
+		&item.State, &item.Enforcement, &item.Reason,
+	)
+	if err != nil {
+		return model.BanSummary{}, err
+	}
+
+	item.Decision.ExpiresAt = time.UnixMilli(expires).UTC()
+
+	return item, nil
 }
