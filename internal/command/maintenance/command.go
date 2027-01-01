@@ -44,7 +44,7 @@ func registerOperation(
 
 	adminFlags := appflags.RegisterAdmin(command, serverFlags)
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		if err := Run(
 			ctx,
 			*adminFlags.ApplicationURL,

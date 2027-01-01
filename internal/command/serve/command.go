@@ -106,7 +106,7 @@ func Register(root *tinyflags.Command, flags *appflags.ServerFlags, stdout io.Wr
 		Validate(tinyflags.Between(maintenance.MinIncidentRetention, maintenance.MaxIncidentRetention)).
 		Value()
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		logger := appkitlogging.Setup(*logFormat, *debug, stdout)
 		setupLogger := logger.With("component", "setup")
 

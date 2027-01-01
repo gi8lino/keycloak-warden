@@ -20,7 +20,7 @@ func Register(root *tinyflags.Command, write output.Writer, stderr io.Writer) {
 	list := command.Command("list", "List available built-in detection rules")
 	list.HideEnvs()
 	list.NoPositional()
-	list.Run(func(_ context.Context) error {
+	list.RunFunc(func(_ context.Context) error {
 		if err := List(write); err != nil {
 			fmt.Fprintln(stderr, err) // nolint:errcheck
 			return err
@@ -32,7 +32,7 @@ func Register(root *tinyflags.Command, write output.Writer, stderr io.Writer) {
 	inspect := command.Command("inspect", "Show the default definition of a built-in rule")
 	inspect.HideEnvs()
 	inspect.ExactPositional(1)
-	inspect.Run(func(_ context.Context) error {
+	inspect.RunFunc(func(_ context.Context) error {
 		if err := Inspect(inspect.Args()[0], write); err != nil {
 			fmt.Fprintln(stderr, err) // nolint:errcheck
 			return err

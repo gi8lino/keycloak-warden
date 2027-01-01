@@ -41,7 +41,7 @@ func Register(
 		OneOfGroup("history").
 		Value()
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		if err := Run(
 			ctx,
 			*adminFlags.ApplicationURL,

@@ -37,7 +37,7 @@ func Register(root *tinyflags.Command, serverFlags *appflags.ServerFlags, write 
 		NotBlank().
 		Value()
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		args := command.Args()
 
 		if err := Run(ctx, *adminFlags.ApplicationURL, adminFlags.AdminToken.Reveal(), model.RetryRequest{

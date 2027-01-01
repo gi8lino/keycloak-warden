@@ -28,7 +28,7 @@ func Register(
 	adminFlags := appflags.RegisterAdmin(command, serverFlags)
 	routing := appflags.RegisterManualRouting(command)
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		if err := run(
 			ctx,
 			*adminFlags.ApplicationURL,

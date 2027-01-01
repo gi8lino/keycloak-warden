@@ -44,7 +44,7 @@ func Register(
 		Validate(tinyflags.LengthBetween(1, bans.MaxReasonLength)).
 		Value()
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		if err := run(
 			ctx,
 			*adminFlags.ApplicationURL,
