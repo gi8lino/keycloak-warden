@@ -82,7 +82,7 @@ jobs:
       - name: Run end-to-end tests
         env:
           GH_TOKEN: ${{ github.token }}
-        run: make e2e-test
+        run: make test-e2e
 
       - name: Show service logs on failure
         if: ${{ failure() && steps.checkout.outcome == 'success' }}

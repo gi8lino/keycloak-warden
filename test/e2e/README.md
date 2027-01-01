@@ -11,7 +11,7 @@ From the **Warden project root**:
 ```sh
 make e2e-up               # downloads the pinned Snitch release JAR and starts Compose
 make e2e-logs             # follow Warden, Keycloak, and Hookglass logs
-make e2e-test             # resets only this E2E stack, starts it, and tests the full flow
+make test-e2e             # resets only this E2E stack, starts it, and tests the full flow
 make e2e-down             # stop containers; preserve the E2E SQLite volume
 make e2e-reset            # stop containers and delete the E2E SQLite volume
 ```
@@ -27,7 +27,7 @@ SLACK_AUTHORIZATION="Bearer xoxb-your-test-bot-token"
 SLACK_CHANNEL=C0123456789
 ```
 
-Set `SLACK_CHANNEL` in the same file to your test channel ID (default: `test`) and invite the bot to that channel. The bot needs the `chat:write` scope. Run `make e2e-test` from the Warden root. A nonempty token enables the Slack Bot API destination alongside Hookglass. The smoke script waits for Slack to acknowledge the brute-force incident independently of enforcement. One incident message should appear in the test channel. Warden treats Slack's HTTP 200 with `ok: false` as a delivery failure. Check `make e2e-logs` for the Slack error.
+Set `SLACK_CHANNEL` in the same file to your test channel ID (default: `test`) and invite the bot to that channel. The bot needs the `chat:write` scope. Run `make test-e2e` from the Warden root. A nonempty token enables the Slack Bot API destination alongside Hookglass. The smoke script waits for Slack to acknowledge the brute-force incident independently of enforcement. One incident message should appear in the test channel. Warden treats Slack's HTTP 200 with `ok: false` as a delivery failure. Check `make e2e-logs` for the Slack error.
 
 Leave `SLACK_AUTHORIZATION` empty for the Hookglass-only setup. The local env file is ignored by Git and excluded from the Warden image build context.
 
@@ -61,7 +61,7 @@ docker compose -p keycloak-warden-e2e -f test/e2e/compose.yaml exec warden \
     /warden list-active --admin-token development-admin-token -o json
 ```
 
-## What `make e2e-test` verifies
+## What `make test-e2e` verifies
 
 1. Starts the actual Compose services with a fresh E2E-only SQLite volume.
 2. Waits for Warden and Hookglass, checks that `/header` rejects requests missing the API key, and waits for Keycloak.

@@ -4,7 +4,7 @@ The fastest way to try Warden is its **local end-to-end Compose stack**, which s
 
 ## Run locally without Docker
 
-Run `make run` to start Warden at `http://127.0.0.1:57371` with `dev/warden.yaml`. This configuration records repeated login failures without external destinations. Use the Compose demo for enforcement and webhook delivery.
+Run `make run` to start the local API with `dev/warden.yaml`. Warden needs no external services, so `make serve` starts the same process. Use `make ports` to see the saved event and health URLs. After stopping Warden, `make ports-reset` clears the assignments. This configuration records repeated login failures without external destinations. Use the Compose demo for enforcement and webhook delivery.
 
 The local defaults are `development-admin-token` and `development-snitch-secret`. Keep these public demo credentials on loopback. Override `WARDEN__ADMIN_TOKEN`, `WARDEN__SNITCH_SECRET`, `WARDEN_ASSIGNED_PORT` or `CONFIG` as needed.
 
@@ -39,7 +39,7 @@ The demo deliberately uses its own local credentials and sample realm. **Do not 
 ## Run the automated integration test
 
 ```sh
-make e2e-test
+make test-e2e
 ```
 
 The test resets the demo's dedicated SQLite volume, starts the services, performs real failed Keycloak logins, checks the outbound webhook, unbans the address, and verifies the release and metrics.

@@ -80,14 +80,14 @@ LDFLAGS ?= -s -w -X main.Version=$(BUILD_VERSION)
 
 ## Local Development
 
-serve ports: WARDEN_ASSIGNED_PORT ?= $(call dev-port,app)
+WARDEN_ASSIGNED_PORT ?= $(call dev-port,app)
 WARDEN_MANAGEMENT_ASSIGNED_PORT ?= $(call dev-port,management)
 
 LISTEN_ADDRESS ?= 127.0.0.1:$(WARDEN_ASSIGNED_PORT)
 MANAGEMENT_LISTEN_ADDRESS ?= 127.0.0.1:$(WARDEN_MANAGEMENT_ASSIGNED_PORT)
 
 DATABASE ?= warden.db
-RUN_ARGS ?=
+RUN_ARGS ?= --log-format=text --access-log --debug
 
 .PHONY: modernize
 modernize: ## Show Go code modernization opportunities.
@@ -132,8 +132,8 @@ test-migrations: ## Run SQLite baseline generation and cleanup regression tests.
 ports: $(DEV_PORT) ## Print the assigned local HTTP ports.
 	@$(DEV_PORT) app --port "$(WARDEN_ASSIGNED_PORT)" > /dev/null
 	@$(DEV_PORT) management --port "$(WARDEN_MANAGEMENT_ASSIGNED_PORT)" > /dev/null
-	@echo "Application: http://127.0.0.1:$(WARDEN_ASSIGNED_PORT)/events"
-	@echo "Management: http://127.0.0.1:$(WARDEN_MANAGEMENT_ASSIGNED_PORT)/healthz"
+	@echo "Application: http://$(LISTEN_ADDRESS)/events"
+	@echo "Management: http://$(MANAGEMENT_LISTEN_ADDRESS)/healthz"
 
 .PHONY: ports-reset
 ports-reset: $(DEV_PORT) ## Clear saved ports after stopping local services.
@@ -149,7 +149,10 @@ build: ## Build the Warden binary.
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o "$(BINARY)" "$(COMMAND)"
 
 .PHONY: serve
-serve: CONFIG ?= deploy/kubernetes/warden.yaml
+# Demo credentials are for loopback development only.
+serve: export WARDEN__ADMIN_TOKEN ?= development-admin-token
+serve: export WARDEN__SNITCH_SECRET ?= development-snitch-secret
+serve: CONFIG ?= dev/warden.yaml
 serve: ports ## Run Warden with assigned ports and YAML rule/target configuration.
 	go run "$(COMMAND)" serve \
 		--config="$(CONFIG)" \
@@ -159,13 +162,7 @@ serve: ports ## Run Warden with assigned ports and YAML rule/target configuratio
 		$(RUN_ARGS)
 
 .PHONY: run
-# Local demo credentials only. Keep the application listener on loopback.
-run: export WARDEN_ASSIGNED_PORT ?= 57371
-run: export CONFIG ?= dev/warden.yaml
-run: export WARDEN__ADMIN_TOKEN ?= development-admin-token
-run: export WARDEN__SNITCH_SECRET ?= development-snitch-secret
-run: ## Run locally without external destinations.
-	@$(MAKE) serve
+run: serve ## Run the local Warden API without Docker.
 
 .PHONY: clean
 clean: ## Remove built binaries and coverage reports.
@@ -222,8 +219,9 @@ e2e-down: ## Stop the stack without deleting SQLite data.
 e2e-reset: ## Stop the stack and delete its dedicated SQLite volume.
 	$(E2E_COMPOSE) down --volumes --remove-orphans
 
-.PHONY: e2e-test
-e2e-test: ## Run the real Keycloak -> Snitch -> Warden -> webhook E2E flow.
+.PHONY: e2e-test test-e2e
+e2e-test: test-e2e
+test-e2e: ## Run the real Keycloak -> Snitch -> Warden -> webhook E2E flow.
 	$(MAKE) e2e-reset
 	$(MAKE) e2e-up
 	sh test/e2e/test.sh
